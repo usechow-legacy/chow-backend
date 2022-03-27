@@ -33,15 +33,16 @@ export class MediaController {
     });
   }
 
+  // TODO: implementare la validazione
+  //       - file required, file type supported (PDF, PGN, JPG, DOCX)
   @Post()
   @UseInterceptors(FileInterceptor('file'))
   async create(
     @UploadedFile() file: Express.Multer.File,
     @Body() createMediaDto: CreateMediaDto,
   ) {
+    const key = createMediaDto.fileId + '-' + file.originalname;
     try {
-      const key = createMediaDto.fileId + '-' + file.originalname;
-
       const response = await this.s3.send(
         new PutObjectCommand({
           Bucket: process.env.AWS_BUCKET,
