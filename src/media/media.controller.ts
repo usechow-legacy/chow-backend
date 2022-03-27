@@ -6,17 +6,19 @@ import {
   Patch,
   Param,
   Delete,
-  StreamableFile,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
 import { MediaService } from './media.service';
-import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 import {
   GetObjectCommand,
   ListObjectsV2Command,
+  PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { createReadStream, ReadStream } from 'fs';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { CreateMediaDto } from './dto/create-media.dto';
 
 @Controller('media')
 export class MediaController {
@@ -32,15 +34,33 @@ export class MediaController {
   }
 
   @Post()
-  create(@Body() createMediaDto: CreateMediaDto) {
-    this.mediaService.create(createMediaDto);
+  @UseInterceptors(FileInterceptor('file'))
+  async create(
+    @UploadedFile() file: Express.Multer.File,
+    @Body() createMediaDto: CreateMediaDto,
+  ) {
+    try {
+      const key = createMediaDto.fileId + '-' + file.originalname;
+
+      const response = await this.s3.send(
+        new PutObjectCommand({
+          Bucket: process.env.AWS_BUCKET,
+          Body: file.buffer,
+          Key: key,
+        }),
+      );
+
+      return { ...response, key };
+    } catch (error) {
+      return error;
+    }
   }
 
   @Get()
   async findAll() {
     try {
       const response = await this.s3.send(
-        new ListObjectsV2Command({ Bucket: 'test-chow' }),
+        new ListObjectsV2Command({ Bucket: process.env.AWS_BUCKET }),
       );
 
       return response.Contents;
@@ -54,7 +74,7 @@ export class MediaController {
   async findOne(@Param('id') id: string) {
     try {
       const response = await this.s3.send(
-        new GetObjectCommand({ Bucket: 'test-chow', Key: id }),
+        new GetObjectCommand({ Bucket: process.env.AWS_BUCKET, Key: id }),
       );
 
       return response.WebsiteRedirectLocation;
