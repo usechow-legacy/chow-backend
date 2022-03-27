@@ -4,7 +4,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable } from '@nestjs/common';
+import { Injectable, StreamableFile } from '@nestjs/common';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 
@@ -47,19 +47,6 @@ export class MediaService {
       );
 
       return response.Contents;
-    } catch (error) {
-      console.log(error);
-      return error;
-    }
-  }
-
-  async findOne(id: string) {
-    try {
-      const response = await this.s3.send(
-        new GetObjectCommand({ Bucket: process.env.AWS_BUCKET, Key: id }),
-      );
-
-      return response.ContentLength;
     } catch (error) {
       console.log(error);
       return error;
