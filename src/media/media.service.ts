@@ -25,6 +25,7 @@ export class MediaService {
   }
 
   async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
+    // Creo la chiave univoca
     const key = v1() + '-' + file.originalname;
 
     try {
@@ -48,7 +49,7 @@ export class MediaService {
 
       return {
         ...prismaResponse,
-        key: 'https://d1kk59bph88wq.cloudfront.net/' + key,
+        url: 'https://d1kk59bph88wq.cloudfront.net/' + key,
       };
     } catch (error) {
       return error;
@@ -57,12 +58,18 @@ export class MediaService {
 
   async findAll() {
     try {
-      // const response = await this.s3.send(
-      //   new ListObjectsV2Command({ Bucket: process.env.AWS_BUCKET }),
-      // );
-      // return response.Contents;
-      const medias = this.prisma.media.findMany();
-      return medias;
+      // Leggo tutti i record contenuti nella tabella
+      const mediaList = await this.prisma.media.findMany();
+
+      // Aggiungo l'attributo URL ad ogni oggetto
+      const response = mediaList.map((media) => {
+        return {
+          ...media,
+          url: 'https://d1kk59bph88wq.cloudfront.net/' + media.key,
+        };
+      });
+
+      return response;
     } catch (error) {
       console.log(error);
       return error;
