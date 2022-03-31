@@ -5,6 +5,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
+import { v1 } from 'uuid';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
@@ -24,10 +25,11 @@ export class MediaService {
   }
 
   async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
-    const key = createMediaDto.fileId + '-' + file.originalname;
+    const key = v1() + '-' + file.originalname;
 
     try {
-      const response = await this.s3.send(
+      // Aggiungo il file su S3
+      await this.s3.send(
         new PutObjectCommand({
           Bucket: process.env.AWS_BUCKET,
           Body: file.buffer,
@@ -35,7 +37,19 @@ export class MediaService {
         }),
       );
 
-      return { ...response, key };
+      // Salvo il record del file nel database
+      const prismaResponse = await this.prisma.media.create({
+        data: {
+          filename: file.originalname,
+          name: createMediaDto.name,
+          key,
+        },
+      });
+
+      return {
+        ...prismaResponse,
+        key: 'https://d1kk59bph88wq.cloudfront.net/' + key,
+      };
     } catch (error) {
       return error;
     }
