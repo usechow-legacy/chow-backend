@@ -4,7 +4,8 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 
@@ -12,7 +13,7 @@ import { UpdateMediaDto } from './dto/update-media.dto';
 export class MediaService {
   private s3: S3Client;
 
-  constructor() {
+  constructor(private prisma: PrismaService) {
     this.s3 = new S3Client({
       region: process.env.AWS_REGION,
       credentials: {
@@ -42,11 +43,12 @@ export class MediaService {
 
   async findAll() {
     try {
-      const response = await this.s3.send(
-        new ListObjectsV2Command({ Bucket: process.env.AWS_BUCKET }),
-      );
-
-      return response.Contents;
+      // const response = await this.s3.send(
+      //   new ListObjectsV2Command({ Bucket: process.env.AWS_BUCKET }),
+      // );
+      // return response.Contents;
+      const medias = this.prisma.media.findMany();
+      return medias;
     } catch (error) {
       console.log(error);
       return error;
