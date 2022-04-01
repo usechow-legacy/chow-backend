@@ -11,11 +11,12 @@ datasource db {
 }
 
 model Media {
-  id       Int       @id @default(autoincrement())
-  filename String
-  name     String
-  type     MediaType @default(FILE)
-  key      String
+  id        Int       @id @default(autoincrement())
+  createdAt DateTime  @default(now())
+  filename  String
+  name      String
+  type      MediaType @default(FILE)
+  key       String
 }
 
 enum MediaType {

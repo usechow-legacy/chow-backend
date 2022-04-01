@@ -15,7 +15,7 @@ import { UpdateMediaDto } from './dto/update-media.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateMediaDto } from './dto/create-media.dto';
 
-@Controller('media')
+@Controller({ path: 'media', version: '1' })
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
