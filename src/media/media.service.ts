@@ -76,19 +76,17 @@ export class MediaService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: number) {
     try {
       // Cerco il media
       const media = await this.prisma.media.findUnique({
-        where: { id: Number.parseInt(id) },
+        where: { id: +id },
       });
 
       // Se non lo trovo lancio l'eccezione NOT FOUND
       if (!media) {
         throw new NotFoundException();
       }
-
-      console.log(media);
 
       return {
         ...media,
@@ -98,8 +96,6 @@ export class MediaService {
       console.log(error);
       return error;
     }
-
-    return `This action returns a #${id} media`;
   }
 
   update(id: number, updateMediaDto: UpdateMediaDto) {
@@ -107,6 +103,9 @@ export class MediaService {
   }
 
   remove(id: number) {
+    // rimuovere il file da S3 tramite ID
+    // rimuovere il record dal database
+
     return `This action removes a #${id} media`;
   }
 }

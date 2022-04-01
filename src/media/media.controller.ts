@@ -39,8 +39,8 @@ export class MediaController {
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.mediaService.findOne(id);
+  async findOne(@Param('id') id: number) {
+    return this.mediaService.findOne(+id);
   }
 
   @Patch(':id')
