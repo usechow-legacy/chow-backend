@@ -14,7 +14,7 @@ RUN yarn
 
 COPY . .
 
-RUN npx prisma generate
+RUN yarn prisma:migrate:deploy
 RUN npm run build
 
 EXPOSE 3000
