@@ -15,6 +15,6 @@ async function bootstrap() {
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe());
   app.use(compression());
-  await app.listen(3000);
+  await app.listen(8080);
 }
 bootstrap();
