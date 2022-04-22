@@ -49,7 +49,7 @@ export class MediaService {
 
       return {
         ...prismaResponse,
-        url: 'https://d1kk59bph88wq.cloudfront.net/' + key,
+        url: 'd1kk59bph88wq.cloudfront.net/' + key,
       };
     } catch (error) {
       return error;
