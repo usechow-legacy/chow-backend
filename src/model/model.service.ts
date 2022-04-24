@@ -65,18 +65,47 @@ export class ModelService {
     };
   }
 
-  findAll() {
-    const query = `SELECT * FROM "content_model"`;
+  async findAll() {
+    const models = await this.database.pool.query(
+      `SELECT * FROM "content_model"`,
+    );
 
-    return `This action returns all model`;
+    const data = await Promise.all(
+      models.rows.map(async (model) => {
+        const fields = await this.database.pool.query(
+          `SELECT * FROM "model_field" WHERE content_model_fk = ${model.id}`,
+        );
+        console.log(fields.rows);
+
+        return { ...model, fields: fields.rows };
+      }),
+    );
+
+    return data;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} model`;
+  async findOne(physicName: string) {
+    // Cerco il content_model
+    const queryResult = await this.database.pool.query(`
+      SELECT * FROM "content_model" WHERE physic_name = '${physicName}'
+    `);
+
+    if (queryResult.rows.length === 0) {
+      throw new Error('Model Not Found');
+    }
+    const model = queryResult.rows[0];
+
+    const fieldsResponse = await this.database.pool.query(`
+      SELECT * FROM "model_field" WHERE content_model_fk = '${model.id}'
+    `);
+    const fields = fieldsResponse.rows;
+    const data = { ...model, fields };
+
+    return data;
   }
 
-  update(id: number, updateModelDto: UpdateModelDto) {
-    return `This action updates a #${id} model`;
+  update(physicName: string, updateModelDto: UpdateModelDto) {
+    return `This action updates a #${physicName} model`;
   }
 
   /**

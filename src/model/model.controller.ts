@@ -25,14 +25,17 @@ export class ModelController {
     return this.modelService.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.modelService.findOne(+id);
+  @Get(':physicName')
+  findOne(@Param('physicName') physicName: string) {
+    return this.modelService.findOne(physicName);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateModelDto: UpdateModelDto) {
-    return this.modelService.update(+id, updateModelDto);
+  @Patch(':physicName')
+  update(
+    @Param('physicName') physicName: string,
+    @Body() updateModelDto: UpdateModelDto,
+  ) {
+    return this.modelService.update(physicName, updateModelDto);
   }
 
   @Delete(':physicName')
