@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+} from '@nestjs/common';
 import { ContentService } from './content.service';
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
@@ -7,14 +15,14 @@ import { UpdateContentDto } from './dto/update-content.dto';
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
-  @Post()
-  create(@Body() createContentDto: CreateContentDto) {
-    return this.contentService.create(createContentDto);
+  @Post(':model')
+  create(@Param('model') model: string, @Body() createContentDto: any) {
+    return this.contentService.create(model, createContentDto);
   }
 
-  @Get()
-  findAll() {
-    return this.contentService.findAll();
+  @Get(':model')
+  findAll(@Param('model') model: string) {
+    return this.contentService.findAll(model);
   }
 
   @Get(':id')
