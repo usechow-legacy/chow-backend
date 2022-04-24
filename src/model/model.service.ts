@@ -8,15 +8,14 @@ export class ModelService {
   constructor(private database: DatabaseService) {}
 
   /**
-   * 1. Ottenere la connessione al database
-   * 2. Creare la query
-   * 3. Eseguire la query
-   * 4. Restituire lo schema della tabella
+   * Creates a new model
    *
    * @param createModelDto DTO
-   * @returns created object
+   * @returns Created Model schema
+   * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(createModelDto: CreateModelDto) {
+    // Creates Model Table
     const createTableQuery = `CREATE TABLE IF NOT EXISTS "${
       createModelDto.physic_name
     }" (
@@ -27,6 +26,7 @@ export class ModelService {
     )`;
     await this.database.pool.query(createTableQuery);
 
+    // Inserts the new model in content_model table
     await this.database.pool.query(`
         INSERT INTO "content_model" (logic_name, physic_name, description)
         VALUES ('${createModelDto.logic_name}', '${createModelDto.physic_name}', '${createModelDto.description}');
@@ -37,6 +37,7 @@ export class ModelService {
     `);
     const contentModel = contentModelData.rows[0];
 
+    // Inserts new fields in model_field table
     createModelDto.fields.forEach(async (field) => {
       await this.database.pool.query(`
           INSERT INTO "model_field" (content_model_fk, logic_name, physic_name, description)
@@ -65,6 +66,12 @@ export class ModelService {
     };
   }
 
+  /**
+   * Searches all models
+   *
+   * @returns All models in database
+   * @author Mandeep Singh <sonomandeep@gmail.com>
+   */
   async findAll() {
     const models = await this.database.pool.query(
       `SELECT * FROM "content_model"`,
@@ -84,17 +91,26 @@ export class ModelService {
     return data;
   }
 
+  /**
+   * Find one One table detail by physical name
+   *
+   * @param physicName Table physical name
+   * @returns Table detail
+   * @author Mandeep Singh <sonomandeep@gmail.com>
+   */
   async findOne(physicName: string) {
-    // Cerco il content_model
+    // Search content_model by physic name
     const queryResult = await this.database.pool.query(`
       SELECT * FROM "content_model" WHERE physic_name = '${physicName}'
     `);
 
+    // If content_model with this name doesn't exists
     if (queryResult.rows.length === 0) {
       throw new Error('Model Not Found');
     }
     const model = queryResult.rows[0];
 
+    // Search model_fields by content_model id
     const fieldsResponse = await this.database.pool.query(`
       SELECT * FROM "model_field" WHERE content_model_fk = '${model.id}'
     `);
@@ -104,16 +120,17 @@ export class ModelService {
     return data;
   }
 
+  // TODO: implement update
   update(physicName: string, updateModelDto: UpdateModelDto) {
     return `This action updates a #${physicName} model`;
   }
 
   /**
-   * 1. rimuovere il modello dalla tabella content_model
-   * 2. rimuovere la tabella dal database
+   * Removes a model from database
    *
-   * @param id
-   * @returns
+   * @param physicName Table physical name
+   * @returns null
+   * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async remove(physicName: string) {
     // Rimuovo il record dalla tabella dei modelli
