@@ -1,12 +1,14 @@
 export class CreateModelDto {
-  logicName: string;
-  physicName: string;
+  logic_name: string;
+  physic_name: string;
+  description: string;
   fields: Field[];
 }
 
 export class Field {
-  logicName: string;
-  physicName: string;
+  logic_name: string;
+  physic_name: string;
+  description: string;
   type: string;
   required: boolean;
 }
