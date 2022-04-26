@@ -7,22 +7,14 @@ export class ContentService {
   constructor(private database: DatabaseService) {}
 
   async create(model: string, createContentDto: any) {
-    // Creare la query
-    // Eseguire la query
-    // Ritornare il risultato
-    const keys = Object.keys(createContentDto);
+    const data = {};
+    Object.keys(createContentDto).forEach(
+      (key) => (data[key] = createContentDto[key]),
+    );
 
-    const values = keys.map((key) => createContentDto[key]);
+    const [result] = await this.database.connection(model).insert(data, '*');
 
-    // 'INSERT INTO "$1" ($2) VALUES ($3)',
-    // [model, columns, values],
-
-    // const result = await this.database.pool.query(sql`
-    //   INSERT INTO ${sql.identifier([model])} (${sql.join(keys, sql`, `)})
-    //   VALUES ('titolo', 'descrizione')
-    // `);
-
-    return null;
+    return result;
   }
 
   async findAll(model: string) {
