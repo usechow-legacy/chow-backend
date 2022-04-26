@@ -8,7 +8,6 @@ import {
   Delete,
 } from '@nestjs/common';
 import { ContentService } from './content.service';
-import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
 
 @Controller('content')
@@ -25,9 +24,9 @@ export class ContentController {
     return this.contentService.findAll(model);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.contentService.findOne(+id);
+  @Get(':model/:id')
+  findOne(@Param('model') model: string, @Param('id') id: string) {
+    return this.contentService.findOne(model, +id);
   }
 
   @Patch(':id')
@@ -35,8 +34,8 @@ export class ContentController {
     return this.contentService.update(+id, updateContentDto);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.contentService.remove(+id);
+  @Delete(':model/:id')
+  remove(@Param('model') model: string, @Param('id') id: string) {
+    return this.contentService.remove(model, +id);
   }
 }

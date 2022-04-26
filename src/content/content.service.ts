@@ -13,28 +13,32 @@ export class ContentService {
     );
 
     const [result] = await this.database.connection(model).insert(data, '*');
-
     return result;
   }
 
   async findAll(model: string) {
-    // Implementare validazione
-    // const data = await this.database.pool.query(
-    //   sql`SELECT * FROM ${sql.identifier([model])}`,
-    // );
-
-    return null;
+    return this.database.connection(model).select();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} content`;
+  async findOne(model: string, id: number) {
+    const [result] = await this.database
+      .connection(model)
+      .select()
+      .where({ id });
+    return result;
   }
 
+  // TODO: implement update
   update(id: number, updateContentDto: UpdateContentDto) {
     return `This action updates a #${id} content`;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} content`;
+  async remove(model: string, id: number) {
+    const [result] = await this.database
+      .connection(model)
+      .where({ id })
+      .del('*');
+
+    return result;
   }
 }
