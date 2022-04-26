@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
 
 @Injectable()
@@ -13,25 +12,26 @@ export class ContentService {
     // Ritornare il risultato
     const keys = Object.keys(createContentDto);
 
-    const columns = keys.join(', ');
-    const valuesArray = keys.map((key) => "'" + createContentDto[key] + "'");
-    const values = valuesArray.join(', ');
+    const values = keys.map((key) => createContentDto[key]);
 
-    console.log(columns, values);
+    // 'INSERT INTO "$1" ($2) VALUES ($3)',
+    // [model, columns, values],
 
-    const result = await this.database.pool.query(
-      'INSERT INTO "$1" ($2) VALUES ($3)',
-      [model, columns, values],
-    );
+    // const result = await this.database.pool.query(sql`
+    //   INSERT INTO ${sql.identifier([model])} (${sql.join(keys, sql`, `)})
+    //   VALUES ('titolo', 'descrizione')
+    // `);
 
-    return result.rows;
+    return null;
   }
 
   async findAll(model: string) {
     // Implementare validazione
-    const data = await this.database.pool.query(`SELECT * FROM ${model}`);
+    // const data = await this.database.pool.query(
+    //   sql`SELECT * FROM ${sql.identifier([model])}`,
+    // );
 
-    return data.rows;
+    return null;
   }
 
   findOne(id: number) {
