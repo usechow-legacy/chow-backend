@@ -1,9 +1,12 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private _connection: Knex;
+
+  constructor(private readonly configService: ConfigService) {}
 
   get connection(): Knex {
     return this._connection;
@@ -14,10 +17,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this._connection = knex({
       client: 'pg',
       connection: {
-        host: process.env.POGHOST,
-        user: process.env.PGUSER,
-        password: process.env.PGPASSWORD,
-        database: process.env.PGDATABASE,
+        host: this.configService.get<string>('database.host'),
+        user: this.configService.get<string>('database.user'),
+        password: this.configService.get<string>('database.password'),
+        database: this.configService.get<string>('database.name'),
       },
       pool: { min: 0, max: 7 },
     });
