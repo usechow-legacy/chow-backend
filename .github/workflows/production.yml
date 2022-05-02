@@ -16,25 +16,6 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build:
-    name: Build and test
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [18.0.0]
-
-    steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run build --if-present
-      # - run: npm test
-
   build-and-push-to-registry:
     name: Push Docker image to GitHub Packages
     runs-on: ubuntu-latest
@@ -57,19 +38,14 @@ jobs:
         id: meta
         uses: docker/metadata-action@98669ae865ea3cffbcbaa878cf57c20bbf1c6c38
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.IMAGE_NAME }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@ad44023a93711e3deb337508980b4b5e9bcdc5dc
+        env:
+          PGDATABASE: ${{ secrets.PGDATABASE }}
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          secrets: |
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
-            "PGDATABASE=${{ secrets.PGDATABASE }}"
-            "PGHOST=${{ secrets.PGHOST }}"
-            "PGPORT=${{ secrets.PGPORT }}"
-            "PGUSER=${{ secrets.PGUSER }}"
-            "PGPASSWORD=${{ secrets.PGPASSWORD }}"
