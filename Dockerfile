@@ -26,4 +26,4 @@ COPY . .
 
 COPY --from=development /usr/src/app/dist ./dist
 
-CMD ["pm2-runtime", "dist/main.js"]
+CMD ["pm2-runtime", "dist/src/main.js"]
