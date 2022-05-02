@@ -67,8 +67,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           secrets: |
-            PGDATABASE: ${{secrets.PGDATABASE}}
-            PGHOST: ${{secrets.PGHOST}}
-            PGPORT: ${{secrets.PGPORT}}
-            PGUSER: ${{secrets.PGUSER}}
-            PGPASSWORD: ${{secrets.PGPASSWORD}}
+            "github_token=${{ secrets.GITHUB_TOKEN }}"
+            "PGDATABASE=${{ secrets.PGDATABASE }}"
+            "PGHOST=${{ secrets.PGHOST }}"
+            "PGPORT=${{ secrets.PGPORT }}"
+            "PGUSER=${{ secrets.PGUSER }}"
+            "PGPASSWORD=${{ secrets.PGPASSWORD }}"
