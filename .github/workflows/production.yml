@@ -41,12 +41,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      PGDATABASE: ${{secrets.PGDATABASE}}
-      PGHOST: ${{secrets.PGHOST}}
-      PGPORT: ${{secrets.PGPORT}}
-      PGUSER: ${{secrets.PGUSER}}
-      PGPASSWORD: ${{secrets.PGPASSWORD}}
 
     steps:
       - name: Checkout repository
@@ -72,3 +66,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          secrets: |
+            PGDATABASE: ${{secrets.PGDATABASE}}
+            PGHOST: ${{secrets.PGHOST}}
+            PGPORT: ${{secrets.PGPORT}}
+            PGUSER: ${{secrets.PGUSER}}
+            PGPASSWORD: ${{secrets.PGPASSWORD}}
