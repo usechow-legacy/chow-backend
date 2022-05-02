@@ -4,6 +4,9 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 
+RUN --mount=type=secret,id=github_token \
+  cat /run/secrets/github_token
+
 RUN npm install
 
 COPY . .
