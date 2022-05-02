@@ -41,6 +41,12 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      PGDATABASE: ${{secrets.PGDATABASE}}
+      PGHOST: ${{secrets.PGHOST}}
+      PGPORT: ${{secrets.PGPORT}}
+      PGUSER: ${{secrets.PGUSER}}
+      PGPASSWORD: ${{secrets.PGPASSWORD}}
 
     steps:
       - name: Checkout repository
