@@ -12,9 +12,9 @@ import configuration from '../config/configuration';
       load: [configuration],
       isGlobal: true,
     }),
-    DatabaseModule,
     ModelModule,
     ContentModule,
+    DatabaseModule,
   ],
 })
 export class AppModule {}
