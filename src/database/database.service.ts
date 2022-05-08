@@ -13,9 +13,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    console.log({ envs: process.env.PGDATABASE });
-    console.log({ config: JSON.stringify(this.configService) });
-
     // APRO LA CONNESSIONE COL DATABASE
     this._connection = knex({
       client: 'pg',
