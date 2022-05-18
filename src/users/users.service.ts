@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { DatabaseService } from 'src/database/database.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
-  }
+  constructor(private readonly database: DatabaseService) {}
 
-  findAll() {
-    return `This action returns all users`;
+  async findAll() {
+    const users = await this.database.connection.from('users').select('id');
+    return users;
   }
 
   findOne(id: number) {
