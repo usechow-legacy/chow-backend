@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { Admin } from 'src/admin/entities/admin.entity';
 import { DatabaseService } from 'src/database/database.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login.response.dto';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
-import Admin from '../interfaces/admin';
 
 @Injectable()
 export class AuthService {

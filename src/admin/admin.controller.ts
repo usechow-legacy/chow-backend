@@ -1,25 +1,45 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  NotFoundException,
+} from '@nestjs/common';
 import { AdminService } from './admin.service';
-import { CreateAdminDto } from './dto/create-admin.dto';
+import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 
-@Controller('admin')
+@Controller('admins')
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
-
-  @Post()
-  create(@Body() createAdminDto: CreateAdminDto) {
-    return this.adminService.create(createAdminDto);
-  }
 
   @Get()
   findAll() {
     return this.adminService.findAll();
   }
 
+  /**
+   * Returns user found by id.
+   *
+   * @param id User id
+   * @returns Found user
+   */
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.adminService.findOne(+id);
+  async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
+    const admin = await this.adminService.findOne(+id);
+    if (!admin) {
+      throw new NotFoundException();
+    }
+
+    return {
+      id: admin.id,
+      firstname: admin.firstname,
+      lastname: admin.lastname,
+      username: admin.username,
+      email: admin.email,
+    };
   }
 
   @Patch(':id')
