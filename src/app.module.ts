@@ -5,6 +5,7 @@ import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { AdminModule } from './admin/admin.module';
 import configuration from '../config/configuration';
 
 @Module({
@@ -19,6 +20,7 @@ import configuration from '../config/configuration';
     DatabaseModule,
     UsersModule,
     AuthModule,
+    AdminModule,
   ],
 })
 export class AppModule {}
