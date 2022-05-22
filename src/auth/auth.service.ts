@@ -9,6 +9,7 @@ import { Admin } from 'src/admin/entities/admin.entity';
 import { DatabaseService } from 'src/database/database.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login.response.dto';
+import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
 
@@ -26,17 +27,11 @@ export class AuthService {
    * @returns User added to database
    */
   async signup(signupDto: SignupDto): Promise<SignupResponseDto> {
-    // 1. Validare la richiesta - DONE
-    // 2. Criptare la password
-    // 3. Inserire il record
-    // 4. Generare il token
-    // 5. Ritornare il record creato
     let hash = null;
 
     try {
       hash = await bcrypt.hash(signupDto.password, 12);
     } catch (error) {
-      console.log({ error });
       throw new Error('Error during password hash');
     }
 
@@ -54,26 +49,25 @@ export class AuthService {
         })
         .returning<Admin>('*');
     } catch (error) {
-      console.log([error]);
       throw new Error('Error during user save');
     }
 
-    const { id, firstname, lastname, email } = user[0];
-    const responseData = { id, firstname, lastname, email, token: '' };
-    return responseData;
+    const admin = user[0];
+    delete admin.hash;
+
+    const payload: Payload = { sub: admin.id, email: admin.email };
+    const token = this.jwtService.sign(payload);
+
+    return { ...admin, token };
   }
 
-  async login(loginDto: LoginDto): Promise<LoginResponseDto | null> {
-    // 1. leggere dati dell'utente
-    // 2. verificare che i dati siano corretti
-    // 3. generare token
-    // 4. inviare la risposta
+  async login(loginDto: LoginDto): Promise<LoginResponseDto> {
     const { email, password } = loginDto;
     const found = await this.database.connection('admins').where({ email });
 
     const admin = found[0];
     if (!admin) {
-      throw new NotFoundException();
+      throw new UnauthorizedException();
     }
     let authenticated = false;
 
@@ -88,7 +82,7 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const payload = { id: admin.id, email: admin.email };
+    const payload: Payload = { sub: admin.id, email: admin.email };
     const token = this.jwtService.sign(payload);
 
     return { ...admin, token };
