@@ -18,9 +18,9 @@ export class AdminService {
 
   async findOne(id: number): Promise<Admin | null> {
     const data = await this.databaseService.connection('admins').where({ id });
-    const admin = data[0];
+    const { hash, ...response } = data[0];
 
-    return admin;
+    return response;
   }
 
   update(id: number, updateAdminDto: UpdateAdminDto) {

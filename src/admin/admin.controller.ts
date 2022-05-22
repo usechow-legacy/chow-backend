@@ -33,13 +33,7 @@ export class AdminController {
       throw new NotFoundException();
     }
 
-    return {
-      id: admin.id,
-      firstname: admin.firstname,
-      lastname: admin.lastname,
-      username: admin.username,
-      email: admin.email,
-    };
+    return admin;
   }
 
   @Patch(':id')
