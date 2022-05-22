@@ -8,4 +8,7 @@ export default () => ({
     port: parseInt(process.env.PGPORT),
     user: process.env.PGUSER,
   },
+  secrets: {
+    jwt: process.env.JWT_SECRET,
+  },
 });
