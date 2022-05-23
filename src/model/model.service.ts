@@ -82,8 +82,8 @@ export class ModelService {
 
     const data = await Promise.all(
       models.map(async (model) => {
-        const fields = await this.database.connection
-          .from('model_field')
+        const fields = await this.database
+          .connection('model_field')
           .where({ content_model_fk: model.id });
 
         return { ...model, fields };
