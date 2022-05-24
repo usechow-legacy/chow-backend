@@ -6,7 +6,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Observable } from 'rxjs';
 import { CHECK_ABILITY, RequiredRule } from './abilities.decorator';
 import { AbilityFactory } from './ability.factory';
 

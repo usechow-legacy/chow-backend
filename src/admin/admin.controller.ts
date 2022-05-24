@@ -1,4 +1,3 @@
-import { ForbiddenError } from '@casl/ability';
 import {
   Controller,
   Get,
