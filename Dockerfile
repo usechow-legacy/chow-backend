@@ -1,30 +1,26 @@
-FROM node:18-alpine3.14 as development
+# syntax=docker/dockerfile:1
 
-WORKDIR /usr/src/app
+FROM node:18.2.0-alpine3.14 as builder
 
-COPY package.json ./
-COPY yarn.lock ./
+ENV NODE_ENV=production
 
-RUN yarn --frozen-lockfile
+WORKDIR /app
+
+COPY ["package.json", "yarn.lock", "./"]
+
+RUN echo $NODE_ENV
+RUN yarn install --prod
 
 COPY . .
 
 RUN yarn build
 
-FROM node:18-alpine3.14 as production
+CMD [ "node", "server.js" ]
 
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
+FROM node:18.2.0-alpine3.14
 
-WORKDIR /usr/src/app
+WORKDIR /app
 
-COPY package.json ./
-COPY yarn.lock ./
-
-RUN yarn install --production=true --frozen-lockfile
-
-COPY . .
-
-COPY --from=development /usr/src/app/dist ./dist
+COPY --from=builder /app/dist ./dist
 
 CMD ["node", "dist/src/main.js"]
