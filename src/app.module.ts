@@ -6,6 +6,7 @@ import { ContentModule } from './content/content.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { AdminModule } from './admin/admin.module';
+import { AbilityModule } from './ability/ability.module';
 import configuration from '../config/configuration';
 
 @Module({
@@ -21,6 +22,7 @@ import configuration from '../config/configuration';
     UsersModule,
     AuthModule,
     AdminModule,
+    AbilityModule,
   ],
 })
 export class AppModule {}
