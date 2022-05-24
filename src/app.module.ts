@@ -1,5 +1,7 @@
+import { APP_GUARD } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ModelModule } from './model/model.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
@@ -15,12 +17,22 @@ import configuration from '../config/configuration';
       load: [configuration],
       isGlobal: true,
     }),
+    ThrottlerModule.forRoot({
+      ttl: 60,
+      limit: 10,
+    }),
     ModelModule,
     ContentModule,
     DatabaseModule,
     UsersModule,
     AuthModule,
     AdminModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}
