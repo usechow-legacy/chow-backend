@@ -8,8 +8,12 @@ import {
   Delete,
   NotFoundException,
   ForbiddenException,
+  UseGuards,
 } from '@nestjs/common';
+import { CheckAbilities } from 'src/ability/abilities.decorator';
+import { AbilitiesGuard } from 'src/ability/abilities.guard';
 import { AbilityFactory, Action } from 'src/ability/ability.factory';
+import { JwtAuthGuard } from 'src/auth/jwtAuth.guard';
 import { AdminService } from './admin.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
@@ -34,6 +38,8 @@ export class AdminController {
    * @returns Found user
    */
   @Get(':id')
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Read, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
     const ability = this.abilityFactory.defineAbility({});
     const isAllowed = ability.can(Action.Read, Admin);
@@ -51,20 +57,10 @@ export class AdminController {
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Update, subject: Admin })
   update(@Param('id') id: string, @Body() updateAdminDto: UpdateAdminDto) {
-    const ability = this.abilityFactory.defineAbility({});
-
-    try {
-      ForbiddenError.from(ability).throwUnlessCan(Action.Update, Admin);
-
-      return this.adminService.update(+id, updateAdminDto);
-    } catch (error) {
-      if (error instanceof ForbiddenError) {
-        throw new ForbiddenException();
-      }
-
-      throw error;
-    }
+    return this.adminService.update(+id, updateAdminDto);
   }
 
   @Delete(':id')
