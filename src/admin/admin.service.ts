@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
+import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { Admin } from './entities/admin.entity';
 
@@ -16,9 +17,15 @@ export class AdminService {
     return `This action returns all admin`;
   }
 
-  async findOne(id: number): Promise<Admin | null> {
+  async findOne(id: number): Promise<FindOneResponseDto | null> {
     const data = await this.databaseService.connection('admins').where({ id });
-    const { hash, ...response } = data[0];
+    const user = data[0];
+
+    if (!user) {
+      throw new NotFoundException();
+    }
+
+    const { hash, ...response } = user;
 
     return response;
   }

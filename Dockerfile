@@ -1,30 +1,35 @@
-FROM node:18-alpine3.14 as development
+# syntax=docker/dockerfile:1
 
-WORKDIR /usr/src/app
+FROM node:18.2.0-alpine3.14 as builder
 
-COPY package.json ./
-COPY yarn.lock ./
+WORKDIR /app
 
-RUN yarn --frozen-lockfile
+COPY ["package.json", "pnpm-lock.yaml", "./"]
 
-COPY . .
+RUN wget -q -t3 'https://packages.doppler.com/public/cli/rsa.8004D9FF50437357.key' -O /etc/apk/keys/cli@doppler-8004D9FF50437357.rsa.pub && \
+    echo 'https://packages.doppler.com/public/cli/alpine/any-version/main' | tee -a /etc/apk/repositories && \
+    apk add doppler
 
-RUN yarn build
-
-FROM node:18-alpine3.14 as production
-
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-
-WORKDIR /usr/src/app
-
-COPY package.json ./
-COPY yarn.lock ./
-
-RUN yarn install --production=true --frozen-lockfile
+RUN corepack enable && pnpm i
 
 COPY . .
 
-COPY --from=development /usr/src/app/dist ./dist
+RUN pnpm build
 
-CMD ["node", "dist/src/main.js"]
+FROM node:18.2.0-alpine3.14
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+COPY ["package.json", "pnpm-lock.yaml", "./"]
+
+RUN wget -q -t3 'https://packages.doppler.com/public/cli/rsa.8004D9FF50437357.key' -O /etc/apk/keys/cli@doppler-8004D9FF50437357.rsa.pub && \
+    echo 'https://packages.doppler.com/public/cli/alpine/any-version/main' | tee -a /etc/apk/repositories && \
+    apk add doppler
+
+RUN corepack enable && pnpm i
+
+COPY --from=builder /app/dist ./dist
+
+CMD ["doppler", "run", "--", "node", "dist/src/main.js"]
