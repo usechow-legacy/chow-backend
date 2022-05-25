@@ -26,6 +26,8 @@ export class AdminController {
   ) {}
 
   @Get()
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Read, subject: Admin })
   findAll() {
     return this.adminService.findAll();
   }
@@ -40,13 +42,6 @@ export class AdminController {
   @UseGuards(JwtAuthGuard, AbilitiesGuard)
   @CheckAbilities({ action: Action.Read, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
-    const ability = this.abilityFactory.defineAbility({});
-    const isAllowed = ability.can(Action.Read, Admin);
-
-    if (!isAllowed) {
-      throw new ForbiddenException();
-    }
-
     const admin = await this.adminService.findOne(+id);
     if (!admin) {
       throw new NotFoundException();
@@ -63,6 +58,8 @@ export class AdminController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Update, subject: Admin })
   remove(@Param('id') id: string) {
     return this.adminService.remove(+id);
   }
