@@ -14,7 +14,6 @@ import configuration from '../config/configuration';
 @Module({
   imports: [
     ConfigModule.forRoot({
-      envFilePath: 'env/.env',
       load: [configuration],
       isGlobal: true,
     }),
