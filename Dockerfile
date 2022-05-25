@@ -1,30 +1,28 @@
-FROM node:18-alpine3.14 as development
+# syntax=docker/dockerfile:1
 
-WORKDIR /usr/src/app
+FROM node:18.2.0-alpine3.14 as builder
 
-COPY package.json ./
-COPY yarn.lock ./
 
-RUN yarn --frozen-lockfile
+WORKDIR /app
 
-COPY . .
+COPY ["package.json", "pnpm-lock.yaml", "./"]
 
-RUN yarn build
-
-FROM node:18-alpine3.14 as production
-
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-
-WORKDIR /usr/src/app
-
-COPY package.json ./
-COPY yarn.lock ./
-
-RUN yarn install --production=true --frozen-lockfile
+RUN corepack enable && pnpm i
 
 COPY . .
 
-COPY --from=development /usr/src/app/dist ./dist
+RUN pnpm build
+
+FROM node:18.2.0-alpine3.14
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+COPY ["package.json", "pnpm-lock.yaml", "./"]
+
+RUN corepack enable && pnpm i
+
+COPY --from=builder /app/dist ./dist
 
 CMD ["node", "dist/src/main.js"]
