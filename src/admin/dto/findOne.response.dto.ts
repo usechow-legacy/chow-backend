@@ -1,5 +1,5 @@
 export type FindOneResponseDto = {
-  id: string;
+  id: number;
   firstname: string;
   lastname: string;
   username: string;

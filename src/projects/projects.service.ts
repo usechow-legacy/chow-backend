@@ -1,11 +1,46 @@
 import { Injectable } from '@nestjs/common';
+import { DatabaseService } from 'src/database/database.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 
 @Injectable()
 export class ProjectsService {
-  create(createProjectDto: CreateProjectDto) {
-    return 'This action adds a new project';
+  constructor(private databaseService: DatabaseService) {}
+
+  async create(createProjectDto: CreateProjectDto) {
+    // Validare i dati
+    // creare un nuovo progetto nella tabella
+    // aggiungere la relazione tra utente e progetto
+    // creare un nuovo database <project_db>
+    // creare le tabelle base nel nuovo database
+
+    console.log(createProjectDto);
+
+    try {
+      // Aggiungo il nuovo progetto
+      const createdProject = await this.databaseService
+        .connection('tenants')
+        .insert({
+          physical_name: createProjectDto.physical_name,
+          logical_name: createProjectDto.logical_name,
+        })
+        .returning('*');
+
+      // Aggiungo la relazione tra tenant e admin
+      const createdRelation = await this.databaseService
+        .connection('tenant_admins')
+        .insert({
+          tenant_id: createdProject[0].id,
+          admin_id: createProjectDto.admin_id,
+        })
+        .returning('*');
+
+      return { project: createdProject, relation: createdRelation };
+    } catch (error) {
+      console.log({ error });
+
+      throw error;
+    }
   }
 
   findAll() {
