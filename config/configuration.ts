@@ -12,4 +12,7 @@ export default () => ({
     secret: process.env.JWT_SECRET,
     expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 3600,
   },
+  keys: {
+    newRelic: process.env.NEW_RELIC_LICENCE_KEY,
+  },
 });
