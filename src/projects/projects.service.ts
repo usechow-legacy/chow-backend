@@ -14,8 +14,6 @@ export class ProjectsService {
     // creare un nuovo database <project_db>
     // creare le tabelle base nel nuovo database
 
-    console.log(createProjectDto);
-
     try {
       // Aggiungo il nuovo progetto
       const createdProject = await this.databaseService
@@ -34,6 +32,8 @@ export class ProjectsService {
           admin_id: createProjectDto.admin_id,
         })
         .returning('*');
+
+      this.databaseService.createTenantDatabase(createProjectDto.physical_name);
 
       return { project: createdProject, relation: createdRelation };
     } catch (error) {
