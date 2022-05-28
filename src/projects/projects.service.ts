@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
+import { v4 } from 'uuid';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 
@@ -15,6 +16,8 @@ export class ProjectsService {
     // creare le tabelle base nel nuovo database
 
     try {
+      const databaseName = `${v4()}_project`;
+
       // Aggiungo il nuovo progetto
       // TODO: aggiungere il nome del database creato nella riga
       // modificare il nome del database con un id univoco dato che il nome può cambiare
@@ -23,6 +26,7 @@ export class ProjectsService {
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
+          database_name: databaseName,
         })
         .returning('*');
 
@@ -35,9 +39,7 @@ export class ProjectsService {
         })
         .returning('*');
 
-      this.databaseService.createProjectDatabase(
-        createProjectDto.physical_name,
-      );
+      this.databaseService.createProjectDatabase(databaseName);
 
       return { project: createdProject, relation: createdRelation };
     } catch (error) {
