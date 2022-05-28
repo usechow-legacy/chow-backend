@@ -3,6 +3,7 @@ import { DatabaseService } from 'src/database/database.service';
 import { v4 } from 'uuid';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { Project } from './entities/project.entity';
 
 @Injectable()
 export class ProjectsService {
@@ -16,7 +17,7 @@ export class ProjectsService {
     // creare le tabelle base nel nuovo database
 
     try {
-      const databaseName = `${v4()}_project`;
+      const databaseName = v4();
 
       // Aggiungo il nuovo progetto
       // TODO: aggiungere il nome del database creato nella riga
@@ -61,7 +62,34 @@ export class ProjectsService {
     return `This action updates a #${id} project`;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} project`;
+  async remove(id: number) {
+    // drop database
+    // remove project_admins
+    // remove project
+
+    try {
+      const foundProject: Project[] = await this.databaseService
+        .connection('projects')
+        .where({ id });
+      const project = foundProject[0];
+
+      // drops projects database
+      this.databaseService.removeProjectDatabase(project.database_name);
+
+      // removes admins relation to the project
+      await this.databaseService
+        .connection('project_admins')
+        .delete()
+        .where({ project_id: id });
+
+      // removes the project
+      await this.databaseService.connection('projects').delete().where({ id });
+
+      return;
+    } catch (error) {
+      console.log({ error });
+
+      throw error;
+    }
   }
 }
