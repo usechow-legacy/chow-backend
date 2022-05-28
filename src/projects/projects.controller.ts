@@ -14,13 +14,18 @@ import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
+import { AbilitiesGuard } from 'src/ability/abilities.guard';
+import { CheckAbilities } from 'src/ability/abilities.decorator';
+import { Action } from 'src/ability/ability.factory';
+import { Project } from './entities/project.entity';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Create, subject: Project })
   create(@Body() createProjectDto: CreateProjectDto, @Req() req) {
     createProjectDto.admin_id = req.user.sub;
 
