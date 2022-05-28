@@ -33,7 +33,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this._connection.destroy();
   }
 
-  async createTenantDatabase(databaseName: string) {
+  async createProjectDatabase(databaseName: string) {
     await pgtools.createdb(
       {
         user: this.configService.get<string>('database.user'),

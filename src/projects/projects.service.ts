@@ -16,8 +16,10 @@ export class ProjectsService {
 
     try {
       // Aggiungo il nuovo progetto
+      // TODO: aggiungere il nome del database creato nella riga
+      // modificare il nome del database con un id univoco dato che il nome può cambiare
       const createdProject = await this.databaseService
-        .connection('tenants')
+        .connection('projects')
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
@@ -26,14 +28,16 @@ export class ProjectsService {
 
       // Aggiungo la relazione tra tenant e admin
       const createdRelation = await this.databaseService
-        .connection('tenant_admins')
+        .connection('project_admins')
         .insert({
-          tenant_id: createdProject[0].id,
+          project_id: createdProject[0].id,
           admin_id: createProjectDto.admin_id,
         })
         .returning('*');
 
-      this.databaseService.createTenantDatabase(createProjectDto.physical_name);
+      this.databaseService.createProjectDatabase(
+        createProjectDto.physical_name,
+      );
 
       return { project: createdProject, relation: createdRelation };
     } catch (error) {
