@@ -11,7 +11,7 @@ import {
 import { ModelService } from './model.service';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
-import { JwtAuthGuard } from 'src/auth/jwtAuth.guard';
+import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 
 @Controller('model')
 export class ModelController {

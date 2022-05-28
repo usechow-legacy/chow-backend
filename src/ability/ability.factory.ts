@@ -6,7 +6,7 @@ import {
   AbilityClass,
   ExtractSubjectType,
 } from '@casl/ability';
-import { Admin } from 'src/admin/entities/admin.entity';
+import { Admin } from '../admin/entities/admin.entity';
 
 export enum Action {
   Manage = 'manage',
