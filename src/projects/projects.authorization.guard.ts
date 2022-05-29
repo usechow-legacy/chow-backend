@@ -6,7 +6,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Admin } from 'src/admin/entities/admin.entity';
+import { Admin } from 'src/admins/entities/admin.entity';
 import { DatabaseService } from 'src/database/database.service';
 import { Project } from 'src/projects/entities/project.entity';
 import { CHECK_ABILITY, RequiredRule } from '../ability/abilities.decorator';

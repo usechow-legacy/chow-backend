@@ -7,7 +7,7 @@ import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
-import { AdminModule } from './admin/admin.module';
+import { AdminsModule } from './admins/admins.module';
 import { ProjectsModule } from './projects/projects.module';
 import { AbilityModule } from './ability/ability.module';
 import configuration from '../config/configuration';
@@ -27,7 +27,7 @@ import configuration from '../config/configuration';
     DatabaseModule,
     UsersModule,
     AuthModule,
-    AdminModule,
+    AdminsModule,
     ProjectsModule,
     AbilityModule,
   ],
