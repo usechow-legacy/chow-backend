@@ -52,12 +52,12 @@ export class AdminsController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
-  update(@Param('id') id: string, @Body() updateAdminDto: UpdateAdminDto) {
+  update(@Param('id') id: number, @Body() updateAdminDto: UpdateAdminDto) {
     if (isEmpty(updateAdminDto)) {
       throw new BadRequestException();
     }
 
-    return this.adminsService.update(+id, updateAdminDto);
+    return this.adminsService.update(id, updateAdminDto);
   }
 
   /**
@@ -72,5 +72,18 @@ export class AdminsController {
   @CheckAbilities({ action: Action.Update, subject: Admin })
   remove(@Param('id') id: string) {
     return this.adminsService.remove(+id);
+  }
+
+  /**
+   * Finds admins projects.
+   *
+   * @param id Admin id
+   * @returns Admins projects
+   */
+  @Get(':id/projects')
+  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
+  @CheckAbilities({ action: Action.ReadAll, subject: Admin })
+  findAllprojects(@Param('id') id: number) {
+    return this.adminsService.findAllProjects(id);
   }
 }

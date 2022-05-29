@@ -26,6 +26,7 @@ export class AdminsService {
       throw new NotFoundException();
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { hash, ...response } = admin;
 
     return response;
@@ -74,5 +75,19 @@ export class AdminsService {
     await this.databaseService.connection('admins').delete().where({ id });
 
     return;
+  }
+
+  /**
+   * Finds an admins projects.
+   *
+   * @param id Admin id
+   * @returns Admins projects
+   */
+  async findAllProjects(id: number) {
+    const projects = await this.databaseService
+      .connection('project_admins')
+      .where({ admin_id: id });
+
+    return projects;
   }
 }
