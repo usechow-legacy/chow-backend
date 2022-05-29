@@ -22,6 +22,8 @@ export type AppAbility = Ability<[Action, Subjects]>;
 @Injectable()
 export class AbilityFactory {
   defineAbility(admin: Admin) {
+    console.log({ admin });
+
     const { can, cannot, build } = new AbilityBuilder(
       Ability as AbilityClass<AppAbility>,
     );

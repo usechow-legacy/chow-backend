@@ -40,13 +40,6 @@ export class AdminController {
   @UseGuards(JwtAuthGuard, AbilitiesGuard)
   @CheckAbilities({ action: Action.Read, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
-    const ability = this.abilityFactory.defineAbility({});
-    const isAllowed = ability.can(Action.Read, Admin);
-
-    if (!isAllowed) {
-      throw new ForbiddenException();
-    }
-
     const admin = await this.adminService.findOne(+id);
     if (!admin) {
       throw new NotFoundException();
