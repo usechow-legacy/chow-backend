@@ -23,7 +23,6 @@ export class AbilitiesGuard implements CanActivate {
     );
 
     const { user } = context.switchToHttp().getRequest();
-    console.log({ user });
     const admin = {};
     const ability = this.caslAbilityFactory.defineAbility(admin);
 

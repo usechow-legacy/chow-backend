@@ -45,6 +45,7 @@ export class AuthService {
         })
         .returning<Admin>('*');
     } catch (error) {
+      console.log({ error });
       throw new Error('Error during user save');
     }
 

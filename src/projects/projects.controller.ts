@@ -49,6 +49,8 @@ export class ProjectsController {
 
   @Delete(':id')
   @HttpCode(204)
+  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @CheckAbilities({ action: Action.Delete, subject: Project })
   remove(@Param('id') id: string) {
     return this.projectsService.remove(+id);
   }
