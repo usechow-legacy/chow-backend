@@ -35,17 +35,18 @@ export class ProjectsAuthorizationGuard implements CanActivate {
       .connection('project_admins')
       .where({ admin_id: user.id });
 
+    // admin with his projects
     const admin = new Admin({
       id: user.id,
       projects: projectsQueryResult.map((element) => element.project_id),
     });
 
-    const ability = this.caslAbilityFactory.defineAbility({ admin });
-
     // project from params
     const project = new Project({
       id: parseInt(context.switchToHttp().getRequest().params['id']),
     });
+
+    const ability = this.caslAbilityFactory.defineAbility({ admin });
 
     try {
       rules.forEach((rule) =>
