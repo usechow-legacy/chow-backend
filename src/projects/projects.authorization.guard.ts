@@ -26,10 +26,6 @@ export default class ProjectsAuthorizationGuard implements CanActivate {
       context.getHandler(),
     );
 
-    // leggo i dati relativi a tutti i progetti appartenenti all'utente
-    // passo i progetti al controllo delle abilità
-    // se l'id del progetto corrente è contenuto allora ha accesso
-
     const { user } = context.switchToHttp().getRequest();
     const projectsQueryResult = await this.databaseService
       .connection('project_admins')

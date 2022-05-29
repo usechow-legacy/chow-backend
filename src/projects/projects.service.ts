@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { isEmpty } from 'lodash';
 import { DatabaseService } from '../database/database.service';
 import { v4 } from 'uuid';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -9,17 +10,16 @@ import { Project } from './entities/project.entity';
 export class ProjectsService {
   constructor(private databaseService: DatabaseService) {}
 
+  /**
+   * Creates a new project.
+   *
+   * @param createProjectDto Project data
+   * @returns The created project
+   */
   async create(createProjectDto: CreateProjectDto) {
-    // Validare i dati
-    // creare un nuovo progetto nella tabella
-    // aggiungere la relazione tra utente e progetto
-    // creare un nuovo database <project_db>
-    // creare le tabelle base nel nuovo database
-
     try {
       const databaseName = v4();
 
-      // Aggiungo il nuovo progetto
       // TODO: aggiungere il nome del database creato nella riga
       // modificare il nome del database con un id univoco dato che il nome può cambiare
       const createdProject = await this.databaseService
@@ -31,8 +31,7 @@ export class ProjectsService {
         })
         .returning('*');
 
-      // Aggiungo la relazione tra tenant e admin
-      const createdRelation = await this.databaseService
+      await this.databaseService
         .connection('project_admins')
         .insert({
           project_id: createdProject[0].id,
@@ -42,7 +41,7 @@ export class ProjectsService {
 
       this.databaseService.createProjectDatabase(databaseName);
 
-      return { project: createdProject, relation: createdRelation };
+      return createdProject[0];
     } catch (error) {
       console.log({ error });
 
@@ -50,26 +49,50 @@ export class ProjectsService {
     }
   }
 
-  findAll() {
-    return `This action returns all projects`;
+  /**
+   * Finds the project with the passed id.
+   *
+   * @param id The project id
+   * @returns The found project
+   */
+  async findOne(id: number) {
+    const projectQueryResult = await this.databaseService
+      .connection<Project>('projects')
+      .where({ id });
+
+    if (isEmpty(projectQueryResult[0])) {
+      throw new NotFoundException();
+    }
+    const project = new Project({ ...projectQueryResult[0] });
+
+    return project;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} project`;
+  /**
+   * Updates a project by id, at least one property must be updated.
+   *
+   * @param id The project id
+   * @param updateProjectDto Update data
+   * @returns Updated project
+   */
+  async update(id: number, updateProjectDto: UpdateProjectDto) {
+    const updatedProject = await this.databaseService
+      .connection('projects')
+      .where({ id })
+      .update(updateProjectDto)
+      .returning('*');
+
+    return updatedProject[0];
   }
 
-  update(id: number, updateProjectDto: UpdateProjectDto) {
-    return `This action updates a #${id} project`;
-  }
-
+  /**
+   * Deletes a project.
+   *
+   * @param id The project id
+   * @returns No content
+   */
   async remove(id: number) {
-    // drop database
-    // remove project_admins
-    // remove project
-
-    return;
-
-    /* try {
+    try {
       const foundProject: Project[] = await this.databaseService
         .connection('projects')
         .where({ id });
@@ -92,6 +115,6 @@ export class ProjectsService {
       console.log({ error });
 
       throw error;
-    } */
+    }
   }
 }

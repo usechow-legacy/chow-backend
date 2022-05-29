@@ -1,4 +1,11 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateProjectDto } from './create-project.dto';
+import { Length, ValidateIf } from 'class-validator';
 
-export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
+export class UpdateProjectDto {
+  @Length(3, 63)
+  @ValidateIf((object) => !object.logical_name || object.physical_name)
+  physical_name: string;
+
+  @Length(3, 63)
+  @ValidateIf((object) => !object.physical_name || object.logical_name)
+  logical_name: string;
+}

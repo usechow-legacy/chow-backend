@@ -37,7 +37,6 @@ export class AbilityFactory {
 
     // PROJECTS
     can(Action.Create, Project);
-    can(Action.ReadAll, Project);
     can(Action.ReadOne, Project, { id: { $in: admin.projects } });
     can(Action.Update, Project, { id: { $in: admin.projects } });
     can(Action.Delete, Project, { id: { $in: admin.projects } });

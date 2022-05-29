@@ -18,6 +18,7 @@ import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { Project } from './entities/project.entity';
 import ProjectsAuthorizationGuard from './projects.authorization.guard';
+import { Admin } from 'src/admin/entities/admin.entity';
 
 @Controller('projects')
 export class ProjectsController {
@@ -28,22 +29,23 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(@Body() createProjectDto: CreateProjectDto, @Req() req) {
-    createProjectDto.admin_id = req.user.sub;
+    const { user }: { user: Admin } = req;
+
+    createProjectDto.admin_id = user.id;
 
     return this.projectsService.create(createProjectDto);
   }
 
-  @Get()
-  findAll() {
-    return this.projectsService.findAll();
-  }
-
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.projectsService.findOne(+id);
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findOne(@Param('id') id: number) {
+    return this.projectsService.findOne(id);
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
   update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto) {
     return this.projectsService.update(+id, updateProjectDto);
   }
