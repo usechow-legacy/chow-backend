@@ -7,7 +7,6 @@ import {
   Param,
   Delete,
   UseGuards,
-  Req,
   HttpCode,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
@@ -18,7 +17,7 @@ import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { Project } from './entities/project.entity';
 import ProjectsAuthorizationGuard from './projects.authorization.guard';
-import { Admin } from 'src/admin/entities/admin.entity';
+import { Admin } from 'src/admins/entities/admin.entity';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 
 @Controller('projects')

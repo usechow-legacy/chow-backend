@@ -4,7 +4,7 @@ import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 
 @Injectable()
-export class AdminService {
+export class AdminsService {
   constructor(private readonly databaseService: DatabaseService) {}
 
   async findOne(id: number): Promise<FindOneResponseDto | null> {
