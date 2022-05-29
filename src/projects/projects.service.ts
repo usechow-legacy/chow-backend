@@ -32,6 +32,11 @@ export class ProjectsService {
         })
         .returning('*');
 
+      console.log({
+        project_id: createdProject[0].id,
+        admin_id: createProjectDto.admin_id,
+      });
+
       // Aggiungo la relazione tra tenant e admin
       const createdRelation = await this.databaseService
         .connection('project_admins')
