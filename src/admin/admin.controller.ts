@@ -22,11 +22,6 @@ import { Admin } from './entities/admin.entity';
 export class AdminController {
   constructor(private adminService: AdminService) {}
 
-  @Get()
-  findAll() {
-    return this.adminService.findAll();
-  }
-
   /**
    * Returns user found by id.
    *
