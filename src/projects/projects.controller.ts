@@ -44,6 +44,8 @@ export class ProjectsController {
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
   update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto) {
     return this.projectsService.update(+id, updateProjectDto);
   }

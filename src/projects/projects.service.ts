@@ -10,17 +10,16 @@ import { Project } from './entities/project.entity';
 export class ProjectsService {
   constructor(private databaseService: DatabaseService) {}
 
+  /**
+   * Creates a new project.
+   *
+   * @param createProjectDto Project data
+   * @returns The created project
+   */
   async create(createProjectDto: CreateProjectDto) {
-    // Validare i dati
-    // creare un nuovo progetto nella tabella
-    // aggiungere la relazione tra utente e progetto
-    // creare un nuovo database <project_db>
-    // creare le tabelle base nel nuovo database
-
     try {
       const databaseName = v4();
 
-      // Aggiungo il nuovo progetto
       // TODO: aggiungere il nome del database creato nella riga
       // modificare il nome del database con un id univoco dato che il nome può cambiare
       const createdProject = await this.databaseService
@@ -32,13 +31,7 @@ export class ProjectsService {
         })
         .returning('*');
 
-      console.log({
-        project_id: createdProject[0].id,
-        admin_id: createProjectDto.admin_id,
-      });
-
-      // Aggiungo la relazione tra tenant e admin
-      const createdRelation = await this.databaseService
+      await this.databaseService
         .connection('project_admins')
         .insert({
           project_id: createdProject[0].id,
@@ -48,7 +41,7 @@ export class ProjectsService {
 
       this.databaseService.createProjectDatabase(databaseName);
 
-      return { project: createdProject, relation: createdRelation };
+      return createdProject[0];
     } catch (error) {
       console.log({ error });
 
@@ -75,10 +68,29 @@ export class ProjectsService {
     return project;
   }
 
-  update(id: number, updateProjectDto: UpdateProjectDto) {
-    return `This action updates a #${id} project`;
+  /**
+   * Updates a project by id, at least one property must be updated.
+   *
+   * @param id The project id
+   * @param updateProjectDto Update data
+   * @returns Updated project
+   */
+  async update(id: number, updateProjectDto: UpdateProjectDto) {
+    const updatedProject = await this.databaseService
+      .connection('projects')
+      .where({ id })
+      .update(updateProjectDto)
+      .returning('*');
+
+    return updatedProject[0];
   }
 
+  /**
+   * Deletes a project.
+   *
+   * @param id The project id
+   * @returns No content
+   */
   async remove(id: number) {
     try {
       const foundProject: Project[] = await this.databaseService
