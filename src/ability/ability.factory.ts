@@ -23,18 +23,16 @@ export type AppAbility = Ability<[Action, Subjects]>;
 @Injectable()
 export class AbilityFactory {
   defineAbility(admin: Admin) {
-    console.log({ admin });
-
     const { can, build } = new AbilityBuilder(
       Ability as AbilityClass<AppAbility>,
     );
 
     // ADMINS
-    can(Action.Read, Admin);
+    can(Action.Read, Admin, { id: { $eq: admin.id } });
 
     // PROJECTS
-    can(Action.Create, Project);
-    can(Action.Delete, Project, { id: { $in: admin.projects } });
+    // can(Action.Create, Project);
+    // can(Action.Delete, Project, { id: { $in: admin.projects } });
 
     return build({
       detectSubjectType: (item) =>

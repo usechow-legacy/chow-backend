@@ -19,13 +19,13 @@ export class AdminService {
 
   async findOne(id: number): Promise<FindOneResponseDto | null> {
     const data = await this.databaseService.connection('admins').where({ id });
-    const user = data[0];
+    const admin = data[0];
 
-    if (!user) {
+    if (!admin) {
       throw new NotFoundException();
     }
 
-    const { hash, ...response } = user;
+    const { hash, ...response } = admin;
 
     return response;
   }

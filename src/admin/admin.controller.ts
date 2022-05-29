@@ -20,10 +20,7 @@ import { Admin } from './entities/admin.entity';
 
 @Controller('admins')
 export class AdminController {
-  constructor(
-    private adminService: AdminService,
-    private abilityFactory: AbilityFactory,
-  ) {}
+  constructor(private adminService: AdminService) {}
 
   @Get()
   findAll() {
