@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { isEmpty } from 'lodash';
 import { DatabaseService } from '../database/database.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
@@ -49,7 +54,25 @@ export class AdminsService {
    * @param id Admin id
    * @returns No content
    */
-  remove(id: number) {
-    return `This action removes a #${id} admin`;
+  async remove(id: number) {
+    const projects = await this.databaseService
+      .connection('project_admins')
+      .where({ admin_id: id });
+
+    if (!isEmpty(projects)) {
+      throw new BadRequestException();
+    }
+
+    const foundAdmin = await this.databaseService
+      .connection('admins')
+      .where({ id });
+
+    if (isEmpty(foundAdmin)) {
+      throw new NotFoundException();
+    }
+
+    await this.databaseService.connection('admins').delete().where({ id });
+
+    return;
   }
 }
