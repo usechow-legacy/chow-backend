@@ -30,7 +30,7 @@ export class AdminController {
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard, AbilitiesGuard)
-  @CheckAbilities({ action: Action.Read, subject: Admin })
+  @CheckAbilities({ action: Action.ReadOne, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
     const admin = await this.adminService.findOne(+id);
     if (!admin) {
