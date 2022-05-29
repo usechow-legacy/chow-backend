@@ -39,6 +39,13 @@ export class AdminController {
     return admin;
   }
 
+  /**
+   * Handles the update of an admin.
+   *
+   * @param id Admin id
+   * @param updateAdminDto Update data
+   * @returns Updated admin
+   */
   @Patch(':id')
   @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
@@ -46,6 +53,12 @@ export class AdminController {
     return this.adminService.update(+id, updateAdminDto);
   }
 
+  /**
+   * Handles the delete of an admin.
+   *
+   * @param id Admin id
+   * @returns No content
+   */
   @Delete(':id')
   @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
