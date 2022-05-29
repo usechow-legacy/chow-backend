@@ -7,6 +7,7 @@ import {
   Delete,
   NotFoundException,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import AdminsAuthorizationsGuard from './admins.authorization.guard';
@@ -16,6 +17,7 @@ import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { Admin } from './entities/admin.entity';
 import { Action } from 'src/ability/ability.factory';
+import { isEmpty } from 'lodash';
 
 @Controller('admins')
 export class AdminsController {
@@ -50,6 +52,10 @@ export class AdminsController {
   @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
   update(@Param('id') id: string, @Body() updateAdminDto: UpdateAdminDto) {
+    if (isEmpty(updateAdminDto)) {
+      throw new BadRequestException();
+    }
+
     return this.adminsService.update(+id, updateAdminDto);
   }
 

@@ -33,8 +33,14 @@ export class AdminsService {
    * @param updateAdminDto Update data
    * @returns Updated admin
    */
-  update(id: number, updateAdminDto: UpdateAdminDto) {
-    return `This action updates a #${id} admin`;
+  async update(id: number, updateAdminDto: UpdateAdminDto) {
+    const updatedAdmin = await this.databaseService
+      .connection('admins')
+      .where({ id })
+      .update(updateAdminDto)
+      .returning(['id', 'firstname', 'lastname', 'username', 'email']);
+
+    return updatedAdmin[0];
   }
 
   /**
