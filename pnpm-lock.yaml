@@ -16,6 +16,7 @@ specifiers:
   '@types/bcrypt': ^5.0.0
   '@types/express': ^4.17.13
   '@types/jest': 27.4.1
+  '@types/lodash': ^4.14.182
   '@types/multer': ^1.4.7
   '@types/node': ^16.0.0
   '@types/passport-jwt': ^3.0.6
@@ -33,6 +34,7 @@ specifiers:
   helmet: ^5.1.0
   jest: ^27.2.5
   knex: ^2.0.0
+  lodash: ^4.17.21
   multer: ^1.4.4
   passport: ^0.5.3
   passport-jwt: ^4.0.0
@@ -67,6 +69,7 @@ dependencies:
   class-validator: 0.13.2
   helmet: 5.1.0
   knex: 2.0.0_pg@8.7.3
+  lodash: 4.17.21
   multer: 1.4.4
   passport: 0.5.3
   passport-jwt: 4.0.0
@@ -84,6 +87,7 @@ devDependencies:
   '@types/bcrypt': 5.0.0
   '@types/express': 4.17.13
   '@types/jest': 27.4.1
+  '@types/lodash': 4.14.182
   '@types/multer': 1.4.7
   '@types/node': 16.11.36
   '@types/passport-jwt': 3.0.6
@@ -1252,6 +1256,10 @@ packages:
     resolution: {integrity: sha512-zm6xBQpFDIDM6o9r6HSgDeIcLy82TKWctCXEPbJJcXb5AKmi5BNNdLXneixK4lplX3PqIVcwLBCGE/kAGnlD4A==}
     dependencies:
       '@types/node': 16.11.36
+
+  /@types/lodash/4.14.182:
+    resolution: {integrity: sha512-/THyiqyQAP9AfARo4pF+aCGcyiQ94tX/Is2I7HofNRqoYLgN1PBoOWu2/zTA5zMxzP5EFutMtWtGAFRKUe961Q==}
+    dev: true
 
   /@types/mime/1.3.2:
     resolution: {integrity: sha512-YATxVxgRqNH6nHEIsvg6k2Boc1JHI9ZbH5iWFFv/MTkchz3b1ieGDa5T0a9RznNdI0KhVbdbWSN+KWWrQZRxTw==}

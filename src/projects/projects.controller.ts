@@ -34,8 +34,10 @@ export class ProjectsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.projectsService.findOne(+id);
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findOne(@Param('id') id: number) {
+    return this.projectsService.findOne(id);
   }
 
   @Patch(':id')

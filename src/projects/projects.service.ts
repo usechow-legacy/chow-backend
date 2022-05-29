@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { isEmpty } from 'lodash';
 import { DatabaseService } from '../database/database.service';
 import { v4 } from 'uuid';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -50,8 +51,23 @@ export class ProjectsService {
     }
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} project`;
+  /**
+   * Finds the project with the passed id.
+   *
+   * @param id The project id
+   * @returns The found project
+   */
+  async findOne(id: number) {
+    const projectQueryResult = await this.databaseService
+      .connection<Project>('projects')
+      .where({ id });
+
+    if (isEmpty(projectQueryResult[0])) {
+      throw new NotFoundException();
+    }
+    const project = new Project({ ...projectQueryResult[0] });
+
+    return project;
   }
 
   update(id: number, updateProjectDto: UpdateProjectDto) {
