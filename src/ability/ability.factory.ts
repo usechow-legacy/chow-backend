@@ -36,8 +36,8 @@ export class AbilityFactory {
     can(Action.Manage, Admin, { id: { $eq: admin.id } });
 
     // PROJECTS
-    // can(Action.Create, Project);
-    // can(Action.Delete, Project, { id: { $in: admin.projects } });
+    can(Action.Create, Project);
+    can(Action.Delete, Project, { id: { $in: admin.projects } });
 
     return build({
       detectSubjectType: (item) =>

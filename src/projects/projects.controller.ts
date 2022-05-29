@@ -18,13 +18,15 @@ import { AbilitiesGuard } from 'src/ability/abilities.guard';
 import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { Project } from './entities/project.entity';
+import { ProjectsAuthorizationGuard } from './projects.authorization.guard';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  // TODO: fare decorator per accedere allo user
   @Post()
-  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(@Body() createProjectDto: CreateProjectDto, @Req() req) {
     createProjectDto.admin_id = req.user.sub;
@@ -49,7 +51,7 @@ export class ProjectsController {
 
   @Delete(':id')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   remove(@Param('id') id: string) {
     return this.projectsService.remove(+id);
