@@ -17,7 +17,7 @@ export enum Action {
   Delete = 'delete',
 }
 
-export type Subjects = InferSubjects<typeof Admin | Project | 'all'>;
+export type Subjects = InferSubjects<typeof Admin | typeof Project | 'all'>;
 export type AppAbility = Ability<[Action, Subjects]>;
 
 @Injectable()
