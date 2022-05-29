@@ -1,3 +1,5 @@
+import { Project } from 'src/projects/entities/project.entity';
+
 export class Admin {
   id: number;
   firstname: string;
@@ -7,6 +9,7 @@ export class Admin {
   hash: string;
   token: string;
   verified: boolean;
+  projects: Project[];
   created_at: Date;
   updated_at: Date;
 }

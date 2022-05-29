@@ -1,4 +1,4 @@
-import { ForbiddenError } from '@casl/ability';
+import { ForbiddenError, subject } from '@casl/ability';
 import {
   CanActivate,
   ExecutionContext,
@@ -8,6 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Admin } from 'src/admin/entities/admin.entity';
 import { DatabaseService } from 'src/database/database.service';
+import { Project } from 'src/projects/entities/project.entity';
 import { CHECK_ABILITY, RequiredRule } from './abilities.decorator';
 import { AbilityFactory } from './ability.factory';
 
@@ -30,10 +31,13 @@ export class AbilitiesGuard implements CanActivate {
     // se l'id del progetto corrente è contenuto allora ha accesso
 
     const { user } = context.switchToHttp().getRequest();
-    const adminQueryResult = await this.databaseService
-      .connection<Admin>('admins')
-      .where({ id: parseInt(user.sub) });
-    const admin = adminQueryResult[0];
+    const admin = new Admin();
+    admin.id = user.sub;
+
+    const projectsQueryResult = await this.databaseService
+      .connection('project_admins')
+      .where({ admin_id: admin.id });
+    admin.projects = projectsQueryResult.map((element) => element.project_id);
 
     const ability = this.caslAbilityFactory.defineAbility(admin);
 

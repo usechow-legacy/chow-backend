@@ -67,7 +67,9 @@ export class ProjectsService {
     // remove project_admins
     // remove project
 
-    try {
+    return;
+
+    /* try {
       const foundProject: Project[] = await this.databaseService
         .connection('projects')
         .where({ id });
@@ -90,6 +92,6 @@ export class ProjectsService {
       console.log({ error });
 
       throw error;
-    }
+    } */
   }
 }

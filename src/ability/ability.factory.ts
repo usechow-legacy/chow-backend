@@ -29,8 +29,12 @@ export class AbilityFactory {
       Ability as AbilityClass<AppAbility>,
     );
 
+    // ADMINS
     can(Action.Read, Admin);
+
+    // PROJECTS
     can(Action.Create, Project);
+    can(Action.Delete, Project, { id: { $in: admin.projects } });
 
     return build({
       detectSubjectType: (item) =>
