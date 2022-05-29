@@ -1,6 +1,8 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const pgtools = require('pgtools');
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -13,7 +15,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    // APRO LA CONNESSIONE COL DATABASE
     this._connection = knex({
       client: 'pg',
       connection: {
@@ -27,7 +28,40 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
-    // CHIUDO LA CONNESSIONE COL DATABASE
     this._connection.destroy();
+  }
+
+  /**
+   * Creates a project database.
+   *
+   * @param databaseName Database name
+   */
+  async createProjectDatabase(databaseName: string) {
+    await pgtools.createdb(
+      {
+        user: this.configService.get<string>('database.user'),
+        password: this.configService.get<string>('database.password'),
+        port: this.configService.get<number>('database.port'),
+        host: this.configService.get<string>('database.host'),
+      },
+      databaseName,
+    );
+  }
+
+  /**
+   * Drops a project database.
+   *
+   * @param databaseName Database name
+   */
+  async removeProjectDatabase(databaseName: string) {
+    await pgtools.dropdb(
+      {
+        user: this.configService.get<string>('database.user'),
+        password: this.configService.get<string>('database.password'),
+        port: this.configService.get<number>('database.port'),
+        host: this.configService.get<string>('database.host'),
+      },
+      databaseName,
+    );
   }
 }

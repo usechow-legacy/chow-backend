@@ -12,11 +12,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
-        console.log({ configService });
         return {
-          secret: configService.get<string>('secrets.jwt'),
+          secret: configService.get<string>('jwt.secret'),
           signOptions: {
-            expiresIn: 60,
+            expiresIn: configService.get<number>('jwt.expireIn'),
           },
         };
       },

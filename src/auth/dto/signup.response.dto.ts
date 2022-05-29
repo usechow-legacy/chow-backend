@@ -1,5 +1,5 @@
 export default interface SignupResponseDto {
-  id: string;
+  id: number;
   firstname: string;
   lastname: string;
   email: string;

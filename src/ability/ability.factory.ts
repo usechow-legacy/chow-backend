@@ -6,7 +6,8 @@ import {
   AbilityClass,
   ExtractSubjectType,
 } from '@casl/ability';
-import { Admin } from 'src/admin/entities/admin.entity';
+import { Admin } from '../admin/entities/admin.entity';
+import { Project } from 'src/projects/entities/project.entity';
 
 export enum Action {
   Manage = 'manage',
@@ -16,7 +17,7 @@ export enum Action {
   Delete = 'delete',
 }
 
-export type Subjects = InferSubjects<typeof Admin | 'all'>;
+export type Subjects = InferSubjects<typeof Admin | Project | 'all'>;
 export type AppAbility = Ability<[Action, Subjects]>;
 
 @Injectable()
@@ -24,11 +25,12 @@ export class AbilityFactory {
   defineAbility(admin: Admin) {
     console.log({ admin });
 
-    const { can, cannot, build } = new AbilityBuilder(
+    const { can, build } = new AbilityBuilder(
       Ability as AbilityClass<AppAbility>,
     );
 
     can(Action.Read, Admin);
+    can(Action.Create, Project);
 
     return build({
       detectSubjectType: (item) =>

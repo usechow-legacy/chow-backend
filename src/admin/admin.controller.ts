@@ -9,10 +9,10 @@ import {
   ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
-import { CheckAbilities } from 'src/ability/abilities.decorator';
-import { AbilitiesGuard } from 'src/ability/abilities.guard';
-import { AbilityFactory, Action } from 'src/ability/ability.factory';
-import { JwtAuthGuard } from 'src/auth/jwtAuth.guard';
+import { CheckAbilities } from '../ability/abilities.decorator';
+import { AbilitiesGuard } from '../ability/abilities.guard';
+import { AbilityFactory, Action } from '../ability/ability.factory';
+import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 import { AdminService } from './admin.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
