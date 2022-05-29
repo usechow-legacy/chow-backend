@@ -33,11 +33,6 @@ export class ProjectsController {
     return this.projectsService.create(createProjectDto);
   }
 
-  @Get()
-  findAll() {
-    return this.projectsService.findAll();
-  }
-
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.projectsService.findOne(+id);

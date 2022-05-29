@@ -50,10 +50,6 @@ export class ProjectsService {
     }
   }
 
-  findAll() {
-    return `This action returns all projects`;
-  }
-
   findOne(id: number) {
     return `This action returns a #${id} project`;
   }
@@ -63,13 +59,7 @@ export class ProjectsService {
   }
 
   async remove(id: number) {
-    // drop database
-    // remove project_admins
-    // remove project
-
-    return;
-
-    /* try {
+    try {
       const foundProject: Project[] = await this.databaseService
         .connection('projects')
         .where({ id });
@@ -92,6 +82,6 @@ export class ProjectsService {
       console.log({ error });
 
       throw error;
-    } */
+    }
   }
 }
