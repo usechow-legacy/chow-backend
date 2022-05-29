@@ -27,11 +27,11 @@ export class AbilitiesGuard implements CanActivate {
     const idFromParams = parseInt(
       context.switchToHttp().getRequest().params['id'],
     );
-    const paramsAdmin = new Admin(idFromParams);
+    const paramsAdmin = new Admin({ id: idFromParams });
 
     // Admin from jwt
-    const { user } = context.switchToHttp().getRequest();
-    const admin = new Admin(user.id);
+    const { user }: { user: Admin } = context.switchToHttp().getRequest();
+    const admin = user;
 
     const ability = this.caslAbilityFactory.defineAbility(admin);
 

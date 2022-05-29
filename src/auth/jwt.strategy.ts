@@ -16,7 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   validate(payload: Payload): Admin {
-    const admin = new Admin(payload.sub);
+    const admin = new Admin({ id: payload.sub });
 
     return admin;
   }

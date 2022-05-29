@@ -3,7 +3,6 @@ import { DatabaseService } from '../database/database.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
-import { Admin } from './entities/admin.entity';
 
 @Injectable()
 export class AdminService {
