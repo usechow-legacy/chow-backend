@@ -1,1 +1,1 @@
-export type Payload = { sub: string; email: string };
+export type Payload = { sub: number; email: string };

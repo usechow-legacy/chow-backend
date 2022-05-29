@@ -1,3 +1,3 @@
 export type ValidateDto = {
-  id: string;
+  id: number;
 };

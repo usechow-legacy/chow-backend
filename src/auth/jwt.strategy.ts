@@ -3,18 +3,21 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Payload } from './dto/payload';
+import { Admin } from 'src/admin/entities/admin.entity';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(private readonly configService: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      ignoreExpiration: configService.get<string>('env') === 'development',
+      ignoreExpiration: false,
       secretOrKey: configService.get<string>('jwt.secret'),
     });
   }
 
-  async validate(payload: Payload) {
-    return payload;
+  validate(payload: Payload): Admin {
+    const admin = new Admin({ id: payload.sub });
+
+    return admin;
   }
 }
