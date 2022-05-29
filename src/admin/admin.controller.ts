@@ -6,17 +6,16 @@ import {
   Param,
   Delete,
   NotFoundException,
-  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { CheckAbilities } from '../ability/abilities.decorator';
-import { AbilitiesGuard } from '../ability/abilities.guard';
-import { AbilityFactory, Action } from '../ability/ability.factory';
+import AdminsAuthorizationsGuard from './admins.authorization.guard';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 import { AdminService } from './admin.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { Admin } from './entities/admin.entity';
+import { Action } from 'src/ability/ability.factory';
 
 @Controller('admins')
 export class AdminController {
@@ -29,7 +28,7 @@ export class AdminController {
    * @returns Found user
    */
   @Get(':id')
-  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
     const admin = await this.adminService.findOne(+id);
@@ -41,7 +40,7 @@ export class AdminController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, AbilitiesGuard)
+  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
   update(@Param('id') id: string, @Body() updateAdminDto: UpdateAdminDto) {
     return this.adminService.update(+id, updateAdminDto);

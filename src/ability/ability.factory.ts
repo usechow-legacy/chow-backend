@@ -28,7 +28,6 @@ type AbilityFactoryParams = {
 @Injectable()
 export class AbilityFactory {
   defineAbility({ admin }: AbilityFactoryParams) {
-    console.log({ admin });
     const { can, build } = new AbilityBuilder(
       Ability as AbilityClass<AppAbility>,
     );

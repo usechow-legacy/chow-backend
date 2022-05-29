@@ -13,7 +13,7 @@ import { CHECK_ABILITY, RequiredRule } from '../ability/abilities.decorator';
 import { AbilityFactory } from '../ability/ability.factory';
 
 @Injectable()
-export class ProjectsAuthorizationGuard implements CanActivate {
+export default class ProjectsAuthorizationGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private caslAbilityFactory: AbilityFactory,
