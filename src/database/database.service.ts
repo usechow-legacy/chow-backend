@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
+import constants from 'src/constants';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -35,7 +36,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param databaseName Database name
    */
   async createProjectDatabase(databaseName: string) {
-    await this._connection.raw(`CREATE DATABASE "${databaseName}"`);
+    await this._connection.raw(
+      `CREATE DATABASE "${databaseName}" TEMPLATE ${constants.database.template}`,
+    );
   }
 
   /**
