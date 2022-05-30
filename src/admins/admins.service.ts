@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
+import constants from 'src/constants';
 import { DatabaseService } from '../database/database.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
@@ -19,7 +20,9 @@ export class AdminsService {
    * @returns Found admin
    */
   async findOne(id: number): Promise<FindOneResponseDto | null> {
-    const data = await this.databaseService.connection('admins').where({ id });
+    const data = await this.databaseService
+      .connection(constants.database.tables.main.admins)
+      .where({ id });
     const admin = data[0];
 
     if (!admin) {
@@ -41,7 +44,7 @@ export class AdminsService {
    */
   async update(id: number, updateAdminDto: UpdateAdminDto) {
     const updatedAdmin = await this.databaseService
-      .connection('admins')
+      .connection(constants.database.tables.main.admins)
       .where({ id })
       .update(updateAdminDto)
       .returning(['id', 'firstname', 'lastname', 'username', 'email']);
@@ -57,7 +60,7 @@ export class AdminsService {
    */
   async remove(id: number) {
     const projects = await this.databaseService
-      .connection('project_admins')
+      .connection(constants.database.tables.main.project_admins)
       .where({ admin_id: id });
 
     if (!isEmpty(projects)) {
@@ -65,14 +68,17 @@ export class AdminsService {
     }
 
     const foundAdmin = await this.databaseService
-      .connection('admins')
+      .connection(constants.database.tables.main.admins)
       .where({ id });
 
     if (isEmpty(foundAdmin)) {
       throw new NotFoundException();
     }
 
-    await this.databaseService.connection('admins').delete().where({ id });
+    await this.databaseService
+      .connection(constants.database.tables.main.admins)
+      .delete()
+      .where({ id });
 
     return;
   }
@@ -85,7 +91,7 @@ export class AdminsService {
    */
   async findAllProjects(id: number) {
     const projects = await this.databaseService
-      .connection('project_admins')
+      .connection(constants.database.tables.main.project_admins)
       .where({ admin_id: id });
 
     return projects;

@@ -8,6 +8,7 @@ import { LoginResponseDto } from './dto/login.response.dto';
 import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
+import constants from '../constants';
 
 @Injectable()
 export class AuthService {
@@ -35,7 +36,7 @@ export class AuthService {
 
     try {
       user = await this.database
-        .connection('admins')
+        .connection(constants.database.tables.main.admins)
         .insert({
           firstname: signupDto.firstname,
           lastname: signupDto.lastname,
@@ -60,7 +61,9 @@ export class AuthService {
 
   async login(loginDto: LoginDto): Promise<LoginResponseDto> {
     const { email, password } = loginDto;
-    const found = await this.database.connection('admins').where({ email });
+    const found = await this.database
+      .connection(constants.database.tables.main.admins)
+      .where({ email });
 
     const admin = found[0];
     if (!admin) {
