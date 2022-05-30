@@ -13,6 +13,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return this._connection;
   }
 
+  /**
+   * Start the connection with main database.
+   */
   onModuleInit() {
     this._connection = knex({
       client: 'pg',
@@ -26,6 +29,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Ends the connection with main database.
+   */
   onModuleDestroy() {
     this._connection.destroy();
   }
