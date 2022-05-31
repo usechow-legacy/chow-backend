@@ -11,6 +11,7 @@ import { DatabaseService } from 'src/database/database.service';
 import { Project } from 'src/projects/entities/project.entity';
 import { CHECK_ABILITY, RequiredRule } from '../ability/abilities.decorator';
 import { AbilityFactory } from '../ability/ability.factory';
+import constants from '../constants';
 
 @Injectable()
 export default class ProjectsAuthorizationGuard implements CanActivate {
@@ -28,7 +29,7 @@ export default class ProjectsAuthorizationGuard implements CanActivate {
 
     const { user } = context.switchToHttp().getRequest();
     const projectsQueryResult = await this.databaseService
-      .connection('project_admins')
+      .connection(constants.database.tables.main.project_admins)
       .where({ admin_id: user.id });
 
     // admin with his projects

@@ -5,6 +5,7 @@ import { v4 } from 'uuid';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
+import constants from '../constants';
 
 @Injectable()
 export class ProjectsService {
@@ -23,7 +24,7 @@ export class ProjectsService {
       // TODO: aggiungere il nome del database creato nella riga
       // modificare il nome del database con un id univoco dato che il nome può cambiare
       const createdProject = await this.databaseService
-        .connection('projects')
+        .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
@@ -32,7 +33,7 @@ export class ProjectsService {
         .returning('*');
 
       await this.databaseService
-        .connection('project_admins')
+        .connection(constants.database.tables.main.project_admins)
         .insert({
           project_id: createdProject[0].id,
           admin_id: createProjectDto.admin_id,
@@ -77,7 +78,7 @@ export class ProjectsService {
    */
   async update(id: number, updateProjectDto: UpdateProjectDto) {
     const updatedProject = await this.databaseService
-      .connection('projects')
+      .connection(constants.database.tables.main.projects)
       .where({ id })
       .update(updateProjectDto)
       .returning('*');
@@ -94,7 +95,7 @@ export class ProjectsService {
   async remove(id: number) {
     try {
       const foundProject: Project[] = await this.databaseService
-        .connection('projects')
+        .connection(constants.database.tables.main.projects)
         .where({ id });
       const project = foundProject[0];
 
@@ -103,12 +104,15 @@ export class ProjectsService {
 
       // removes admins relation to the project
       await this.databaseService
-        .connection('project_admins')
+        .connection(constants.database.tables.main.project_admins)
         .delete()
         .where({ project_id: id });
 
       // removes the project
-      await this.databaseService.connection('projects').delete().where({ id });
+      await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .delete()
+        .where({ id });
 
       return;
     } catch (error) {
