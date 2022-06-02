@@ -24,7 +24,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         user: this.configService.get<string>('database.user'),
         password: this.configService.get<string>('database.password'),
         database: this.configService.get<string>('database.name'),
+        ssl: this.configService.get<boolean>('database.ssl'),
       },
+
       pool: { min: 0, max: 7 },
     });
   }
