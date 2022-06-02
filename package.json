@@ -19,7 +19,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "migrate:up": "doppler run --command='knex migrate:up'"
+    "migrate:up": "doppler run --command='knex migrate:up'",
+    "migrate:down": "doppler run --command='knex migrate:down'"
   },
   "dependencies": {
     "@casl/ability": "^5.4.3",
