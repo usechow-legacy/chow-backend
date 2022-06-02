@@ -15,6 +15,7 @@ export async function up(knex: Knex): Promise<void> {
       table.increments('id');
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
+      table.string('database_name', 255).notNullable().unique();
       table.timestamps(false, true);
     })
     .createTable('project_admins', (table) => {
