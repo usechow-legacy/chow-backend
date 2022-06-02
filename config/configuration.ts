@@ -7,6 +7,7 @@ export default () => ({
     password: process.env.PGPASSWORD,
     port: parseInt(process.env.PGPORT),
     user: process.env.PGUSER,
+    ssl: Boolean(process.env.PG_SSL_REQUIRE),
   },
   jwt: {
     secret: process.env.JWT_SECRET,
