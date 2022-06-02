@@ -20,18 +20,19 @@ const config: { [key: string]: Knex.Config } = {
   },
 
   staging: {
-    client: 'postgresql',
+    client: 'pg',
     connection: {
-      database: 'my_db',
-      user: 'username',
-      password: 'password',
+      host: process.env.PGHOST,
+      user: process.env.PGUSER,
+      password: process.env.PGPASSWORD,
+      database: process.env.PGDATABASE,
+      ssl: {
+        ca: process.env.DB_CERT,
+      },
     },
-    pool: {
-      min: 2,
-      max: 10,
-    },
+    pool: { min: 0, max: 7 },
     migrations: {
-      tableName: 'knex_migrations',
+      extension: 'ts',
     },
   },
 
