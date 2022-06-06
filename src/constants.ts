@@ -1,6 +1,6 @@
 export default {
   database: {
-    template: 'chow_template',
+    template: 'tenant_template',
     tables: {
       main: {
         admins: 'admins',
