@@ -1,6 +1,4 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const fs = require('fs');
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
@@ -26,7 +24,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     connectionConfig['database'] =
       this.configService.get<string>('database.name');
 
-    if (isEqual(this.configService.get<string>('env'), 'production')) {
+    if (
+      isEqual(this.configService.get<string>('env'), 'production') ||
+      isEqual(this.configService.get<string>('env'), 'staging')
+    ) {
       connectionConfig['ssl'] = {
         ca: this.configService.get<string>('database.certificate'),
       };
