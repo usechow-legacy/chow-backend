@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module';
 import { AdminsModule } from './admins/admins.module';
 import { ProjectsModule } from './projects/projects.module';
 import { AbilityModule } from './ability/ability.module';
+import { MediaModule } from './media/media.module';
 import configuration from '../config/configuration';
 
 @Module({
@@ -30,6 +31,7 @@ import configuration from '../config/configuration';
     AdminsModule,
     ProjectsModule,
     AbilityModule,
+    MediaModule,
   ],
   providers: [
     {
