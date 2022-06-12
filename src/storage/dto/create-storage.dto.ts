@@ -1,1 +1,3 @@
-export class CreateStorageDto {}
+export class CreateStorageDto {
+  id: number;
+}

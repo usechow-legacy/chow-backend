@@ -4,7 +4,8 @@ import { UpdateStorageDto } from './dto/update-storage.dto';
 
 @Injectable()
 export class StorageService {
-  create(createStorageDto: CreateStorageDto) {
+  create(file: Express.Multer.File, createStorageDto: CreateStorageDto) {
+    console.log({ id: createStorageDto.id, file: file.originalname });
     return 'This action adds a new storage';
   }
 

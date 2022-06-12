@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { StorageService } from 'src/storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 
 @Injectable()
 export class MediaService {
+  constructor(private storageService: StorageService) {}
+
   create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
-    console.log({ id: createMediaDto.fileId, file: file.originalname });
+    this.storageService.create(file, { id: createMediaDto.fileId });
     return 'This action adds a new media';
   }
 
