@@ -13,12 +13,12 @@ import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
-import { CheckAbilities } from 'src/ability/abilities.decorator';
-import { Action } from 'src/ability/ability.factory';
+import { CheckAbilities } from '../ability/abilities.decorator';
+import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
 import ProjectsAuthorizationGuard from './projects.authorization.guard';
-import { Admin } from 'src/admins/entities/admin.entity';
-import { AdminDecorator } from 'src/utils/admin.decorator';
+import { Admin } from '../admins/entities/admin.entity';
+import { AdminDecorator } from '../utils/admin.decorator';
 
 @Controller('projects')
 export class ProjectsController {

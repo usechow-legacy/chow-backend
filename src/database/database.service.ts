@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
-import constants from 'src/constants';
+import constants from '../constants';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
