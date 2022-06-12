@@ -47,6 +47,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    */
   onModuleDestroy() {
     this._connection.destroy();
+    this._tenants.forEach((tenant) => tenant.destroy());
   }
 
   async createInitialTables() {
