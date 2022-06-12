@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
-import constants from 'src/constants';
+import constants from '../constants';
 import { DatabaseService } from '../database/database.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
