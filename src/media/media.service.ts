@@ -4,7 +4,8 @@ import { UpdateMediaDto } from './dto/update-media.dto';
 
 @Injectable()
 export class MediaService {
-  create(createMediaDto: CreateMediaDto) {
+  create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
+    console.log({ id: createMediaDto.fileId, file: file.originalname });
     return 'This action adds a new media';
   }
 
