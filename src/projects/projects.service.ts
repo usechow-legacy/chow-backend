@@ -23,7 +23,7 @@ export class ProjectsService {
 
       // TODO: aggiungere il nome del database creato nella riga
       // modificare il nome del database con un id univoco dato che il nome può cambiare
-      const createdProject = await this.databaseService
+      const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
@@ -35,12 +35,15 @@ export class ProjectsService {
       await this.databaseService
         .connection(constants.database.tables.main.project_admins)
         .insert({
-          project_id: createdProject[0].id,
+          project_id: createdProject.id,
           admin_id: createProjectDto.admin_id,
         })
         .returning('*');
 
-      this.databaseService.createProjectDatabase(databaseName);
+      this.databaseService.createProjectDatabase(
+        createdProject.id,
+        databaseName,
+      );
 
       return createdProject[0];
     } catch (error) {
@@ -100,7 +103,10 @@ export class ProjectsService {
       const project = foundProject[0];
 
       // drops projects database
-      this.databaseService.removeProjectDatabase(project.database_name);
+      this.databaseService.removeProjectDatabase(
+        project.id,
+        project.database_name,
+      );
 
       // removes admins relation to the project
       await this.databaseService
