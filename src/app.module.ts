@@ -11,6 +11,7 @@ import { AdminsModule } from './admins/admins.module';
 import { ProjectsModule } from './projects/projects.module';
 import { AbilityModule } from './ability/ability.module';
 import { MediaModule } from './media/media.module';
+import { StorageModule } from './storage/storage.module';
 import configuration from '../config/configuration';
 
 @Module({
@@ -32,6 +33,7 @@ import configuration from '../config/configuration';
     ProjectsModule,
     AbilityModule,
     MediaModule,
+    StorageModule,
   ],
   providers: [
     {

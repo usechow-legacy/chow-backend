@@ -1,12 +1,28 @@
 import { Injectable } from '@nestjs/common';
+import { DatabaseService } from 'src/database/database.service';
+import { StorageService } from 'src/storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { UpdateMediaDto } from './dto/update-media.dto';
 
 @Injectable()
 export class MediaService {
-  create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
-    console.log({ id: createMediaDto.fileId, file: file.originalname });
-    return 'This action adds a new media';
+  constructor(
+    private storageService: StorageService,
+    private databaseService: DatabaseService,
+  ) {}
+
+  async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
+    // salvare il file
+    // salvare il record
+    // inviare la risposta
+    const savedFileResponse = await this.storageService.create(file, {
+      id: createMediaDto.fileId,
+    });
+
+    // TODO: devo salvare il media nella tabella del db del tenant, devo avere la connessione del tenant aperta
+    const databaseResponse = await this.databaseService
+      .connection('media')
+      .insert({});
   }
 
   findAll() {
