@@ -57,7 +57,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param knex Knex instance
    */
   private async _createInitialTables(knex: Knex) {
-    knex.schema.createTable('models', (table) => {
+    await knex.schema.createTable('models', (table) => {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
@@ -65,7 +65,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.timestamps(false, true);
     });
 
-    knex.schema.createTable('model_fields', (table) => {
+    await knex.schema.createTable('model_fields', (table) => {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
@@ -74,7 +74,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.timestamps(false, true);
     });
 
-    knex.schema.createTable('media', (table) => {
+    await knex.schema.createTable('media', (table) => {
       table.increments('id').primary();
       table.string('name', 255).notNullable();
       table.string('path').notNullable().unique();
@@ -95,7 +95,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connection: this._getTenantConfig(databaseName),
     });
 
-    console.log(tenant);
     this._createInitialTables(tenant);
     this._tenants.set(id, tenant);
   }
