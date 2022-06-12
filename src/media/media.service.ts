@@ -8,8 +8,7 @@ export class MediaService {
   constructor(private storageService: StorageService) {}
 
   create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
-    this.storageService.create(file, { id: createMediaDto.fileId });
-    return 'This action adds a new media';
+    return this.storageService.create(file, { id: createMediaDto.fileId });
   }
 
   findAll() {
