@@ -48,11 +48,39 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() {
     this._connection.destroy();
     this._tenants.forEach((tenant) => tenant.destroy());
+    this._tenants.clear();
   }
 
-  async createInitialTables() {
-    // aprire la connessione al database appena creato
-    // creare tutte le tabelle di base
+  /**
+   * Creates initial tables in a project database.
+   *
+   * @param knex Knex instance
+   */
+  private async _createInitialTables(knex: Knex) {
+    knex.schema.createTable('models', (table) => {
+      table.increments('id').primary();
+      table.string('logical_name', 255).notNullable();
+      table.string('physical_name', 255).notNullable().unique();
+      table.string('description', 255).notNullable().unique();
+      table.timestamps(false, true);
+    });
+
+    knex.schema.createTable('model_fields', (table) => {
+      table.increments('id').primary();
+      table.string('logical_name', 255).notNullable();
+      table.string('physical_name', 255).notNullable().unique();
+      table.integer('model_id').unsigned().notNullable();
+      table.foreign('model_id').references('id').inTable('models');
+      table.timestamps(false, true);
+    });
+
+    knex.schema.createTable('media', (table) => {
+      table.increments('id').primary();
+      table.string('name', 255).notNullable();
+      table.string('path').notNullable().unique();
+      table.string('description', 255).notNullable().unique();
+      table.timestamps(false, true);
+    });
   }
 
   /**
@@ -62,10 +90,14 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    */
   async createProjectDatabase(id: number, databaseName: string) {
     await this._connection.raw(`CREATE DATABASE "${databaseName}"`);
-    this._tenants.set(
-      id,
-      knex({ client: 'pg', connection: this._getTenantConfig(databaseName) }),
-    );
+    const tenant = knex({
+      client: 'pg',
+      connection: this._getTenantConfig(databaseName),
+    });
+
+    console.log(tenant);
+    this._createInitialTables(tenant);
+    this._tenants.set(id, tenant);
   }
 
   /**
