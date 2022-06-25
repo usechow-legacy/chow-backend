@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Admin } from '../admins/entities/admin.entity';
@@ -26,14 +30,34 @@ export class AuthService {
   async signup(signupDto: SignupDto): Promise<SignupResponseDto> {
     let hash = null;
 
+    // Checks if email is already in use
+    const emailFound = await this.database.connection('admins').where({
+      email: signupDto.email,
+    });
+
+    // Checks if username is already in use
+    const usernameFound = await this.database.connection('admins').where({
+      username: signupDto.username,
+    });
+
+    if (emailFound.length > 0 || usernameFound.length > 0) {
+      throw new ConflictException({
+        fields: [
+          emailFound.length > 0 && 'email',
+          usernameFound.length > 0 && 'username',
+        ],
+      });
+    }
+
+    // Creates hash of password
     try {
       hash = await bcrypt.hash(signupDto.password, 12);
     } catch (error) {
       throw new Error('Error during password hash');
     }
 
+    // Creates new admin user
     let user: Admin = null;
-
     try {
       user = await this.database
         .connection(constants.database.tables.main.admins)
