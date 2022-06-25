@@ -92,7 +92,13 @@ export class AdminsService {
   async findAllProjects(id: number) {
     const projects = await this.databaseService
       .connection(constants.database.tables.main.project_admins)
-      .where({ admin_id: id });
+      .join(
+        constants.database.tables.main.projects,
+        'project_admins.id',
+        'projects.id',
+      )
+      .where({ admin_id: id })
+      .select('projects.*');
 
     return projects;
   }
