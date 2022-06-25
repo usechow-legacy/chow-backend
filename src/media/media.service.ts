@@ -21,7 +21,7 @@ export class MediaService {
 
     // TODO: devo salvare il media nella tabella del db del tenant, devo avere la connessione del tenant aperta
     const databaseResponse = await this.databaseService
-      .connection('media')
+      .getTenant(1)('media')
       .insert({});
   }
 
