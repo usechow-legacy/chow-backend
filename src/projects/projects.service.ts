@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { isEmpty } from 'lodash';
-import { DatabaseService } from '../database/database.service';
 import { v4 } from 'uuid';
+import { DatabaseService } from '../database/database.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
@@ -18,11 +22,17 @@ export class ProjectsService {
    * @returns The created project
    */
   async create(createProjectDto: CreateProjectDto) {
+    const project = await this.databaseService
+      .connection('projects')
+      .where({ physical_name: createProjectDto.physical_name });
+
+    if (project.length > 0) {
+      throw new ConflictException();
+    }
+
     try {
       const databaseName = v4();
 
-      // TODO: aggiungere il nome del database creato nella riga
-      // modificare il nome del database con un id univoco dato che il nome può cambiare
       const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
