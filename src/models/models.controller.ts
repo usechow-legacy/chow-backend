@@ -8,14 +8,14 @@ import {
   Delete,
   UseGuards,
 } from '@nestjs/common';
-import { ModelService } from './model.service';
+import { ModelsService } from './models.service';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 
-@Controller('model')
-export class ModelController {
-  constructor(private readonly modelService: ModelService) {}
+@Controller('models')
+export class ModelsController {
+  constructor(private readonly modelService: ModelsService) {}
 
   @Post()
   create(@Body() createModelDto: CreateModelDto) {

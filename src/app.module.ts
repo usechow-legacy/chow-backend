@@ -2,7 +2,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { ModelModule } from './model/model.module';
+import { ModelsModule } from './models/models.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
 import { UsersModule } from './users/users.module';
@@ -22,7 +22,7 @@ import configuration from '../config/configuration';
       ttl: 60,
       limit: 500,
     }),
-    ModelModule,
+    ModelsModule,
     ContentModule,
     DatabaseModule,
     UsersModule,
