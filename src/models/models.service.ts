@@ -15,6 +15,14 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(createModelDto: CreateModelDto) {
+    // Connettermi al database del progetto
+    // Creare la tabella
+    // Salvare nella tabella dei modelli
+    // Salvare nella tabella dei campi
+
+    // TODO: devo ricevere l'ìd del progetto
+    // const connection = this.database.getTenant();
+
     // Creates Model Table
     await this.database.connection.schema.createTable(
       createModelDto.physic_name,
