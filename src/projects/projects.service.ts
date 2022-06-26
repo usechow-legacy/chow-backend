@@ -45,7 +45,7 @@ export class ProjectsService {
         databaseName,
       );
 
-      return createdProject[0];
+      return createdProject;
     } catch (error) {
       console.log({ error });
 
