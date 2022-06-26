@@ -15,64 +15,56 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(createModelDto: CreateModelDto) {
-    // Connettermi al database del progetto
-    // Creare la tabella
-    // Salvare nella tabella dei modelli
-    // Salvare nella tabella dei campi
-
-    // TODO: devo ricevere l'ìd del progetto
-    // const connection = this.database.getTenant();
+    const connection = this.database.getTenant(createModelDto.project_id);
 
     // Creates Model Table
-    await this.database.connection.schema.createTable(
-      createModelDto.physic_name,
+    await connection.schema.createTable(
+      createModelDto.physical_name,
       (table) => {
         table.increments('id');
         table.timestamps(false, true);
         createModelDto.fields.forEach((field) => {
-          table[field.type](field.physic_name);
+          table[field.type](field.physical_name);
         });
       },
     );
 
     // Inserts the new model in content_model table
-    await this.database.connection('content_model').insert({
-      logic_name: createModelDto.logic_name,
-      physic_name: createModelDto.physic_name,
+    await connection('models').insert({
+      logical_name: createModelDto.logical_name,
+      physical_name: createModelDto.physical_name,
       description: createModelDto.description,
     });
 
-    const contentModelData = await this.database
-      .connection('content_model')
+    const contentModelData = await connection('models')
       .select()
-      .where({ physic_name: createModelDto.physic_name });
+      .where({ physical_name: createModelDto.physical_name });
     const contentModel = contentModelData[0];
 
     // Inserts new fields in model_field table
     createModelDto.fields.forEach(async (field) => {
-      await this.database.connection('model_field').insert({
-        content_model_fk: contentModel.id,
-        logic_name: field.logic_name,
-        physic_name: field.physic_name,
+      await this.database.connection('model_fields').insert({
+        model_id: contentModel.id,
+        logical_name: field.logical_name,
+        physical_name: field.physical_name,
         description: field.description,
       });
     });
 
-    const modelFieldsData = await this.database
-      .connection('model_field')
+    const modelFieldsData = await connection('model_fields')
       .select()
-      .where({ content_model_fk: contentModel.id });
+      .where({ model_id: contentModel.id });
 
     return {
       id: contentModel.id,
-      physic_name: contentModel.physic_name,
-      login_name: contentModel.logic_name,
+      physical_name: contentModel.physical_name,
+      login_name: contentModel.logical_name,
       descrption: contentModel.description,
       fields: modelFieldsData.map((field) => {
         return {
           id: field.id,
-          physic_name: field.physic_name,
-          login_name: field.logic_name,
+          physical_name: field.physical_name,
+          login_name: field.logical_name,
           descrption: field.description,
         };
       }),
@@ -92,7 +84,7 @@ export class ModelsService {
       models.map(async (model) => {
         const fields = await this.database
           .connection('model_field')
-          .where({ content_model_fk: model.id });
+          .where({ model_id: model.id });
 
         return { ...model, fields };
       }),
@@ -112,7 +104,7 @@ export class ModelsService {
     // Search content_model by physic name
     const queryResult = await this.database.connection
       .from('content_model')
-      .where({ physic_name: physicName });
+      .where({ physical_name: physicName });
 
     // If content_model with this name doesn't exists
     if (queryResult.length === 0) {
@@ -123,7 +115,7 @@ export class ModelsService {
     // Search model_fields by content_model id
     const fieldsResponse = await this.database.connection
       .from('model_field')
-      .where({ content_model_fk: model.id });
+      .where({ model_id: model.id });
 
     const fields = fieldsResponse;
     const data = { ...model, fields };
@@ -147,7 +139,7 @@ export class ModelsService {
     // Rimuovo il record dalla tabella dei modelli
     await this.database
       .connection('content_model')
-      .where({ physic_name: physicName })
+      .where({ physical_name: physicName })
       .del();
 
     // Rimuovo la tabella dal database

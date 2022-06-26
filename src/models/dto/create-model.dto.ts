@@ -5,10 +5,10 @@ export class CreateModelDto {
   project_id: number;
 
   @Length(3, 63)
-  logic_name: string;
+  logical_name: string;
 
   @Length(3, 63)
-  physic_name: string;
+  physical_name: string;
 
   @IsNotEmpty()
   description: string;
@@ -17,10 +17,10 @@ export class CreateModelDto {
 
 export class Field {
   @Length(3, 63)
-  logic_name: string;
+  logical_name: string;
 
   @Length(3, 63)
-  physic_name: string;
+  physical_name: string;
 
   @IsNotEmpty()
   description: string;
