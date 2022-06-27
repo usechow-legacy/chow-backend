@@ -55,13 +55,13 @@ export class ModelsController {
     return this.modelService.update(physicName, updateModelDto);
   }
 
-  @Delete(':physical_name')
+  @Delete(':physicalName')
   remove(@Param() params) {
     const {
-      project_id,
-      physical_name,
-    }: { project_id: string; physical_name: string } = params;
+      projectId,
+      physicalName,
+    }: { projectId: string; physicalName: string } = params;
 
-    return this.modelService.remove(Number.parseInt(project_id), physical_name);
+    return this.modelService.remove(Number.parseInt(projectId), physicalName);
   }
 }
