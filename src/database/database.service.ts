@@ -65,9 +65,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.timestamps(false, true);
     });
 
-    // table.integer('admin_id').unsigned().notNullable();
-    // table.foreign('admin_id').references('id').inTable('admins');
-
     await knex.schema.createTable('model_fields', (table) => {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();

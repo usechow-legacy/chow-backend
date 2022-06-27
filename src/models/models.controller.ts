@@ -13,19 +13,23 @@ import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 
-@Controller('models')
+@Controller('models/:project_id')
 export class ModelsController {
   constructor(private readonly modelService: ModelsService) {}
 
   @Post()
-  create(@Body() createModelDto: CreateModelDto) {
-    return this.modelService.create(createModelDto);
+  create(@Param() params, @Body() createModelDto: CreateModelDto) {
+    const { project_id } = params;
+
+    return this.modelService.create(project_id, createModelDto);
   }
 
-  @UseGuards(JwtAuthGuard)
+  // @UseGuards(JwtAuthGuard)
   @Get()
-  findAll() {
-    return this.modelService.findAll();
+  findAll(@Param() params) {
+    const { project_id }: { project_id: string } = params;
+
+    return this.modelService.findAll(Number.parseInt(project_id));
   }
 
   @Get(':physicName')

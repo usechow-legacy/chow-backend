@@ -1,9 +1,6 @@
 import { Length, IsNotEmpty, IsNumber, IsBoolean } from 'class-validator';
 
 export class CreateModelDto {
-  @IsNumber()
-  project_id: number;
-
   @Length(3, 63)
   logical_name: string;
 

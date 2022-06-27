@@ -15,8 +15,8 @@ export class ModelsService {
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async create(createModelDto: CreateModelDto) {
-    const connection = this.database.getTenant(createModelDto.project_id);
+  async create(project_id: number, createModelDto: CreateModelDto) {
+    const connection = this.database.getTenant(project_id);
 
     // Check if model already exists
     const [alreadyExists] = await connection('models')
@@ -88,14 +88,16 @@ export class ModelsService {
    * @returns All models in database
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findAll() {
-    const models = await this.database.connection.from('content_model');
+  async findAll(project_id: number) {
+    const connection = this.database.getTenant(project_id);
+
+    const models = await connection.from('models');
 
     const data = await Promise.all(
       models.map(async (model) => {
-        const fields = await this.database
-          .connection('model_field')
-          .where({ model_id: model.id });
+        const fields = await connection('model_fields').where({
+          model_id: model.id,
+        });
 
         return { ...model, fields };
       }),
