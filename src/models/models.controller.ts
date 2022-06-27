@@ -21,7 +21,10 @@ export class ModelsController {
   create(@Param() params, @Body() createModelDto: CreateModelDto) {
     const { project_id } = params;
 
-    return this.modelService.create(project_id, createModelDto);
+    return this.modelService.create(
+      Number.parseInt(project_id),
+      createModelDto,
+    );
   }
 
   // @UseGuards(JwtAuthGuard)
@@ -52,8 +55,13 @@ export class ModelsController {
     return this.modelService.update(physicName, updateModelDto);
   }
 
-  @Delete(':physicName')
-  remove(@Param('physicName') physicName: string) {
-    return this.modelService.remove(physicName);
+  @Delete(':physical_name')
+  remove(@Param() params) {
+    const {
+      project_id,
+      physical_name,
+    }: { project_id: string; physical_name: string } = params;
+
+    return this.modelService.remove(Number.parseInt(project_id), physical_name);
   }
 }

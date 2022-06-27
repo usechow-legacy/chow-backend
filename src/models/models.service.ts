@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  Injectable,
+} from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from '../database/database.service';
 import { CreateModelDto } from './dto/create-model.dto';
@@ -150,15 +154,19 @@ export class ModelsService {
    * @returns null
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async remove(physicName: string) {
-    // Rimuovo il record dalla tabella dei modelli
-    await this.database
-      .connection('content_model')
-      .where({ physical_name: physicName })
-      .del();
+  async remove(projectId: number, physicalName: string) {
+    const connection = this.database.getTenant(projectId);
 
-    // Rimuovo la tabella dal database
-    await this.database.connection.schema.dropTable(physicName);
+    const [project] = await connection
+      .from('models')
+      .where({ physical_name: physicalName });
+
+    if (!project) {
+      throw new NotFoundException('Model not found');
+    }
+
+    await connection('models').where({ physical_name: physicalName }).del();
+    await connection.schema.dropTable(physicalName);
 
     return null;
   }

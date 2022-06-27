@@ -70,7 +70,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
       table.integer('model_id').unsigned().notNullable();
-      table.foreign('model_id').references('id').inTable('models');
+      table
+        .foreign('model_id')
+        .references('id')
+        .inTable('models')
+        .onDelete('CASCADE');
       table.timestamps(false, true);
     });
 
