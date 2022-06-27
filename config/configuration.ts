@@ -11,6 +11,6 @@ export default () => ({
   },
   jwt: {
     secret: process.env.JWT_SECRET,
-    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 3600,
+    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
   },
 });
