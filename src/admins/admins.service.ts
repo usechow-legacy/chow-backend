@@ -94,7 +94,7 @@ export class AdminsService {
       .connection(constants.database.tables.main.project_admins)
       .join(
         constants.database.tables.main.projects,
-        'project_admins.id',
+        'project_admins.project_id',
         'projects.id',
       )
       .where({ admin_id: id })
