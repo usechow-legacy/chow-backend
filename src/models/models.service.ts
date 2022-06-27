@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import constants from 'src/constants';
 import { DatabaseService } from '../database/database.service';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
@@ -15,13 +16,6 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(createModelDto: CreateModelDto) {
-    // FATTO - Leggere la connessione al database del progetto
-    // Controllare se il modello già esiste
-    // Creare la nuova tabella
-    // Salvare il modello nella tabella dei modelli
-    // Salvare i campi del modello nella tabella dei campi
-
-    // TODO: Controllare l'utente possiede questo progetto
     const connection = this.database.getTenant(createModelDto.project_id);
 
     // Check if model already exists
@@ -56,32 +50,28 @@ export class ModelsService {
       .returning('*');
 
     // Inserts new fields in model_fields table
-    const insertedFields = createModelDto.fields.map(async (field) => {
-      const [insertedField] = await this.database
-        .connection('model_fields')
-        .insert({
-          description: field.description,
-          model_id: insertedModel.id,
-          logical_name: field.logical_name,
-          physical_name: field.physical_name,
-        })
-        .returning('*');
+    const insertedFields = await Promise.all(
+      createModelDto.fields.map(async (field) => {
+        const [insertedField] = await connection(
+          constants.database.tables.tenant.model_fields,
+        )
+          .insert({
+            model_id: insertedModel.id,
+            logical_name: field.logical_name,
+            physical_name: field.physical_name,
+          })
+          .returning('*');
 
-      return insertedField;
-    });
-
-    const modelFieldsData = await connection('model_fields')
-      .select()
-      .where({ model_id: insertedModel.id });
-
-    console.log({ insertedFields, modelFieldsData });
+        return insertedField;
+      }),
+    );
 
     return {
       id: insertedModel.id,
       physical_name: insertedModel.physical_name,
       login_name: insertedModel.logical_name,
       descrption: insertedModel.description,
-      fields: modelFieldsData.map((field) => {
+      fields: insertedFields.map((field) => {
         return {
           id: field.id,
           physical_name: field.physical_name,

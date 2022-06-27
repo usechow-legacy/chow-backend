@@ -61,9 +61,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
-      table.string('description', 255).notNullable().unique();
+      table.string('description', 255).notNullable();
       table.timestamps(false, true);
     });
+
+    // table.integer('admin_id').unsigned().notNullable();
+    // table.foreign('admin_id').references('id').inTable('admins');
 
     await knex.schema.createTable('model_fields', (table) => {
       table.increments('id').primary();
@@ -78,7 +81,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.increments('id').primary();
       table.string('name', 255).notNullable();
       table.string('path').notNullable().unique();
-      table.string('description', 255).notNullable().unique();
+      table.string('description', 255).notNullable();
       table.timestamps(false, true);
     });
   }

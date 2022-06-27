@@ -7,6 +7,9 @@ export default {
         projects: 'projects',
         project_admins: 'project_admins',
       },
+      tenant: {
+        model_fields: 'model_fields',
+      },
     },
   },
 };
