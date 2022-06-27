@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
@@ -106,35 +107,33 @@ export class ProjectsService {
    * @returns No content
    */
   async remove(id: number) {
-    try {
-      const foundProject: Project[] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .where({ id });
-      const project = foundProject[0];
+    const [project] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .where({ id });
 
+    try {
       // drops projects database
       this.databaseService.removeProjectDatabase(
         project.id,
         project.database_name,
       );
-
-      // removes admins relation to the project
-      await this.databaseService
-        .connection(constants.database.tables.main.project_admins)
-        .delete()
-        .where({ project_id: id });
-
-      // removes the project
-      await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .delete()
-        .where({ id });
-
-      return;
     } catch (error) {
       console.log({ error });
-
-      throw error;
+      throw new InternalServerErrorException('Error during database drop');
     }
+
+    // removes admins relation to the project
+    await this.databaseService
+      .connection(constants.database.tables.main.project_admins)
+      .delete()
+      .where({ project_id: id });
+
+    // removes the project
+    await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .delete()
+      .where({ id });
+
+    return;
   }
 }
