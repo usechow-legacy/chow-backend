@@ -109,6 +109,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param databaseName Database name
    */
   async removeProjectDatabase(id: number, databaseName: string) {
+    this.getTenant(id).destroy();
     this._tenants.delete(id);
     await this._connection.raw(`DROP DATABASE "${databaseName}"`);
   }
