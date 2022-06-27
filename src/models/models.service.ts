@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
@@ -15,7 +15,23 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(createModelDto: CreateModelDto) {
+    // FATTO - Leggere la connessione al database del progetto
+    // Controllare se il modello già esiste
+    // Creare la nuova tabella
+    // Salvare il modello nella tabella dei modelli
+    // Salvare i campi del modello nella tabella dei campi
+
+    // TODO: Controllare l'utente possiede questo progetto
     const connection = this.database.getTenant(createModelDto.project_id);
+
+    // Check if model already exists
+    const [alreadyExists] = await connection('models')
+      .select('*')
+      .where({ physical_name: createModelDto.physical_name });
+
+    if (!!alreadyExists) {
+      throw new ConflictException('Model already exists');
+    }
 
     // Creates Model Table
     await connection.schema.createTable(
@@ -24,42 +40,47 @@ export class ModelsService {
         table.increments('id');
         table.timestamps(false, true);
         createModelDto.fields.forEach((field) => {
+          // Creates model table columns
           table[field.type](field.physical_name);
         });
       },
     );
 
     // Inserts the new model in content_model table
-    await connection('models').insert({
-      logical_name: createModelDto.logical_name,
-      physical_name: createModelDto.physical_name,
-      description: createModelDto.description,
-    });
+    const [insertedModel] = await connection('models')
+      .insert({
+        logical_name: createModelDto.logical_name,
+        physical_name: createModelDto.physical_name,
+        description: createModelDto.description,
+      })
+      .returning('*');
 
-    const contentModelData = await connection('models')
-      .select()
-      .where({ physical_name: createModelDto.physical_name });
-    const contentModel = contentModelData[0];
+    // Inserts new fields in model_fields table
+    const insertedFields = createModelDto.fields.map(async (field) => {
+      const [insertedField] = await this.database
+        .connection('model_fields')
+        .insert({
+          description: field.description,
+          model_id: insertedModel.id,
+          logical_name: field.logical_name,
+          physical_name: field.physical_name,
+        })
+        .returning('*');
 
-    // Inserts new fields in model_field table
-    createModelDto.fields.forEach(async (field) => {
-      await this.database.connection('model_fields').insert({
-        model_id: contentModel.id,
-        logical_name: field.logical_name,
-        physical_name: field.physical_name,
-        description: field.description,
-      });
+      return insertedField;
     });
 
     const modelFieldsData = await connection('model_fields')
       .select()
-      .where({ model_id: contentModel.id });
+      .where({ model_id: insertedModel.id });
+
+    console.log({ insertedFields, modelFieldsData });
 
     return {
-      id: contentModel.id,
-      physical_name: contentModel.physical_name,
-      login_name: contentModel.logical_name,
-      descrption: contentModel.description,
+      id: insertedModel.id,
+      physical_name: insertedModel.physical_name,
+      login_name: insertedModel.logical_name,
+      descrption: insertedModel.description,
       fields: modelFieldsData.map((field) => {
         return {
           id: field.id,
