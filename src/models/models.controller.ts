@@ -32,9 +32,16 @@ export class ModelsController {
     return this.modelService.findAll(Number.parseInt(project_id));
   }
 
-  @Get(':physicName')
-  findOne(@Param('physicName') physicName: string) {
-    return this.modelService.findOne(physicName);
+  @Get(':physical_name')
+  findOne(@Param() params) {
+    const {
+      project_id,
+      physical_name,
+    }: { project_id: string; physical_name: string } = params;
+    return this.modelService.findOne(
+      Number.parseInt(project_id),
+      physical_name,
+    );
   }
 
   @Patch(':physicName')

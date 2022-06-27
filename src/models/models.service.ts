@@ -15,8 +15,8 @@ export class ModelsService {
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async create(project_id: number, createModelDto: CreateModelDto) {
-    const connection = this.database.getTenant(project_id);
+  async create(projectId: number, createModelDto: CreateModelDto) {
+    const connection = this.database.getTenant(projectId);
 
     // Check if model already exists
     const [alreadyExists] = await connection('models')
@@ -88,8 +88,8 @@ export class ModelsService {
    * @returns All models in database
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findAll(project_id: number) {
-    const connection = this.database.getTenant(project_id);
+  async findAll(projectId: number) {
+    const connection = this.database.getTenant(projectId);
 
     const models = await connection.from('models');
 
@@ -113,10 +113,12 @@ export class ModelsService {
    * @returns Table detail
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findOne(physicName: string) {
+  async findOne(projectId: number, physicName: string) {
+    const connection = this.database.getTenant(projectId);
+
     // Search content_model by physic name
-    const queryResult = await this.database.connection
-      .from('content_model')
+    const queryResult = await connection
+      .from('models')
       .where({ physical_name: physicName });
 
     // If content_model with this name doesn't exists
@@ -126,8 +128,8 @@ export class ModelsService {
     const model = queryResult[0];
 
     // Search model_fields by content_model id
-    const fieldsResponse = await this.database.connection
-      .from('model_field')
+    const fieldsResponse = await connection
+      .from('model_fields')
       .where({ model_id: model.id });
 
     const fields = fieldsResponse;
