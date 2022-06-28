@@ -12,47 +12,47 @@ import { ModelsService } from './models.service';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
+import ProjectsAuthorizationGuard from '../projects/projects.authorization.guard';
+import { Action } from '../ability/ability.factory';
+import { CheckAbilities } from '../ability/abilities.decorator';
+import { Project } from '../projects/entities/project.entity';
 
-@Controller('models/:project_id')
+@Controller('models/:projectId')
 export class ModelsController {
   constructor(private readonly modelService: ModelsService) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
   create(@Param() params, @Body() createModelDto: CreateModelDto) {
-    const { project_id } = params;
+    const { projectId } = params;
 
-    return this.modelService.create(
-      Number.parseInt(project_id),
-      createModelDto,
-    );
+    return this.modelService.create(Number.parseInt(projectId), createModelDto);
   }
 
   // @UseGuards(JwtAuthGuard)
   @Get()
   findAll(@Param() params) {
-    const { project_id }: { project_id: string } = params;
+    const { projectId }: { projectId: string } = params;
 
-    return this.modelService.findAll(Number.parseInt(project_id));
+    return this.modelService.findAll(Number.parseInt(projectId));
   }
 
-  @Get(':physical_name')
+  @Get(':physicalName')
   findOne(@Param() params) {
     const {
-      project_id,
-      physical_name,
-    }: { project_id: string; physical_name: string } = params;
-    return this.modelService.findOne(
-      Number.parseInt(project_id),
-      physical_name,
-    );
+      projectId,
+      physicalName,
+    }: { projectId: string; physicalName: string } = params;
+    return this.modelService.findOne(Number.parseInt(projectId), physicalName);
   }
 
-  @Patch(':physicName')
+  @Patch(':physicalName')
   update(
-    @Param('physicName') physicName: string,
+    @Param('physicalName') physicalName: string,
     @Body() updateModelDto: UpdateModelDto,
   ) {
-    return this.modelService.update(physicName, updateModelDto);
+    return this.modelService.update(physicalName, updateModelDto);
   }
 
   @Delete(':physicalName')
