@@ -32,8 +32,8 @@ export class ModelsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.ReadAll, subject: Project })
-  findAll(@Param() params) {
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findAll(@Param() params: { projectId: string }) {
     const { projectId }: { projectId: string } = params;
 
     return this.modelService.findAll(Number.parseInt(projectId));
