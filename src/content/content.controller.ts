@@ -50,17 +50,49 @@ export class ContentController {
   }
 
   @Get(':id')
-  findOne(@Param('model') model: string, @Param('id') id: string) {
-    return this.contentService.findOne(model, +id);
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findOne(
+    @Param() params: { projectId: string; physicalName: string; id: string },
+  ) {
+    const { projectId, physicalName, id } = params;
+
+    return this.contentService.findOne(
+      Number.parseInt(projectId),
+      physicalName,
+      Number.parseInt(id),
+    );
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateContentDto: UpdateContentDto) {
-    return this.contentService.update(+id, updateContentDto);
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  update(
+    @Param() params: { projectId: string; physicalName: string; id: string },
+    @Body() updateContentDto: UpdateContentDto,
+  ) {
+    const { projectId, physicalName, id } = params;
+
+    return this.contentService.update(
+      Number.parseInt(projectId),
+      physicalName,
+      Number.parseInt(id),
+      updateContentDto,
+    );
   }
 
   @Delete(':id')
-  remove(@Param('model') model: string, @Param('id') id: string) {
-    return this.contentService.remove(model, +id);
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  remove(
+    @Param() params: { projectId: string; physicalName: string; id: string },
+  ) {
+    const { projectId, physicalName, id } = params;
+
+    return this.contentService.remove(
+      Number.parseInt(projectId),
+      physicalName,
+      Number.parseInt(id),
+    );
   }
 }
