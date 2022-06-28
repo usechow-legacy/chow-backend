@@ -143,8 +143,18 @@ export class ModelsService {
   }
 
   // TODO: implement update
-  update(physicalName: string, updateModelDto: UpdateModelDto) {
-    return `This action updates a #${physicalName} model`;
+  async update(
+    projectId: number,
+    physicalName: string,
+    updateModelDto: UpdateModelDto,
+  ) {
+    // const connection = this.database.getTenant(projectId);
+    // const updatedModel = await connection(physicalName)
+    //   .where({ physical_name: physicalName })
+    //   .update(updateModelDto)
+    //   .returning('*');
+    // return updatedModel;
+    throw new Error('Not implemented');
   }
 
   /**
