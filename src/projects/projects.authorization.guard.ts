@@ -40,7 +40,7 @@ export default class ProjectsAuthorizationGuard implements CanActivate {
 
     // project from params
     const project = new Project({
-      id: parseInt(context.switchToHttp().getRequest().params['id']),
+      id: parseInt(context.switchToHttp().getRequest().params['projectId']),
     });
 
     const ability = this.caslAbilityFactory.defineAbility({ admin });

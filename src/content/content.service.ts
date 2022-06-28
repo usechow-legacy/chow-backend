@@ -6,18 +6,22 @@ import { UpdateContentDto } from './dto/update-content.dto';
 export class ContentService {
   constructor(private database: DatabaseService) {}
 
-  async create(model: string, createContentDto: any) {
+  async create(projectId: number, physicalName: string, createContentDto: any) {
+    const connection = this.database.getTenant(projectId);
+
     const data = {};
     Object.keys(createContentDto).forEach(
       (key) => (data[key] = createContentDto[key]),
     );
 
-    const [result] = await this.database.connection(model).insert(data, '*');
+    const [result] = await connection(physicalName).insert(data, '*');
     return result;
   }
 
-  async findAll(model: string) {
-    return this.database.connection(model).select();
+  async findAll(projectId: number, physicalName: string) {
+    const connection = this.database.getTenant(projectId);
+
+    return connection(physicalName).select();
   }
 
   async findOne(model: string, id: number) {

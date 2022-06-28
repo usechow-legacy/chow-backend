@@ -73,13 +73,13 @@ export class ModelsService {
     return {
       id: insertedModel.id,
       physical_name: insertedModel.physical_name,
-      login_name: insertedModel.logical_name,
+      logical_name: insertedModel.logical_name,
       descrption: insertedModel.description,
       fields: insertedFields.map((field) => {
         return {
           id: field.id,
           physical_name: field.physical_name,
-          login_name: field.logical_name,
+          logical_name: field.logical_name,
           descrption: field.description,
         };
       }),
@@ -113,17 +113,17 @@ export class ModelsService {
   /**
    * Find one One table detail by physical name
    *
-   * @param physicName Table physical name
+   * @param physicalName Table physical name
    * @returns Table detail
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findOne(projectId: number, physicName: string) {
+  async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
     // Search content_model by physic name
     const queryResult = await connection
       .from('models')
-      .where({ physical_name: physicName });
+      .where({ physical_name: physicalName });
 
     // If content_model with this name doesn't exists
     if (queryResult.length === 0) {
@@ -143,14 +143,24 @@ export class ModelsService {
   }
 
   // TODO: implement update
-  update(physicName: string, updateModelDto: UpdateModelDto) {
-    return `This action updates a #${physicName} model`;
+  async update(
+    projectId: number,
+    physicalName: string,
+    updateModelDto: UpdateModelDto,
+  ) {
+    // const connection = this.database.getTenant(projectId);
+    // const updatedModel = await connection(physicalName)
+    //   .where({ physical_name: physicalName })
+    //   .update(updateModelDto)
+    //   .returning('*');
+    // return updatedModel;
+    throw new Error('Not implemented');
   }
 
   /**
    * Removes a model from database
    *
-   * @param physicName Table physical name
+   * @param physicalName Table physical name
    * @returns null
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
