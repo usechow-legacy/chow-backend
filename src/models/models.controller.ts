@@ -30,8 +30,9 @@ export class ModelsController {
     return this.modelService.create(Number.parseInt(projectId), createModelDto);
   }
 
-  // @UseGuards(JwtAuthGuard)
   @Get()
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadAll, subject: Project })
   findAll(@Param() params) {
     const { projectId }: { projectId: string } = params;
 
@@ -39,6 +40,8 @@ export class ModelsController {
   }
 
   @Get(':physicalName')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(@Param() params) {
     const {
       projectId,
@@ -48,6 +51,8 @@ export class ModelsController {
   }
 
   @Patch(':physicalName')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
   update(
     @Param('physicalName') physicalName: string,
     @Body() updateModelDto: UpdateModelDto,
@@ -56,6 +61,8 @@ export class ModelsController {
   }
 
   @Delete(':physicalName')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
   remove(@Param() params) {
     const {
       projectId,
