@@ -37,25 +37,28 @@ export class ProjectsController {
     return this.projectsService.create(createProjectDto);
   }
 
-  @Get(':id')
+  @Get(':projectId')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(@Param('id') id: number) {
+  findOne(@Param('projectId') id: number) {
     return this.projectsService.findOne(id);
   }
 
-  @Patch(':id')
+  @Patch(':projectId')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto) {
+  update(
+    @Param('projectId') id: string,
+    @Body() updateProjectDto: UpdateProjectDto,
+  ) {
     return this.projectsService.update(+id, updateProjectDto);
   }
 
-  @Delete(':id')
+  @Delete(':projectId')
   @HttpCode(204)
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
-  remove(@Param('id') id: string) {
+  remove(@Param('projectId') id: string) {
     return this.projectsService.remove(+id);
   }
 }
