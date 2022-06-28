@@ -54,20 +54,23 @@ export class ModelsController {
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @Param('physicalName') physicalName: string,
+    @Param() params: { projectId: string; physicalName: string },
     @Body() updateModelDto: UpdateModelDto,
   ) {
-    return this.modelService.update(physicalName, updateModelDto);
+    const { projectId, physicalName } = params;
+
+    return this.modelService.update(
+      Number.parseInt(projectId),
+      physicalName,
+      updateModelDto,
+    );
   }
 
   @Delete(':physicalName')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(@Param() params) {
-    const {
-      projectId,
-      physicalName,
-    }: { projectId: string; physicalName: string } = params;
+  remove(@Param() params: { projectId: string; physicalName: string }) {
+    const { projectId, physicalName } = params;
 
     return this.modelService.remove(Number.parseInt(projectId), physicalName);
   }
