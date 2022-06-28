@@ -113,17 +113,17 @@ export class ModelsService {
   /**
    * Find one One table detail by physical name
    *
-   * @param physicName Table physical name
+   * @param physicalName Table physical name
    * @returns Table detail
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findOne(projectId: number, physicName: string) {
+  async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
     // Search content_model by physic name
     const queryResult = await connection
       .from('models')
-      .where({ physical_name: physicName });
+      .where({ physical_name: physicalName });
 
     // If content_model with this name doesn't exists
     if (queryResult.length === 0) {
@@ -143,14 +143,14 @@ export class ModelsService {
   }
 
   // TODO: implement update
-  update(physicName: string, updateModelDto: UpdateModelDto) {
-    return `This action updates a #${physicName} model`;
+  update(physicalName: string, updateModelDto: UpdateModelDto) {
+    return `This action updates a #${physicalName} model`;
   }
 
   /**
    * Removes a model from database
    *
-   * @param physicName Table physical name
+   * @param physicalName Table physical name
    * @returns null
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
