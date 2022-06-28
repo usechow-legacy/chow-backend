@@ -73,13 +73,13 @@ export class ModelsService {
     return {
       id: insertedModel.id,
       physical_name: insertedModel.physical_name,
-      login_name: insertedModel.logical_name,
+      logical_name: insertedModel.logical_name,
       descrption: insertedModel.description,
       fields: insertedFields.map((field) => {
         return {
           id: field.id,
           physical_name: field.physical_name,
-          login_name: field.logical_name,
+          logical_name: field.logical_name,
           descrption: field.description,
         };
       }),
