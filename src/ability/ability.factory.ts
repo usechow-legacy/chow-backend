@@ -19,9 +19,7 @@ export enum Action {
   Delete = 'delete',
 }
 
-export type Subjects = InferSubjects<
-  typeof Admin | typeof Project | typeof Model | 'all'
->;
+export type Subjects = InferSubjects<typeof Admin | typeof Project | 'all'>;
 export type AppAbility = Ability<[Action, Subjects]>;
 
 type AbilityFactoryParams = {
@@ -43,15 +41,6 @@ export class AbilityFactory {
     can(Action.ReadOne, Project, { id: { $in: admin.projects } });
     can(Action.Update, Project, { id: { $in: admin.projects } });
     can(Action.Delete, Project, { id: { $in: admin.projects } });
-
-    // MODELS
-    // Devo ottenere l'id del progetto di cui fa parte il modello, se l'admin fa parte del progetto
-    // con quell'id allora può eseguire le azioni sul modello
-    can(Action.Create, Model); // Solo se l'admin fa parte del progetto
-    can(Action.ReadOne, Model); // Solo se l'admin fa parte del progetto
-    can(Action.ReadAll, Model); // Solo se l'admin fa parte del progetto
-    can(Action.Update, Model); // Solo se l'admin fa parte del progetto
-    can(Action.Delete, Model); // Solo se l'admin fa parte del progetto
 
     return build({
       detectSubjectType: (item) =>
