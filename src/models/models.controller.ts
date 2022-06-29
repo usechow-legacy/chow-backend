@@ -72,14 +72,14 @@ export class ModelsController {
   @CheckAbilities({ action: Action.Delete, subject: Project })
   craeteField(
     @Param() params: { projectId: string; physicalName: string },
-    @Body() creaFieldDto: CreateFieldDto,
+    @Body() createFieldDto: CreateFieldDto,
   ) {
     const { projectId, physicalName } = params;
 
     return this.modelService.craeteField(
       Number.parseInt(projectId),
       physicalName,
-      creaFieldDto,
+      createFieldDto,
     );
   }
 

@@ -8,7 +8,6 @@ import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
-import { FieldType } from './entities/field.entity';
 
 @Injectable()
 export class ModelsService {
@@ -172,6 +171,14 @@ export class ModelsService {
 
     if (!model) {
       throw new NotFoundException('Model not found');
+    }
+
+    const [foundField] = await connection(
+      constants.database.tables.tenant.model_fields,
+    ).where({ physical_name: createFieldDto.physical_name });
+
+    if (foundField) {
+      throw new ConflictException('Field already exists');
     }
 
     const [insertedField] = await connection(
