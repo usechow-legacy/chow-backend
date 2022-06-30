@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from '../database/database.service';
+import { CreateFieldDto } from './dto/create-field.dto';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 
@@ -155,6 +156,42 @@ export class ModelsService {
     //   .returning('*');
     // return updatedModel;
     throw new Error('Not implemented');
+  }
+
+  async craeteField(
+    projectId: number,
+    physicalName: string,
+    createFieldDto: CreateFieldDto,
+  ) {
+    const connection = this.database.getTenant(projectId);
+
+    const [model] = await connection
+      .from('models')
+      .where({ physical_name: physicalName });
+
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const [foundField] = await connection(
+      constants.database.tables.tenant.model_fields,
+    ).where({ physical_name: createFieldDto.physical_name });
+
+    if (foundField) {
+      throw new ConflictException('Field already exists');
+    }
+
+    const [insertedField] = await connection(
+      constants.database.tables.tenant.model_fields,
+    )
+      .insert({
+        model_id: model.id,
+        logical_name: createFieldDto.logical_name,
+        physical_name: createFieldDto.physical_name,
+      })
+      .returning('*');
+
+    return insertedField;
   }
 
   /**

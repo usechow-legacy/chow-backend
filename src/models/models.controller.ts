@@ -16,6 +16,7 @@ import ProjectsAuthorizationGuard from '../projects/projects.authorization.guard
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
+import { CreateFieldDto } from './dto/create-field.dto';
 
 @Controller('models/:projectId')
 export class ModelsController {
@@ -63,6 +64,22 @@ export class ModelsController {
       Number.parseInt(projectId),
       physicalName,
       updateModelDto,
+    );
+  }
+
+  @Post('/:physicalName/fields')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Delete, subject: Project })
+  craeteField(
+    @Param() params: { projectId: string; physicalName: string },
+    @Body() createFieldDto: CreateFieldDto,
+  ) {
+    const { projectId, physicalName } = params;
+
+    return this.modelService.craeteField(
+      Number.parseInt(projectId),
+      physicalName,
+      createFieldDto,
     );
   }
 
