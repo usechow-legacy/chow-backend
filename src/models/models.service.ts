@@ -217,4 +217,10 @@ export class ModelsService {
 
     return null;
   }
+
+  async getFieldTypes(projectId: number) {
+    // const connection = this.database.connection('field_types');
+    // const [types] = await connection.from('field_types');
+    // return types;
+  }
 }
