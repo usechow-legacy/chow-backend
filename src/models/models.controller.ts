@@ -40,6 +40,13 @@ export class ModelsController {
     return this.modelService.findAll(Number.parseInt(projectId));
   }
 
+  @Get('/fields')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findFieldTypes() {
+    return this.modelService.findFieldTypes();
+  }
+
   @Get(':physicalName')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })

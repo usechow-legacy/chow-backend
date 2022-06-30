@@ -10,7 +10,7 @@ import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
 
-const fieldTypes = <FieldType>[
+const fieldTypes: FieldType[] = [
   {
     id: 0,
     physicalName: 'string',
@@ -232,7 +232,7 @@ export class ModelsService {
     return null;
   }
 
-  async getFieldTypes() {
+  findFieldTypes(): FieldType[] {
     return fieldTypes;
   }
 }
