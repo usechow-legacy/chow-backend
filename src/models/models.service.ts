@@ -8,6 +8,20 @@ import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
+import { FieldType } from './entities/fieldType.entity';
+
+const fieldTypes = <FieldType>[
+  {
+    id: 0,
+    physicalName: 'string',
+    logicalName: 'Testo',
+  },
+  {
+    id: 1,
+    physicalName: 'integer',
+    logicalName: 'Numero',
+  },
+];
 
 @Injectable()
 export class ModelsService {
@@ -218,9 +232,7 @@ export class ModelsService {
     return null;
   }
 
-  async getFieldTypes(projectId: number) {
-    // const connection = this.database.connection('field_types');
-    // const [types] = await connection.from('field_types');
-    // return types;
+  async getFieldTypes() {
+    return fieldTypes;
   }
 }

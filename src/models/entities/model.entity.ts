@@ -1,11 +1,11 @@
-import { FieldType } from './field.entity';
+import { ModelFieldType } from './field.entity';
 
 export type ModelType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
   description?: string;
-  fields?: FieldType[];
+  fields?: ModelFieldType[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -15,7 +15,7 @@ export default class Model {
   readonly logicalName: string;
   readonly physicalName: string;
   readonly description: string;
-  fields: FieldType[];
+  fields: ModelFieldType[];
   readonly createdAt: string;
   readonly updatedAt: string;
 

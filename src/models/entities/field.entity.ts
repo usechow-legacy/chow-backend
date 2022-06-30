@@ -1,4 +1,4 @@
-export type FieldType = {
+export type ModelFieldType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
@@ -7,7 +7,7 @@ export type FieldType = {
   updatedAt?: string;
 };
 
-export default class Field {
+export default class ModelField {
   readonly id: number;
   readonly logicalName: string;
   readonly physicalName: string;
@@ -22,7 +22,7 @@ export default class Field {
     modelId,
     createdAt,
     updatedAt,
-  }: FieldType) {
+  }: ModelFieldType) {
     this.id = id;
     this.logicalName = logicalName;
     this.physicalName = physicalName;
