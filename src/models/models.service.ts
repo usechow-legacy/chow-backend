@@ -2,36 +2,14 @@ import {
   ConflictException,
   NotFoundException,
   Injectable,
-  BadRequestException,
 } from '@nestjs/common';
 import constants from 'src/constants';
+import { fieldTypes, getFieldTypeById } from 'src/constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
-
-const fieldTypes: FieldType[] = [
-  {
-    id: 0,
-    physicalName: 'string',
-    logicalName: 'Testo',
-  },
-  {
-    id: 1,
-    physicalName: 'integer',
-    logicalName: 'Numero',
-  },
-];
-
-const getFieldTypeById = (id: number): FieldType => {
-  const fieldType = fieldTypes.find((fieldType) => fieldType.id === id);
-  if (!fieldType) {
-    throw new BadRequestException(`Field type with id ${id} not found`);
-  }
-
-  return fieldType;
-};
 
 @Injectable()
 export class ModelsService {
