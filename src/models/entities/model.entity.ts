@@ -15,7 +15,7 @@ export default class Model {
   readonly logicalName: string;
   readonly physicalName: string;
   readonly description: string;
-  fields: ModelFieldType[];
+  readonly fields: ModelFieldType[];
   readonly createdAt: string;
   readonly updatedAt: string;
 
