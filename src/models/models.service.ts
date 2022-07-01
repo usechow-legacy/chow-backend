@@ -3,29 +3,29 @@ import {
   NotFoundException,
   Injectable,
 } from '@nestjs/common';
+import { Knex } from 'knex';
 import constants from '../constants';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
-import { ModelType } from './entities/model.entity';
+import Model, { ModelType } from './entities/model.entity';
+import ModelField, { ModelFieldType } from './entities/modelField.entity';
 
 @Injectable()
 export class ModelsService {
   constructor(private database: DatabaseService) {}
 
   /**
-   * Creates a new model
+   * Creates a new model.
    *
-   * @param createModelDto DTO
+   * @param model Model to add
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(projectId: number, model: ModelType) {
     const connection = this.database.getTenant(projectId);
-
-    // Check if model already exists
     const [alreadyExists] = await connection('models')
       .select('*')
       .where({ physical_name: model.physicalName });
@@ -34,57 +34,15 @@ export class ModelsService {
       throw new ConflictException('Model already exists');
     }
 
-    // Creates Model Table
-    await connection.schema.createTable(model.physicalName, (table) => {
-      table.increments('id');
-      table.timestamps(false, true);
-      model.fields.forEach((field) => {
-        // Creates model table columns
-        table[getFieldTypeById(field.typeId).physicalName](field.physicalName);
-      });
-    });
-
-    // Inserts the new model in models table
-    const [insertedModel] = await connection('models')
-      .insert({
-        logical_name: model.logicalName,
-        physical_name: model.physicalName,
-        description: model.description,
-      })
-      .returning('*');
-
-    // Inserts new fields in model_fields table
+    await _createModelTableAsync(connection, model);
+    const insertedModel = await _insertModel(connection, model);
     const insertedFields = await Promise.all(
-      model.fields.map(async (field) => {
-        const [insertedField] = await connection(
-          constants.database.tables.tenant.model_fields,
-        )
-          .insert({
-            model_id: insertedModel.id,
-            logical_name: field.logicalName,
-            physical_name: field.physicalName,
-            type_id: field.typeId,
-          })
-          .returning('*');
-
-        return insertedField;
-      }),
+      model.fields.map(async (field) =>
+        _insertField(connection, insertedModel.id, field),
+      ),
     );
 
-    return {
-      id: insertedModel.id,
-      physical_name: insertedModel.physical_name,
-      logical_name: insertedModel.logical_name,
-      descrption: insertedModel.description,
-      fields: insertedFields.map((field) => {
-        return {
-          id: field.id,
-          physical_name: field.physical_name,
-          logical_name: field.logical_name,
-          descrption: field.description,
-        };
-      }),
-    };
+    return Model.toJson({ ...insertedModel, fields: insertedFields });
   }
 
   /**
@@ -223,3 +181,70 @@ export class ModelsService {
     return fieldTypes;
   }
 }
+
+const _createModelTableAsync = (connection: Knex, model: ModelType) => {
+  return connection.schema.createTable(model.physicalName, (table) => {
+    table.increments('id');
+    table.timestamps(false, true);
+    model.fields.forEach((field) => {
+      table[getFieldTypeById(field.typeId).physicalName](field.physicalName);
+    });
+  });
+};
+
+const _insertModel: (
+  connection: Knex,
+  model: ModelType,
+) => Promise<Model> = async (connection, model) => {
+  const [inserted] = await connection('models')
+    .insert({
+      logical_name: model.logicalName,
+      physical_name: model.physicalName,
+      description: model.description,
+    })
+    .returning('*');
+
+  if (!inserted) {
+    throw new Error('Error inserting model');
+  }
+
+  return Model.fromJson({
+    id: inserted.id,
+    logicalName: inserted.logical_name,
+    physicalName: inserted.physical_name,
+    description: inserted.description,
+    createdAt: inserted.created_at,
+    updatedAt: inserted.updated_at,
+  });
+};
+
+const _insertField: (
+  connection: Knex,
+  modelId: number,
+  field: ModelFieldType,
+) => Promise<ModelField> = async (connection, modelId, field) => {
+  const [inserted] = await connection(
+    constants.database.tables.tenant.model_fields,
+  )
+    .insert({
+      model_id: modelId,
+      logical_name: field.logicalName,
+      physical_name: field.physicalName,
+      type_id: field.typeId,
+    })
+    .returning('*');
+
+  if (!inserted) {
+    throw new Error('Error inserting field');
+  }
+
+  return ModelField.fromJson({
+    id: inserted.id,
+    logicalName: inserted.logical_name,
+    physicalName: inserted.physical_name,
+    typeId: inserted.type_id,
+    modelId: inserted.model_id,
+    createdAt: inserted.created_at,
+    updatedAt: inserted.updated_at,
+  });
+};

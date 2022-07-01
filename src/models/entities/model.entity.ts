@@ -40,7 +40,20 @@ export default class Model {
   static fromJson(json: ModelType): Model {
     return new Model({
       ...json,
-      fields: json.fields.map(ModelField.fromJson),
+      fields: !!json.fields && json.fields.map(ModelField.fromJson),
     });
+  }
+
+  static toJson(model: ModelType) {
+    return {
+      id: model.id,
+      logical_name: model.logicalName,
+      physical_name: model.physicalName,
+      description: model.description,
+      created_at: model.createdAt,
+      updated_at: model.updatedAt,
+      fields:
+        !!model.fields && model.fields.map((field) => ModelField.toJson(field)),
+    };
   }
 }

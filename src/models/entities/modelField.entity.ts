@@ -38,4 +38,16 @@ export default class ModelField {
   static fromJson(json: ModelFieldType): ModelField {
     return new ModelField(json);
   }
+
+  static toJson(field: ModelFieldType) {
+    return {
+      id: field.id,
+      logical_name: field.logicalName,
+      physical_name: field.physicalName,
+      type_id: field.typeId,
+      model_id: field.modelId,
+      created_at: field.createdAt,
+      updated_at: field.updatedAt,
+    };
+  }
 }
