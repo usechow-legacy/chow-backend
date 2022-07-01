@@ -3,8 +3,8 @@ import {
   NotFoundException,
   Injectable,
 } from '@nestjs/common';
-import constants from 'src/constants';
-import { fieldTypes, getFieldTypeById } from 'src/constants/fieldTypes';
+import constants from '../constants';
+import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateModelDto } from './dto/update-model.dto';

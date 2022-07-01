@@ -10,7 +10,7 @@ describe('ModelController', () => {
   let controller: ModelsController;
 
   const mockModelsService = {
-    create: jest.fn((params, model: ModelType) => {
+    create: jest.fn((_, model: ModelType) => {
       const model_id = Date.now();
 
       return {
