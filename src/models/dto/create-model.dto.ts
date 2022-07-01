@@ -1,4 +1,5 @@
-import { Length, IsNotEmpty, IsNumber, IsBoolean } from 'class-validator';
+import { Length, IsNotEmpty } from 'class-validator';
+import { CreateFieldDto } from './create-field.dto';
 
 export class CreateModelDto {
   @Length(3, 63)
@@ -9,22 +10,6 @@ export class CreateModelDto {
 
   @IsNotEmpty()
   description: string;
-  fields: Field[];
-}
 
-export class Field {
-  @Length(3, 63)
-  logical_name: string;
-
-  @Length(3, 63)
-  physical_name: string;
-
-  @IsNotEmpty()
-  description: string;
-
-  @IsNotEmpty()
-  type: string;
-
-  @IsBoolean()
-  required: boolean;
+  fields: CreateFieldDto[];
 }

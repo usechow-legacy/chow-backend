@@ -4,10 +4,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 import constants from 'src/constants';
+import { fieldTypes, getFieldTypeById } from 'src/constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
-import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
+import { FieldType } from './entities/fieldType.entity';
+import { ModelType } from './entities/model.entity';
 
 @Injectable()
 export class ModelsService {
@@ -20,50 +22,48 @@ export class ModelsService {
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async create(projectId: number, createModelDto: CreateModelDto) {
+  async create(projectId: number, model: ModelType) {
     const connection = this.database.getTenant(projectId);
 
     // Check if model already exists
     const [alreadyExists] = await connection('models')
       .select('*')
-      .where({ physical_name: createModelDto.physical_name });
+      .where({ physical_name: model.physicalName });
 
     if (!!alreadyExists) {
       throw new ConflictException('Model already exists');
     }
 
     // Creates Model Table
-    await connection.schema.createTable(
-      createModelDto.physical_name,
-      (table) => {
-        table.increments('id');
-        table.timestamps(false, true);
-        createModelDto.fields.forEach((field) => {
-          // Creates model table columns
-          table[field.type](field.physical_name);
-        });
-      },
-    );
+    await connection.schema.createTable(model.physicalName, (table) => {
+      table.increments('id');
+      table.timestamps(false, true);
+      model.fields.forEach((field) => {
+        // Creates model table columns
+        table[getFieldTypeById(field.typeId).physicalName](field.physicalName);
+      });
+    });
 
-    // Inserts the new model in content_model table
+    // Inserts the new model in models table
     const [insertedModel] = await connection('models')
       .insert({
-        logical_name: createModelDto.logical_name,
-        physical_name: createModelDto.physical_name,
-        description: createModelDto.description,
+        logical_name: model.logicalName,
+        physical_name: model.physicalName,
+        description: model.description,
       })
       .returning('*');
 
     // Inserts new fields in model_fields table
     const insertedFields = await Promise.all(
-      createModelDto.fields.map(async (field) => {
+      model.fields.map(async (field) => {
         const [insertedField] = await connection(
           constants.database.tables.tenant.model_fields,
         )
           .insert({
             model_id: insertedModel.id,
-            logical_name: field.logical_name,
-            physical_name: field.physical_name,
+            logical_name: field.logicalName,
+            physical_name: field.physicalName,
+            type_id: field.typeId,
           })
           .returning('*');
 
@@ -188,6 +188,7 @@ export class ModelsService {
         model_id: model.id,
         logical_name: createFieldDto.logical_name,
         physical_name: createFieldDto.physical_name,
+        type_id: createFieldDto.type_id,
       })
       .returning('*');
 
@@ -216,5 +217,9 @@ export class ModelsService {
     await connection.schema.dropTable(physicalName);
 
     return null;
+  }
+
+  findFieldTypes(): FieldType[] {
+    return fieldTypes;
   }
 }

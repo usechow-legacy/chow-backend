@@ -69,6 +69,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
+      table.integer('type_id').notNullable();
       table.integer('model_id').unsigned().notNullable();
       table
         .foreign('model_id')

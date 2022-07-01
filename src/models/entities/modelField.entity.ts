@@ -1,16 +1,18 @@
-export type FieldType = {
+export type ModelFieldType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
+  typeId?: number;
   modelId?: number;
   createdAt?: string;
   updatedAt?: string;
 };
 
-export default class Field {
+export default class ModelField {
   readonly id: number;
   readonly logicalName: string;
   readonly physicalName: string;
+  readonly typeId: number;
   readonly modelId: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -19,15 +21,21 @@ export default class Field {
     id,
     logicalName,
     physicalName,
+    typeId,
     modelId,
     createdAt,
     updatedAt,
-  }: FieldType) {
+  }: ModelFieldType) {
     this.id = id;
     this.logicalName = logicalName;
     this.physicalName = physicalName;
+    this.typeId = typeId;
     this.modelId = modelId;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
+  }
+
+  static fromJson(json: ModelFieldType): ModelField {
+    return new ModelField(json);
   }
 }

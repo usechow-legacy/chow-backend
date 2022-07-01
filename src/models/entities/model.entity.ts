@@ -1,11 +1,11 @@
-import { FieldType } from './field.entity';
+import ModelField, { ModelFieldType } from './modelField.entity';
 
 export type ModelType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
   description?: string;
-  fields?: FieldType[];
+  fields?: ModelFieldType[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -15,7 +15,7 @@ export default class Model {
   readonly logicalName: string;
   readonly physicalName: string;
   readonly description: string;
-  fields: FieldType[];
+  readonly fields: ModelFieldType[];
   readonly createdAt: string;
   readonly updatedAt: string;
 
@@ -35,5 +35,12 @@ export default class Model {
     this.fields = fields;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
+  }
+
+  static fromJson(json: ModelType): Model {
+    return new Model({
+      ...json,
+      fields: json.fields.map(ModelField.fromJson),
+    });
   }
 }
