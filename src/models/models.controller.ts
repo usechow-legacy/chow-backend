@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
+import Model from './entities/model.entity';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
@@ -25,10 +26,20 @@ export class ModelsController {
   @Post()
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@Param() params, @Body() createModelDto: CreateModelDto) {
+  create(@Param() params, @Body() dto: CreateModelDto) {
     const { projectId } = params;
+    const model = new Model({
+      physicalName: dto.physical_name,
+      logicalName: dto.logical_name,
+      description: dto.description,
+      fields: dto.fields.map((field) => ({
+        physicalName: field.physical_name,
+        logicalName: field.logical_name,
+        typeId: field.type_id,
+      })),
+    });
 
-    return this.modelService.create(Number.parseInt(projectId), createModelDto);
+    return this.modelService.create(Number.parseInt(projectId), model);
   }
 
   @Get()

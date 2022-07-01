@@ -8,5 +8,5 @@ export class CreateFieldDto {
   physical_name: string;
 
   @IsNumber()
-  type: number;
+  type_id: number;
 }
