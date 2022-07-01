@@ -22,8 +22,8 @@ export class Field {
   @IsNotEmpty()
   description: string;
 
-  @IsNotEmpty()
-  type: string;
+  @IsNumber()
+  type: number;
 
   @IsBoolean()
   required: boolean;

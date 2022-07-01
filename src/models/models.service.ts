@@ -2,6 +2,7 @@ import {
   ConflictException,
   NotFoundException,
   Injectable,
+  BadRequestException,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from '../database/database.service';
@@ -22,6 +23,15 @@ const fieldTypes: FieldType[] = [
     logicalName: 'Numero',
   },
 ];
+
+const getFieldTypeById = (id: number): FieldType => {
+  const fieldType = fieldTypes.find((fieldType) => fieldType.id === id);
+  if (!fieldType) {
+    throw new BadRequestException(`Field type with id ${id} not found`);
+  }
+
+  return fieldType;
+};
 
 @Injectable()
 export class ModelsService {
@@ -54,7 +64,7 @@ export class ModelsService {
         table.timestamps(false, true);
         createModelDto.fields.forEach((field) => {
           // Creates model table columns
-          table[field.type](field.physical_name);
+          table[getFieldTypeById(field.type).physicalName](field.physical_name);
         });
       },
     );
@@ -78,6 +88,7 @@ export class ModelsService {
             model_id: insertedModel.id,
             logical_name: field.logical_name,
             physical_name: field.physical_name,
+            type: field.type,
           })
           .returning('*');
 
@@ -202,6 +213,7 @@ export class ModelsService {
         model_id: model.id,
         logical_name: createFieldDto.logical_name,
         physical_name: createFieldDto.physical_name,
+        type: createFieldDto.type,
       })
       .returning('*');
 
