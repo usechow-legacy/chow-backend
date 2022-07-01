@@ -34,4 +34,8 @@ export default class ModelField {
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
+
+  static fromJson(json: ModelFieldType): ModelField {
+    return new ModelField(json);
+  }
 }
