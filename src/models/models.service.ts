@@ -2,6 +2,7 @@ import {
   ConflictException,
   NotFoundException,
   Injectable,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { Knex } from 'knex';
 import constants from '../constants';
@@ -29,6 +30,8 @@ export class ModelsService {
    */
   async create(projectId: number, model: ModelType) {
     const connection = this.database.getTenant(projectId);
+    const transaction = await connection.transaction();
+
     const [alreadyExists] = await connection('models')
       .select('*')
       .where({ physical_name: model.physicalName });
@@ -37,15 +40,19 @@ export class ModelsService {
       throw new ConflictException('Model already exists');
     }
 
-    await _createModelTableAsync(connection, model);
-    const insertedModel = await _insertModel(connection, model);
-    const insertedFields = await Promise.all(
-      model.fields.map(async (field) =>
-        _insertField(connection, insertedModel.id, field),
-      ),
-    );
+    try {
+      await _createModelTableAsync(transaction, model);
+      const insertedModel = await _insertModel(transaction, model);
+      const insertedFields = await Promise.all(
+        model.fields.map(async (field) =>
+          _insertField(transaction, insertedModel.id, field),
+        ),
+      );
 
-    return Model.toJson({ ...insertedModel, fields: insertedFields });
+      return Model.toJson({ ...insertedModel, fields: insertedFields });
+    } catch (error) {
+      throw new InternalServerErrorException(error);
+    }
   }
 
   /**
@@ -185,8 +192,11 @@ export class ModelsService {
   }
 }
 
-const _createModelTableAsync = (connection: Knex, model: ModelType) => {
-  return connection.schema.createTable(model.physicalName, (table) => {
+const _createModelTableAsync = (
+  transaction: Knex.Transaction,
+  model: ModelType,
+) => {
+  return transaction.schema.createTable(model.physicalName, (table) => {
     table.increments('id');
     table.timestamps(false, true);
     model.fields.forEach((field) => {
@@ -196,10 +206,10 @@ const _createModelTableAsync = (connection: Knex, model: ModelType) => {
 };
 
 const _insertModel: (
-  connection: Knex,
+  transaction: Knex.Transaction,
   model: ModelType,
-) => Promise<Model> = async (connection, model) => {
-  const [inserted]: ModelJsonType[] = await connection('models')
+) => Promise<Model> = async (transaction, model) => {
+  const [inserted]: ModelJsonType[] = await transaction('models')
     .insert({
       logical_name: model.logicalName,
       physical_name: model.physicalName,
@@ -215,11 +225,11 @@ const _insertModel: (
 };
 
 const _insertField: (
-  connection: Knex,
+  transaction: Knex.Transaction,
   modelId: number,
   field: ModelFieldType,
-) => Promise<ModelField> = async (connection, modelId, field) => {
-  const [inserted]: ModelFieldJsonType[] = await connection(
+) => Promise<ModelField> = async (transaction, modelId, field) => {
+  const [inserted]: ModelFieldJsonType[] = await transaction(
     constants.database.tables.tenant.model_fields,
   )
     .insert({
