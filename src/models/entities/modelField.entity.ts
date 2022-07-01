@@ -8,6 +8,16 @@ export type ModelFieldType = {
   updatedAt?: string;
 };
 
+export type ModelFieldJsonType = {
+  id?: number;
+  logical_name?: string;
+  physical_name?: string;
+  type_id?: number;
+  model_id?: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
 export default class ModelField {
   readonly id: number;
   readonly logicalName: string;
@@ -35,8 +45,16 @@ export default class ModelField {
     this.updatedAt = updatedAt;
   }
 
-  static fromJson(json: ModelFieldType): ModelField {
-    return new ModelField(json);
+  static fromJson(json: ModelFieldJsonType): ModelField {
+    return new ModelField({
+      id: json.id,
+      logicalName: json.logical_name,
+      physicalName: json.physical_name,
+      typeId: json.type_id,
+      modelId: json.model_id,
+      createdAt: json.created_at,
+      updatedAt: json.updated_at,
+    });
   }
 
   static toJson(field: ModelFieldType) {

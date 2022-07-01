@@ -10,8 +10,11 @@ import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
-import Model, { ModelType } from './entities/model.entity';
-import ModelField, { ModelFieldType } from './entities/modelField.entity';
+import Model, { ModelJsonType, ModelType } from './entities/model.entity';
+import ModelField, {
+  ModelFieldJsonType,
+  ModelFieldType,
+} from './entities/modelField.entity';
 
 @Injectable()
 export class ModelsService {
@@ -196,7 +199,7 @@ const _insertModel: (
   connection: Knex,
   model: ModelType,
 ) => Promise<Model> = async (connection, model) => {
-  const [inserted] = await connection('models')
+  const [inserted]: ModelJsonType[] = await connection('models')
     .insert({
       logical_name: model.logicalName,
       physical_name: model.physicalName,
@@ -208,14 +211,7 @@ const _insertModel: (
     throw new Error('Error inserting model');
   }
 
-  return Model.fromJson({
-    id: inserted.id,
-    logicalName: inserted.logical_name,
-    physicalName: inserted.physical_name,
-    description: inserted.description,
-    createdAt: inserted.created_at,
-    updatedAt: inserted.updated_at,
-  });
+  return Model.fromJson(inserted);
 };
 
 const _insertField: (
@@ -223,7 +219,7 @@ const _insertField: (
   modelId: number,
   field: ModelFieldType,
 ) => Promise<ModelField> = async (connection, modelId, field) => {
-  const [inserted] = await connection(
+  const [inserted]: ModelFieldJsonType[] = await connection(
     constants.database.tables.tenant.model_fields,
   )
     .insert({
@@ -238,13 +234,5 @@ const _insertField: (
     throw new Error('Error inserting field');
   }
 
-  return ModelField.fromJson({
-    id: inserted.id,
-    logicalName: inserted.logical_name,
-    physicalName: inserted.physical_name,
-    typeId: inserted.type_id,
-    modelId: inserted.model_id,
-    createdAt: inserted.created_at,
-    updatedAt: inserted.updated_at,
-  });
+  return ModelField.fromJson(inserted);
 };
