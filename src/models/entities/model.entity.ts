@@ -1,4 +1,4 @@
-import { ModelFieldType } from './field.entity';
+import ModelField, { ModelFieldType } from './modelField.entity';
 
 export type ModelType = {
   id?: number;
@@ -35,5 +35,12 @@ export default class Model {
     this.fields = fields;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
+  }
+
+  static fromJson(json: ModelType): Model {
+    return new Model({
+      ...json,
+      fields: json.fields.map(ModelField.fromJson),
+    });
   }
 }
