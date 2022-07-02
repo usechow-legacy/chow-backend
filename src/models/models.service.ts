@@ -9,7 +9,7 @@ import { DatabaseService } from '../database/database.service';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
 import Model, { ModelType } from './entities/model.entity';
-import ModelField from './entities/modelField.entity';
+import ModelField, { ModelFieldJsonType } from './entities/modelField.entity';
 import {
   checkIfModelExists,
   createModelTable,
@@ -60,16 +60,7 @@ export class ModelsService {
   async findAll(projectId: number) {
     const connection = this.database.getTenant(projectId);
     const foundModels = await connection.from('models');
-
-    const models = await Promise.all(
-      foundModels.map(async (model) => {
-        const fields = await connection.from('model_fields').where({
-          model_id: model.id,
-        });
-
-        return Model.fromJson({ ...model, fields });
-      }),
-    );
+    const models = foundModels.map((model) => Model.fromJson(model));
 
     return models.map((model) => Model.toJson(model));
   }
@@ -84,7 +75,7 @@ export class ModelsService {
   async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    // Search model by physic name
+    //Search model by physic name
     const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
@@ -170,6 +161,11 @@ export class ModelsService {
     return ModelField.toJson(insertedField);
   }
 
+  /**
+   * Finds all field types
+   *
+   * @returns All field types
+   */
   findFieldTypes(): FieldType[] {
     return fieldTypes;
   }
