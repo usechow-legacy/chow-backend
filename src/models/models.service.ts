@@ -156,6 +156,48 @@ export class ModelsService {
     return ModelField.toJson(insertedField);
   }
 
+  async removeField(
+    projectId: number,
+    physicalName: string,
+    fieldName: string,
+  ) {
+    // Elimino il model_field dalla tabella ( modelId e physicalName )
+    // Modifico la tabella per eliminare il campo
+
+    const connection = this.database.getTenant(projectId);
+
+    const [model] = await connection('models').where({
+      physical_name: physicalName,
+    });
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const [foundField] = await connection('model_fields').where({
+      model_id: model.id,
+      physical_name: fieldName,
+    });
+    if (!foundField) {
+      throw new NotFoundException('Field not found');
+    }
+
+    try {
+      await connection.schema.alterTable(physicalName, (table) => {
+        table.dropColumn(fieldName);
+      });
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Error removing field');
+    }
+
+    const [deletedField] = await connection('model_fields')
+      .where({ model_id: model.id, physical_name: fieldName })
+      .del()
+      .returning('*');
+
+    return deletedField;
+  }
+
   /**
    * Finds all field types
    *
