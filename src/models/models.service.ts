@@ -4,7 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
+import { fieldTypes } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
@@ -40,8 +40,8 @@ export class ModelsService {
       await createModelTable(connection, model);
       const insertedModel = await insertModel(connection, model);
       const insertedFields = await Promise.all(
-        model.fields.map(async (field) =>
-          insertField(connection, insertedModel.id, field),
+        model.fields?.map(async (field) =>
+          insertField(connection, insertedModel, field),
         ),
       );
 
@@ -154,30 +154,18 @@ export class ModelsService {
     field: ModelField,
   ) {
     const connection = this.database.getTenant(projectId);
-
     const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
-
     if (!model) {
       throw new NotFoundException('Model not found');
     }
 
-    const [foundField] = await connection('model_fields').where({
-      physical_name: field.physicalName,
-      model_id: model.id,
-    });
-
-    if (foundField) {
-      throw new ConflictException('Field already exists');
-    }
-    const fieldType = getFieldTypeById(field.typeId);
-
-    const insertedField = await insertField(connection, model.id, {
-      ...field,
-      typeId: fieldType.id,
-    });
-    console.log({ insertedField });
+    const insertedField = await insertField(
+      connection,
+      Model.fromJson(model),
+      field,
+    );
 
     return ModelField.toJson(insertedField);
   }

@@ -1,4 +1,4 @@
-import constants from '../constants';
+import { ConflictException } from '@nestjs/common';
 import { Knex } from 'knex';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import Model, { ModelType, ModelJsonType } from './entities/model.entity';
@@ -53,21 +53,40 @@ export const insertModel: (
 
 export const insertField: (
   connection: Knex,
-  modelId: number,
+  model: Model,
   field: ModelFieldType,
-) => Promise<ModelFieldType> = async (connection, modelId, field) => {
-  const [inserted]: ModelFieldJsonType[] = await connection('model_fields')
-    .insert({
-      model_id: modelId,
-      logical_name: field.logicalName,
-      physical_name: field.physicalName,
-      type_id: field.typeId,
-    })
-    .returning('*');
-
-  if (!inserted) {
-    throw new Error('Error inserting field');
+) => Promise<ModelFieldType> = async (connection, model, field) => {
+  // Check if field already exists
+  const [foundField] = await connection('model_fields').where({
+    physical_name: field.physicalName,
+    model_id: model.id,
+  });
+  if (foundField) {
+    throw new ConflictException('Field already exists');
   }
 
-  return ModelField.fromJson(inserted);
+  try {
+    // Adds field to model table
+    await connection.schema.alterTable(model.physicalName, (table) => {
+      table[getFieldTypeById(field.typeId).physicalName](
+        field.physicalName,
+      ).nullable(!field.required);
+    });
+
+    // Adds field to model_fields table
+    const [inserted]: ModelFieldJsonType[] = await connection('model_fields')
+      .insert({
+        model_id: model.id,
+        logical_name: field.logicalName,
+        physical_name: field.physicalName,
+        type_id: field.typeId,
+        required: field.required,
+      })
+      .returning('*');
+
+    return ModelField.fromJson(inserted);
+  } catch (error) {
+    console.log({ error });
+    throw new Error('Error inserting field');
+  }
 };

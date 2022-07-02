@@ -71,6 +71,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.string('physical_name', 255).notNullable();
       table.integer('type_id').notNullable();
       table.integer('model_id').unsigned().notNullable();
+      table.boolean('required').notNullable().defaultTo(false);
       table
         .foreign('model_id')
         .references('id')

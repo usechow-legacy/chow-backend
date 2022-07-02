@@ -4,6 +4,7 @@ export type ModelFieldType = {
   physicalName?: string;
   typeId?: number;
   modelId?: number;
+  required?: boolean;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -14,6 +15,7 @@ export type ModelFieldJsonType = {
   physical_name?: string;
   type_id?: number;
   model_id?: number;
+  required?: boolean;
   created_at?: string;
   updated_at?: string;
 };
@@ -24,6 +26,7 @@ export default class ModelField {
   readonly physicalName: string;
   readonly typeId: number;
   readonly modelId: number;
+  readonly required: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 
@@ -33,6 +36,7 @@ export default class ModelField {
     physicalName,
     typeId,
     modelId,
+    required,
     createdAt,
     updatedAt,
   }: ModelFieldType) {
@@ -41,6 +45,7 @@ export default class ModelField {
     this.physicalName = physicalName;
     this.typeId = typeId;
     this.modelId = modelId;
+    this.required = required;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -52,6 +57,7 @@ export default class ModelField {
       physicalName: json.physical_name,
       typeId: json.type_id,
       modelId: json.model_id,
+      required: json.required,
       createdAt: json.created_at,
       updatedAt: json.updated_at,
     });
@@ -64,6 +70,7 @@ export default class ModelField {
       physical_name: field.physicalName,
       type_id: field.typeId,
       model_id: field.modelId,
+      required: field.required,
       created_at: field.createdAt,
       updated_at: field.updatedAt,
     };
