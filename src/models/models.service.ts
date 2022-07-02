@@ -9,7 +9,7 @@ import { DatabaseService } from '../database/database.service';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
 import Model, { ModelType } from './entities/model.entity';
-import ModelField from './entities/modelField.entity';
+import ModelField, { ModelFieldJsonType } from './entities/modelField.entity';
 import {
   checkIfModelExists,
   createModelTable,
@@ -39,13 +39,8 @@ export class ModelsService {
     try {
       await createModelTable(connection, model);
       const insertedModel = await insertModel(connection, model);
-      const insertedFields = await Promise.all(
-        model.fields?.map(async (field) =>
-          insertField(connection, insertedModel, field),
-        ),
-      );
 
-      return Model.toJson({ ...insertedModel, fields: insertedFields });
+      return Model.toJson(insertedModel);
     } catch (error) {
       throw new InternalServerErrorException(error);
     }
@@ -60,16 +55,7 @@ export class ModelsService {
   async findAll(projectId: number) {
     const connection = this.database.getTenant(projectId);
     const foundModels = await connection.from('models');
-
-    const models = await Promise.all(
-      foundModels.map(async (model) => {
-        const fields = await connection.from('model_fields').where({
-          model_id: model.id,
-        });
-
-        return Model.fromJson({ ...model, fields });
-      }),
-    );
+    const models = foundModels.map((model) => Model.fromJson(model));
 
     return models.map((model) => Model.toJson(model));
   }
@@ -84,7 +70,7 @@ export class ModelsService {
   async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    // Search model by physic name
+    //Search model by physic name
     const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
@@ -170,6 +156,53 @@ export class ModelsService {
     return ModelField.toJson(insertedField);
   }
 
+  async removeField(
+    projectId: number,
+    physicalName: string,
+    fieldName: string,
+  ) {
+    // Elimino il model_field dalla tabella ( modelId e physicalName )
+    // Modifico la tabella per eliminare il campo
+
+    const connection = this.database.getTenant(projectId);
+
+    const [model] = await connection('models').where({
+      physical_name: physicalName,
+    });
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const [foundField] = await connection('model_fields').where({
+      model_id: model.id,
+      physical_name: fieldName,
+    });
+    if (!foundField) {
+      throw new NotFoundException('Field not found');
+    }
+
+    try {
+      await connection.schema.alterTable(physicalName, (table) => {
+        table.dropColumn(fieldName);
+      });
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Error removing field');
+    }
+
+    const [deletedField] = await connection('model_fields')
+      .where({ model_id: model.id, physical_name: fieldName })
+      .del()
+      .returning('*');
+
+    return deletedField;
+  }
+
+  /**
+   * Finds all field types
+   *
+   * @returns All field types
+   */
   findFieldTypes(): FieldType[] {
     return fieldTypes;
   }

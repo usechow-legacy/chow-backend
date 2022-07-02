@@ -23,9 +23,6 @@ export const createModelTable = async (connection: Knex, model: ModelType) => {
     await connection.schema.createTable(model.physicalName, (table) => {
       table.increments('id');
       table.timestamps(false, true);
-      model.fields.forEach((field) => {
-        table[getFieldTypeById(field.typeId).physicalName](field.physicalName);
-      });
     });
   } catch (error) {
     throw new Error("Error creating model's table");

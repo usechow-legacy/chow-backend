@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import Model, { ModelType } from './entities/model.entity';
+import Model from './entities/model.entity';
 import { CreateModelDto } from './dto/create-model.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { JwtAuthGuard } from '../auth/jwtAuth.guard';
@@ -24,19 +24,18 @@ import ModelField from './entities/modelField.entity';
 export class ModelsController {
   constructor(private readonly modelService: ModelsService) {}
 
+  @Get('fields')
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findFieldTypes() {
+    return this.modelService.findFieldTypes();
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(@Param() params, @Body() dto: CreateModelDto) {
     const { projectId } = params;
-    const fields = dto.fields.map((field) =>
-      ModelField.toJson(ModelField.fromJson(field)),
-    );
-
-    const model = Model.fromJson({
-      ...dto,
-      fields,
-    });
+    const model = Model.fromJson(dto as any);
 
     return this.modelService.create(Number.parseInt(projectId), model);
   }
@@ -48,13 +47,6 @@ export class ModelsController {
     const { projectId }: { projectId: string } = params;
 
     return this.modelService.findAll(Number.parseInt(projectId));
-  }
-
-  @Get('/fields')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findFieldTypes() {
-    return this.modelService.findFieldTypes();
   }
 
   @Get(':physicalName')
@@ -84,7 +76,16 @@ export class ModelsController {
     );
   }
 
-  @Post('/:physicalName/fields')
+  @Delete(':physicalName')
+  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  remove(@Param() params: { projectId: string; physicalName: string }) {
+    const { projectId, physicalName } = params;
+
+    return this.modelService.remove(Number.parseInt(projectId), physicalName);
+  }
+
+  @Post(':physicalName/fields')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   craeteField(
@@ -100,12 +101,23 @@ export class ModelsController {
     );
   }
 
-  @Delete(':physicalName')
+  @Delete(':physicalName/fields/:fieldName')
   @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(@Param() params: { projectId: string; physicalName: string }) {
-    const { projectId, physicalName } = params;
+  @CheckAbilities({ action: Action.Delete, subject: Project })
+  removeField(
+    @Param()
+    params: {
+      projectId: string;
+      physicalName: string;
+      fieldName: string;
+    },
+  ) {
+    const { projectId, physicalName, fieldName } = params;
 
-    return this.modelService.remove(Number.parseInt(projectId), physicalName);
+    return this.modelService.removeField(
+      Number.parseInt(projectId),
+      physicalName,
+      fieldName,
+    );
   }
 }
