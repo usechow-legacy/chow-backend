@@ -55,10 +55,8 @@ export const insertField: (
   connection: Knex,
   modelId: number,
   field: ModelFieldType,
-) => Promise<ModelField> = async (connection, modelId, field) => {
-  const [inserted]: ModelFieldJsonType[] = await connection(
-    constants.database.tables.tenant.model_fields,
-  )
+) => Promise<ModelFieldType> = async (connection, modelId, field) => {
+  const [inserted]: ModelFieldJsonType[] = await connection('model_fields')
     .insert({
       model_id: modelId,
       logical_name: field.logicalName,

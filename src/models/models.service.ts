@@ -4,13 +4,12 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import constants from '../constants';
-import { fieldTypes } from '../constants/fieldTypes';
+import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
 import Model, { ModelType } from './entities/model.entity';
+import ModelField from './entities/modelField.entity';
 import {
   checkIfModelExists,
   createModelTable,
@@ -116,43 +115,6 @@ export class ModelsService {
     throw new Error('Not implemented');
   }
 
-  async craeteField(
-    projectId: number,
-    physicalName: string,
-    createFieldDto: CreateFieldDto,
-  ) {
-    const connection = this.database.getTenant(projectId);
-
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
-
-    if (!model) {
-      throw new NotFoundException('Model not found');
-    }
-
-    const [foundField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({ physical_name: createFieldDto.physical_name });
-
-    if (foundField) {
-      throw new ConflictException('Field already exists');
-    }
-
-    const [insertedField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    )
-      .insert({
-        model_id: model.id,
-        logical_name: createFieldDto.logical_name,
-        physical_name: createFieldDto.physical_name,
-        type_id: createFieldDto.type_id,
-      })
-      .returning('*');
-
-    return insertedField;
-  }
-
   /**
    * Removes a model from database
    *
@@ -176,6 +138,48 @@ export class ModelsService {
 
     const data = Model.fromJson(model);
     return Model.toJson(data);
+  }
+
+  /**
+   * Adds a new field to a model
+   *
+   * @param projectId Project id
+   * @param physicalName Model physical name
+   * @param field Field to add
+   * @returns Added field
+   */
+  async craeteField(
+    projectId: number,
+    physicalName: string,
+    field: ModelField,
+  ) {
+    const connection = this.database.getTenant(projectId);
+
+    const [model] = await connection
+      .from('models')
+      .where({ physical_name: physicalName });
+
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const [foundField] = await connection('model_fields').where({
+      physical_name: field.physicalName,
+      model_id: model.id,
+    });
+
+    if (foundField) {
+      throw new ConflictException('Field already exists');
+    }
+    const fieldType = getFieldTypeById(field.typeId);
+
+    const insertedField = await insertField(connection, model.id, {
+      ...field,
+      typeId: fieldType.id,
+    });
+    console.log({ insertedField });
+
+    return ModelField.toJson(insertedField);
   }
 
   findFieldTypes(): FieldType[] {

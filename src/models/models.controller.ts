@@ -18,6 +18,7 @@ import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { CreateFieldDto } from './dto/create-field.dto';
+import ModelField from './entities/modelField.entity';
 
 @Controller('models/:projectId')
 export class ModelsController {
@@ -97,7 +98,7 @@ export class ModelsController {
     return this.modelService.craeteField(
       Number.parseInt(projectId),
       physicalName,
-      createFieldDto,
+      ModelField.fromJson(createFieldDto),
     );
   }
 
