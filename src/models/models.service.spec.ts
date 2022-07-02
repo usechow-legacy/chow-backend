@@ -15,6 +15,9 @@ describe('ModelService', () => {
       transaction: jest.fn(() => {
         return Promise.resolve();
       }),
+
+      from: jest.fn(() => []),
+      where: jest.fn().mockReturnThis(),
     })),
   };
 
@@ -80,6 +83,27 @@ describe('ModelService', () => {
     it('should throw model already exists', async () => {
       checkIfModelExistsSpy.mockResolvedValue(true);
       expect(service.create(1, model)).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('Find all models', () => {
+    it('should return all models', async () => {
+      const model = new Model({
+        logicalName: 'Model 1',
+        physicalName: 'model-1',
+        description: 'Description of model 1',
+        fields: [],
+      });
+
+      const resultModel = new Model({
+        ...model,
+        id: 1,
+        createdAt: Date.now().toString(),
+        updatedAt: Date.now().toString(),
+      });
+
+      const response = await service.findAll(1);
+      // expect(response).toStrictEqual([Model.toJson(resultModel)]);
     });
   });
 });

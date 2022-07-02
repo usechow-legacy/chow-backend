@@ -60,20 +60,19 @@ export class ModelsService {
    */
   async findAll(projectId: number) {
     const connection = this.database.getTenant(projectId);
+    const foundModels = await connection.from('models');
 
-    const models = await connection.from('models');
-
-    const data = await Promise.all(
-      models.map(async (model) => {
-        const fields = await connection('model_fields').where({
+    const models = await Promise.all(
+      foundModels.map(async (model) => {
+        const fields = await connection.from('model_fields').where({
           model_id: model.id,
         });
 
-        return { ...model, fields };
+        return Model.fromJson({ ...model, fields });
       }),
     );
 
-    return data;
+    return models.map((model) => Model.toJson(model));
   }
 
   /**
