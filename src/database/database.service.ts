@@ -68,15 +68,17 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     await knex.schema.createTable('model_fields', (table) => {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
-      table.string('physical_name', 255).notNullable().unique();
+      table.string('physical_name', 255).notNullable();
       table.integer('type_id').notNullable();
       table.integer('model_id').unsigned().notNullable();
+      table.boolean('required').notNullable().defaultTo(false);
       table
         .foreign('model_id')
         .references('id')
         .inTable('models')
         .onDelete('CASCADE');
       table.timestamps(false, true);
+      table.unique(['model_id', 'physical_name']);
     });
 
     await knex.schema.createTable('media', (table) => {

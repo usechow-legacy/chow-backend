@@ -2,89 +2,53 @@ import {
   ConflictException,
   NotFoundException,
   Injectable,
+  InternalServerErrorException,
 } from '@nestjs/common';
-import constants from '../constants';
-import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
+import { fieldTypes } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateModelDto } from './dto/update-model.dto';
 import { FieldType } from './entities/fieldType.entity';
-import { ModelType } from './entities/model.entity';
+import Model, { ModelType } from './entities/model.entity';
+import ModelField from './entities/modelField.entity';
+import {
+  checkIfModelExists,
+  createModelTable,
+  insertModel,
+  insertField,
+} from './models.utils';
 
 @Injectable()
 export class ModelsService {
   constructor(private database: DatabaseService) {}
 
   /**
-   * Creates a new model
+   * Creates a new model.
    *
-   * @param createModelDto DTO
+   * @param model Model to add
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async create(projectId: number, model: ModelType) {
     const connection = this.database.getTenant(projectId);
 
-    // Check if model already exists
-    const [alreadyExists] = await connection('models')
-      .select('*')
-      .where({ physical_name: model.physicalName });
-
-    if (!!alreadyExists) {
+    const exists = await checkIfModelExists(connection, model.physicalName);
+    if (exists) {
       throw new ConflictException('Model already exists');
     }
 
-    // Creates Model Table
-    await connection.schema.createTable(model.physicalName, (table) => {
-      table.increments('id');
-      table.timestamps(false, true);
-      model.fields.forEach((field) => {
-        // Creates model table columns
-        table[getFieldTypeById(field.typeId).physicalName](field.physicalName);
-      });
-    });
+    try {
+      await createModelTable(connection, model);
+      const insertedModel = await insertModel(connection, model);
+      const insertedFields = await Promise.all(
+        model.fields?.map(async (field) =>
+          insertField(connection, insertedModel, field),
+        ),
+      );
 
-    // Inserts the new model in models table
-    const [insertedModel] = await connection('models')
-      .insert({
-        logical_name: model.logicalName,
-        physical_name: model.physicalName,
-        description: model.description,
-      })
-      .returning('*');
-
-    // Inserts new fields in model_fields table
-    const insertedFields = await Promise.all(
-      model.fields.map(async (field) => {
-        const [insertedField] = await connection(
-          constants.database.tables.tenant.model_fields,
-        )
-          .insert({
-            model_id: insertedModel.id,
-            logical_name: field.logicalName,
-            physical_name: field.physicalName,
-            type_id: field.typeId,
-          })
-          .returning('*');
-
-        return insertedField;
-      }),
-    );
-
-    return {
-      id: insertedModel.id,
-      physical_name: insertedModel.physical_name,
-      logical_name: insertedModel.logical_name,
-      descrption: insertedModel.description,
-      fields: insertedFields.map((field) => {
-        return {
-          id: field.id,
-          physical_name: field.physical_name,
-          logical_name: field.logical_name,
-          descrption: field.description,
-        };
-      }),
-    };
+      return Model.toJson({ ...insertedModel, fields: insertedFields });
+    } catch (error) {
+      throw new InternalServerErrorException(error);
+    }
   }
 
   /**
@@ -95,24 +59,23 @@ export class ModelsService {
    */
   async findAll(projectId: number) {
     const connection = this.database.getTenant(projectId);
+    const foundModels = await connection.from('models');
 
-    const models = await connection.from('models');
-
-    const data = await Promise.all(
-      models.map(async (model) => {
-        const fields = await connection('model_fields').where({
+    const models = await Promise.all(
+      foundModels.map(async (model) => {
+        const fields = await connection.from('model_fields').where({
           model_id: model.id,
         });
 
-        return { ...model, fields };
+        return Model.fromJson({ ...model, fields });
       }),
     );
 
-    return data;
+    return models.map((model) => Model.toJson(model));
   }
 
   /**
-   * Find one One table detail by physical name
+   * Find one model by physical name
    *
    * @param physicalName Table physical name
    * @returns Table detail
@@ -121,26 +84,20 @@ export class ModelsService {
   async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    // Search content_model by physic name
-    const queryResult = await connection
+    // Search model by physic name
+    const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
-
-    // If content_model with this name doesn't exists
-    if (queryResult.length === 0) {
-      throw new Error('Model Not Found');
+    if (!model) {
+      throw new NotFoundException('Model Not Found');
     }
-    const model = queryResult[0];
 
-    // Search model_fields by content_model id
-    const fieldsResponse = await connection
+    const fields = await connection
       .from('model_fields')
       .where({ model_id: model.id });
 
-    const fields = fieldsResponse;
-    const data = { ...model, fields };
-
-    return data;
+    const data = Model.fromJson({ ...model, fields });
+    return Model.toJson(data);
   }
 
   // TODO: implement update
@@ -158,43 +115,6 @@ export class ModelsService {
     throw new Error('Not implemented');
   }
 
-  async craeteField(
-    projectId: number,
-    physicalName: string,
-    createFieldDto: CreateFieldDto,
-  ) {
-    const connection = this.database.getTenant(projectId);
-
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
-
-    if (!model) {
-      throw new NotFoundException('Model not found');
-    }
-
-    const [foundField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({ physical_name: createFieldDto.physical_name });
-
-    if (foundField) {
-      throw new ConflictException('Field already exists');
-    }
-
-    const [insertedField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    )
-      .insert({
-        model_id: model.id,
-        logical_name: createFieldDto.logical_name,
-        physical_name: createFieldDto.physical_name,
-        type_id: createFieldDto.type_id,
-      })
-      .returning('*');
-
-    return insertedField;
-  }
-
   /**
    * Removes a model from database
    *
@@ -205,18 +125,49 @@ export class ModelsService {
   async remove(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    const [project] = await connection
+    const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
 
-    if (!project) {
+    if (!model) {
       throw new NotFoundException('Model not found');
     }
 
     await connection('models').where({ physical_name: physicalName }).del();
     await connection.schema.dropTable(physicalName);
 
-    return null;
+    const data = Model.fromJson(model);
+    return Model.toJson(data);
+  }
+
+  /**
+   * Adds a new field to a model
+   *
+   * @param projectId Project id
+   * @param physicalName Model physical name
+   * @param field Field to add
+   * @returns Added field
+   */
+  async craeteField(
+    projectId: number,
+    physicalName: string,
+    field: ModelField,
+  ) {
+    const connection = this.database.getTenant(projectId);
+    const [model] = await connection
+      .from('models')
+      .where({ physical_name: physicalName });
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const insertedField = await insertField(
+      connection,
+      Model.fromJson(model),
+      field,
+    );
+
+    return ModelField.toJson(insertedField);
   }
 
   findFieldTypes(): FieldType[] {
