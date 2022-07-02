@@ -163,18 +163,19 @@ export class ModelsService {
   async remove(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    const [project] = await connection
+    const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
 
-    if (!project) {
+    if (!model) {
       throw new NotFoundException('Model not found');
     }
 
     await connection('models').where({ physical_name: physicalName }).del();
     await connection.schema.dropTable(physicalName);
 
-    return null;
+    const data = Model.fromJson(model);
+    return Model.toJson(data);
   }
 
   findFieldTypes(): FieldType[] {

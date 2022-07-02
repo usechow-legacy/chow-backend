@@ -67,8 +67,9 @@ export default class Model {
       description: model.description,
       created_at: model.createdAt,
       updated_at: model.updatedAt,
-      fields:
-        !!model.fields && model.fields.map((field) => ModelField.toJson(field)),
+      fields: !!model.fields
+        ? model.fields.map((field) => ModelField.toJson(field))
+        : undefined,
     };
   }
 }
