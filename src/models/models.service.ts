@@ -76,7 +76,7 @@ export class ModelsService {
   }
 
   /**
-   * Find one One table detail by physical name
+   * Find one model by physical name
    *
    * @param physicalName Table physical name
    * @returns Table detail
@@ -85,26 +85,20 @@ export class ModelsService {
   async findOne(projectId: number, physicalName: string) {
     const connection = this.database.getTenant(projectId);
 
-    // Search content_model by physic name
-    const queryResult = await connection
+    // Search model by physic name
+    const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
-
-    // If content_model with this name doesn't exists
-    if (queryResult.length === 0) {
-      throw new Error('Model Not Found');
+    if (!model) {
+      throw new NotFoundException('Model Not Found');
     }
-    const model = queryResult[0];
 
-    // Search model_fields by content_model id
-    const fieldsResponse = await connection
+    const fields = await connection
       .from('model_fields')
       .where({ model_id: model.id });
 
-    const fields = fieldsResponse;
-    const data = { ...model, fields };
-
-    return data;
+    const data = Model.fromJson({ ...model, fields });
+    return Model.toJson(data);
   }
 
   // TODO: implement update
