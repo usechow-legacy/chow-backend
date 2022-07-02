@@ -39,13 +39,8 @@ export class ModelsService {
     try {
       await createModelTable(connection, model);
       const insertedModel = await insertModel(connection, model);
-      const insertedFields = await Promise.all(
-        model.fields?.map(async (field) =>
-          insertField(connection, insertedModel, field),
-        ),
-      );
 
-      return Model.toJson({ ...insertedModel, fields: insertedFields });
+      return Model.toJson(insertedModel);
     } catch (error) {
       throw new InternalServerErrorException(error);
     }

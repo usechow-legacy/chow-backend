@@ -29,14 +29,7 @@ export class ModelsController {
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(@Param() params, @Body() dto: CreateModelDto) {
     const { projectId } = params;
-    const fields = dto.fields.map((field) =>
-      ModelField.toJson(ModelField.fromJson(field)),
-    );
-
-    const model = Model.fromJson({
-      ...dto,
-      fields,
-    });
+    const model = Model.fromJson(dto as any);
 
     return this.modelService.create(Number.parseInt(projectId), model);
   }
