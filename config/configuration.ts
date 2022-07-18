@@ -7,10 +7,11 @@ export default () => ({
     password: process.env.PGPASSWORD,
     port: parseInt(process.env.PGPORT),
     user: process.env.PGUSER,
+    certificate: process.env.DB_CERT,
   },
   jwt: {
     secret: process.env.JWT_SECRET,
-    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 3600,
+    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
   },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,

@@ -1,0 +1,89 @@
+import { ConflictException } from '@nestjs/common';
+import { Knex } from 'knex';
+import { getFieldTypeById } from 'src/constants/fieldTypes';
+import Model, { ModelType, ModelJsonType } from './entities/model.entity';
+import ModelField, {
+  ModelFieldType,
+  ModelFieldJsonType,
+} from './entities/modelField.entity';
+
+export const checkIfModelExists: (
+  connection: Knex,
+  modelPhysicalName: string,
+) => Promise<boolean> = async (connection, modelPhysicalName) => {
+  const [alreadyExists] = await connection('models')
+    .select('*')
+    .where({ physical_name: modelPhysicalName });
+
+  return alreadyExists;
+};
+
+export const createModelTable = async (connection: Knex, model: ModelType) => {
+  try {
+    await connection.schema.createTable(model.physicalName, (table) => {
+      table.increments('id');
+      table.timestamps(false, true);
+    });
+  } catch (error) {
+    throw new Error("Error creating model's table");
+  }
+};
+
+export const insertModel: (
+  connection: Knex,
+  model: ModelType,
+) => Promise<Model> = async (connection, model) => {
+  const [inserted]: ModelJsonType[] = await connection('models')
+    .insert({
+      logical_name: model.logicalName,
+      physical_name: model.physicalName,
+      description: model.description,
+    })
+    .returning('*');
+
+  if (!inserted) {
+    throw new Error('Error inserting model');
+  }
+
+  return Model.fromJson(inserted);
+};
+
+export const insertField: (
+  connection: Knex,
+  model: Model,
+  field: ModelFieldType,
+) => Promise<ModelFieldType> = async (connection, model, field) => {
+  // Check if field already exists
+  const [foundField] = await connection('model_fields').where({
+    physical_name: field.physicalName,
+    model_id: model.id,
+  });
+  if (foundField) {
+    throw new ConflictException('Field already exists');
+  }
+
+  try {
+    // Adds field to model table
+    await connection.schema.alterTable(model.physicalName, (table) => {
+      table[getFieldTypeById(field.typeId).physicalName](
+        field.physicalName,
+      ).nullable(!field.required);
+    });
+
+    // Adds field to model_fields table
+    const [inserted]: ModelFieldJsonType[] = await connection('model_fields')
+      .insert({
+        model_id: model.id,
+        logical_name: field.logicalName,
+        physical_name: field.physicalName,
+        type_id: field.typeId,
+        required: field.required,
+      })
+      .returning('*');
+
+    return ModelField.fromJson(inserted);
+  } catch (error) {
+    console.log({ error });
+    throw new Error('Error inserting field');
+  }
+};

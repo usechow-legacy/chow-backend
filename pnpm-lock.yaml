@@ -16,6 +16,7 @@ specifiers:
   '@types/bcrypt': ^5.0.0
   '@types/express': ^4.17.13
   '@types/jest': 27.4.1
+  '@types/lodash': ^4.14.182
   '@types/multer': ^1.4.7
   '@types/newrelic': ^7.0.3
   '@types/node': ^16.0.0
@@ -34,8 +35,9 @@ specifiers:
   helmet: ^5.1.0
   jest: ^27.2.5
   knex: ^2.0.0
+  lodash: ^4.17.21
   multer: ^1.4.4
-  newrelic: ^8.13.0
+  newrelic: ^8.15.0
   passport: ^0.5.3
   passport-jwt: ^4.0.0
   pg: ^8.7.3
@@ -50,6 +52,7 @@ specifiers:
   ts-node: ^10.0.0
   tsconfig-paths: ^3.10.1
   typescript: ^4.3.5
+  uuid: ^8.3.2
   webpack: ^5.0.0
 
 dependencies:
@@ -67,22 +70,25 @@ dependencies:
   class-validator: 0.13.2
   helmet: 5.1.0
   knex: 2.0.0_pg@8.7.3
+  lodash: 4.17.21
   multer: 1.4.4
-  newrelic: 8.13.0
+  newrelic: 8.15.0
   passport: 0.5.3
   passport-jwt: 4.0.0
   pg: 8.7.3
   reflect-metadata: 0.1.13
   rimraf: 3.0.2
   rxjs: 7.5.5
+  uuid: 8.3.2
 
 devDependencies:
   '@nestjs/cli': 8.2.6
-  '@nestjs/schematics': 8.0.11_typescript@4.7.2
+  '@nestjs/schematics': 8.0.11_zhwytrehgp24cigumz5pb4xnou
   '@nestjs/testing': 8.4.5_v4yws7ywn2lpbkufzf4c3ewbaq
   '@types/bcrypt': 5.0.0
   '@types/express': 4.17.13
   '@types/jest': 27.4.1
+  '@types/lodash': 4.14.182
   '@types/multer': 1.4.7
   '@types/newrelic': 7.0.3
   '@types/node': 16.11.36
@@ -99,7 +105,7 @@ devDependencies:
   prettier: 2.6.2
   source-map-support: 0.5.21
   supertest: 6.2.3
-  ts-jest: 27.1.5_u4suh3umvg724wu2nufptihvny
+  ts-jest: 27.1.5_faxlr7s5lsz65utadoc44ra7mm
   ts-loader: 9.3.0_d3ofjbjbkerjqvgldod72xzm2y
   ts-node: 10.8.0_4vcxniz6c2zf6q742nqxy3egzi
   tsconfig-paths: 3.14.1
@@ -114,23 +120,6 @@ packages:
     dependencies:
       '@jridgewell/gen-mapping': 0.1.1
       '@jridgewell/trace-mapping': 0.3.13
-    dev: true
-
-  /@angular-devkit/core/13.3.5:
-    resolution: {integrity: sha512-w7vzK4VoYP9rLgxJ2SwEfrkpKybdD+QgQZlsDBzT0C6Ebp7b4gkNcNVFo8EiZvfDl6Yplw2IAP7g7fs3STn0hQ==}
-    engines: {node: ^12.20.0 || ^14.15.0 || >=16.10.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
-    peerDependencies:
-      chokidar: ^3.5.2
-    peerDependenciesMeta:
-      chokidar:
-        optional: true
-    dependencies:
-      ajv: 8.9.0
-      ajv-formats: 2.1.1
-      fast-json-stable-stringify: 2.1.0
-      magic-string: 0.25.7
-      rxjs: 6.6.7
-      source-map: 0.7.3
     dev: true
 
   /@angular-devkit/core/13.3.5_chokidar@3.5.3:
@@ -162,19 +151,6 @@ packages:
       inquirer: 8.2.0
       minimist: 1.2.6
       symbol-observable: 4.0.0
-    transitivePeerDependencies:
-      - chokidar
-    dev: true
-
-  /@angular-devkit/schematics/13.3.5:
-    resolution: {integrity: sha512-0N/kL/Vfx0yVAEwa3HYxNx9wYb+G9r1JrLjJQQzDp+z9LtcojNf7j3oey6NXrDUs1WjVZOa/AIdRl3/DuaoG5w==}
-    engines: {node: ^12.20.0 || ^14.15.0 || >=16.10.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
-    dependencies:
-      '@angular-devkit/core': 13.3.5
-      jsonc-parser: 3.0.0
-      magic-string: 0.25.7
-      ora: 5.4.1
-      rxjs: 6.6.7
     transitivePeerDependencies:
       - chokidar
     dev: true
@@ -548,12 +524,12 @@ packages:
     resolution: {integrity: sha512-eBM03pu9hd3VqDQG+kHahiG1x80RGkkqqRb1Pchcwqej/KkAH95gAvKs6laqaHCycYaPK+TKuNQnOz9UXYA8qw==}
     engines: {node: ^8.13.0 || >=10.10.0}
     dependencies:
-      '@grpc/proto-loader': 0.6.12
+      '@grpc/proto-loader': 0.6.13
       '@types/node': 16.11.36
     dev: false
 
-  /@grpc/proto-loader/0.6.12:
-    resolution: {integrity: sha512-filTVbETFnxb9CyRX98zN18ilChTuf/C5scZ2xyaOTp0EHGq0/ufX8rjqXUcSb1Gpv7eZq4M2jDvbh9BogKnrg==}
+  /@grpc/proto-loader/0.6.13:
+    resolution: {integrity: sha512-FjxPYDRTn6Ec3V0arm1FtSpmP6V50wuph2yILpyvTKzjc76oDdoihXqM1DzOW5ubvCC8GivfCnNtfaRE8myJ7g==}
     engines: {node: '>=6'}
     hasBin: true
     dependencies:
@@ -1029,13 +1005,13 @@ packages:
       - chokidar
     dev: true
 
-  /@nestjs/schematics/8.0.11_typescript@4.7.2:
+  /@nestjs/schematics/8.0.11_zhwytrehgp24cigumz5pb4xnou:
     resolution: {integrity: sha512-W/WzaxgH5aE01AiIErE9QrQJ73VR/M/8p8pq0LZmjmNcjZqU5kQyOWUxZg13WYfSpJdOa62t6TZRtFDmgZPoIg==}
     peerDependencies:
       typescript: ^3.4.5 || ^4.3.5
     dependencies:
-      '@angular-devkit/core': 13.3.5
-      '@angular-devkit/schematics': 13.3.5
+      '@angular-devkit/core': 13.3.5_chokidar@3.5.3
+      '@angular-devkit/schematics': 13.3.5_chokidar@3.5.3
       fs-extra: 10.1.0
       jsonc-parser: 3.0.0
       pluralize: 8.0.0
@@ -1077,23 +1053,23 @@ packages:
       reflect-metadata: 0.1.13
     dev: false
 
-  /@newrelic/aws-sdk/4.1.2_newrelic@8.13.0:
+  /@newrelic/aws-sdk/4.1.2_newrelic@8.15.0:
     resolution: {integrity: sha512-B83gZDS6eseNAMd41s8FTyd+JSxKHl4cN8kQnh1k5aYe0XB/Mi3hxn0/mxGzui84L4kL0GJCCg/UOg+A2ciSQg==}
     engines: {node: '>=12.0.0'}
     peerDependencies:
       newrelic: '>=6.11.0'
     dependencies:
-      newrelic: 8.13.0
+      newrelic: 8.15.0
       semver: 7.3.7
     dev: false
 
-  /@newrelic/koa/6.1.2_newrelic@8.13.0:
+  /@newrelic/koa/6.1.2_newrelic@8.15.0:
     resolution: {integrity: sha512-nmjr5hv+nRDC2NaRF4+iex41K6iJ/UCujgnj8oyht1grazJXQHq0dJZdMxUVNMMO+m4ukTeisSlI4d/H/W9JUw==}
     engines: {node: '>=12.0.0'}
     peerDependencies:
       newrelic: '>=6.11.0'
     dependencies:
-      newrelic: 8.13.0
+      newrelic: 8.15.0
     dev: false
 
   /@newrelic/native-metrics/8.0.0:
@@ -1109,13 +1085,13 @@ packages:
     dev: false
     optional: true
 
-  /@newrelic/superagent/5.1.1_newrelic@8.13.0:
+  /@newrelic/superagent/5.1.1_newrelic@8.15.0:
     resolution: {integrity: sha512-Bp2QtknriKHLKSfrBRyg4PjGJ8CCSkxYfZEDppOWmrGukJAP/9Vvr+ya0Mmj7SU8eIMMhaTvAnjvb2mVmX8wBw==}
     engines: {node: '>=12.0'}
     peerDependencies:
       newrelic: '>=6.11.0'
     dependencies:
-      newrelic: 8.13.0
+      newrelic: 8.15.0
     dev: false
 
   /@nodelib/fs.scandir/2.1.5:
@@ -1354,6 +1330,10 @@ packages:
     resolution: {integrity: sha512-zm6xBQpFDIDM6o9r6HSgDeIcLy82TKWctCXEPbJJcXb5AKmi5BNNdLXneixK4lplX3PqIVcwLBCGE/kAGnlD4A==}
     dependencies:
       '@types/node': 16.11.36
+
+  /@types/lodash/4.14.182:
+    resolution: {integrity: sha512-/THyiqyQAP9AfARo4pF+aCGcyiQ94tX/Is2I7HofNRqoYLgN1PBoOWu2/zTA5zMxzP5EFutMtWtGAFRKUe961Q==}
+    dev: true
 
   /@types/long/4.0.2:
     resolution: {integrity: sha512-MqTGEo5bj5t157U6fA/BiDynNkn0YknVdh48CMPkTSpFTVmvao5UQmm7uEF6xBEo7qIMAlY/JSleYaE6VOdpaA==}
@@ -1913,8 +1893,8 @@ packages:
     resolution: {integrity: sha512-BSHWgDSAiKs50o2Re8ppvp3seVHXSRM44cdSsT9FfNEUUZLOGWVCsiWaRPWM1Znn+mqZ1OfVZ3z3DWEzSp7hRA==}
     dev: true
 
-  /async/3.2.3:
-    resolution: {integrity: sha512-spZRyzKL5l5BZQrr/6m/SqFdBN0q3OCI0f9rjfBzCMBIP4p75P620rR3gTmaksNOhmzgdxcaxdNfMy6anrbM0g==}
+  /async/3.2.4:
+    resolution: {integrity: sha512-iAB+JbDEGXhyIUavoDl9WP/Jj106Kz9DEn1DPgYw5ruDn0e3Wgi3sKFm55sASdGBNOQB8F59d9qQ7deqrHA8wQ==}
     dev: false
 
   /asynckit/0.4.0:
@@ -4088,7 +4068,7 @@ packages:
     dev: true
 
   /json-stringify-safe/5.0.1:
-    resolution: {integrity: sha1-Epai1Y/UXxmg9s4B1lcB4sc1tus=}
+    resolution: {integrity: sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA==}
     dev: false
 
   /json5/1.0.1:
@@ -4240,7 +4220,7 @@ packages:
     dev: true
 
   /lodash.camelcase/4.3.0:
-    resolution: {integrity: sha1-soqmKIorn8ZRA1x3EfZathkDMaY=}
+    resolution: {integrity: sha512-TwuEnCnxbc3rAvhf/LbG7tJUDzhqXyFnv3dtzLOPgCG/hODL7WFnsbwktkD7yUV0RrreP/l1PALq/YSg6VvjlA==}
     dev: false
 
   /lodash.includes/4.3.0:
@@ -4294,8 +4274,8 @@ packages:
       is-unicode-supported: 0.1.0
     dev: true
 
-  /logform/2.4.0:
-    resolution: {integrity: sha512-CPSJw4ftjf517EhXZGGvTHHkYobo7ZCc0kvwUoOYcjfR2UVrI66RHj8MCrfAdEitdmFqbu2BYdYs8FHHZSb6iw==}
+  /logform/2.4.2:
+    resolution: {integrity: sha512-W4c9himeAwXEdZ05dQNerhFz2XG80P9Oj0loPUMV23VC2it0orMHQhJm4hdnnor3rd1HsGf6a2lPwBM1zeXHGw==}
     dependencies:
       '@colors/colors': 1.5.0
       fecha: 4.2.3
@@ -4488,18 +4468,18 @@ packages:
     resolution: {integrity: sha512-Yd3UES5mWCSqR+qNT93S3UoYUkqAZ9lLg8a7g9rimsWmYGK8cVToA4/sF3RrshdyV3sAGMXVUmpMYOw+dLpOuw==}
     dev: true
 
-  /newrelic/8.13.0:
-    resolution: {integrity: sha512-nWthu+uhAl3S0Ia8DSBuiv3feEunSJM2soJP/JZ1xPwbwrTH9E7Vp1mOAykWfCqgup0NKUS83NSFlJutx2yHUg==}
+  /newrelic/8.15.0:
+    resolution: {integrity: sha512-3B1tpzAqYNO9zuNANbEiPw2TP43Na1VQSASxbzmWUWKCoW4+jUMjd9eYfBVdNtb0kc9SLKCJuvvbqauHJiSdBA==}
     engines: {node: '>=12.0.0', npm: '>=6.0.0'}
     hasBin: true
     dependencies:
       '@grpc/grpc-js': 1.6.7
-      '@grpc/proto-loader': 0.6.12
-      '@newrelic/aws-sdk': 4.1.2_newrelic@8.13.0
-      '@newrelic/koa': 6.1.2_newrelic@8.13.0
-      '@newrelic/superagent': 5.1.1_newrelic@8.13.0
+      '@grpc/proto-loader': 0.6.13
+      '@newrelic/aws-sdk': 4.1.2_newrelic@8.15.0
+      '@newrelic/koa': 6.1.2_newrelic@8.15.0
+      '@newrelic/superagent': 5.1.1_newrelic@8.15.0
       '@tyriar/fibonacci-heap': 2.0.9
-      async: 3.2.3
+      async: 3.2.4
       concat-stream: 2.0.0
       https-proxy-agent: 5.0.1
       json-stringify-safe: 5.0.1
@@ -5576,7 +5556,7 @@ packages:
     resolution: {integrity: sha512-XrHUvV5HpdLmIj4uVMxHggLbFSZYIn7HEWsqePZcI50pco+MPqJ50wMGY794X7AOOhxOBAjbkqfAbEe/QMp2Lw==}
     dev: false
 
-  /ts-jest/27.1.5_u4suh3umvg724wu2nufptihvny:
+  /ts-jest/27.1.5_faxlr7s5lsz65utadoc44ra7mm:
     resolution: {integrity: sha512-Xv6jBQPoBEvBq/5i2TeSG9tt/nqkbpcurrEG1b+2yfBrcJelOZF9Ml6dmyMh7bcW9JyFbRYpR5rxROSlBLTZHA==}
     engines: {node: ^10.13.0 || ^12.13.0 || ^14.15.0 || >=15.0.0}
     hasBin: true
@@ -5597,6 +5577,7 @@ packages:
       esbuild:
         optional: true
     dependencies:
+      '@babel/core': 7.18.0
       '@types/jest': 27.4.1
       bs-logger: 0.2.6
       fast-json-stable-stringify: 2.1.0
@@ -5961,7 +5942,7 @@ packages:
     resolution: {integrity: sha512-YpZzcUzBedhlTAfJg6vJDlyEai/IFMIVcaEZZyl3UXIl4gmqRpU7AE89AHLkbzLUsv0NVmw7ts+iztqKxxPW1Q==}
     engines: {node: '>= 6.4.0'}
     dependencies:
-      logform: 2.4.0
+      logform: 2.4.2
       readable-stream: 3.6.0
       triple-beam: 1.3.0
     dev: false

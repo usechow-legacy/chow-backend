@@ -1,13 +1,18 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { Admin } from 'src/admin/entities/admin.entity';
-import { DatabaseService } from 'src/database/database.service';
+import { Admin } from '../admins/entities/admin.entity';
+import { DatabaseService } from '../database/database.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login.response.dto';
 import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
+import constants from '../constants';
 
 @Injectable()
 export class AuthService {
@@ -25,17 +30,37 @@ export class AuthService {
   async signup(signupDto: SignupDto): Promise<SignupResponseDto> {
     let hash = null;
 
+    // Checks if email is already in use
+    const emailFound = await this.database.connection('admins').where({
+      email: signupDto.email,
+    });
+
+    // Checks if username is already in use
+    const usernameFound = await this.database.connection('admins').where({
+      username: signupDto.username,
+    });
+
+    if (emailFound.length > 0 || usernameFound.length > 0) {
+      throw new ConflictException({
+        fields: [
+          emailFound.length > 0 && 'email',
+          usernameFound.length > 0 && 'username',
+        ],
+      });
+    }
+
+    // Creates hash of password
     try {
       hash = await bcrypt.hash(signupDto.password, 12);
     } catch (error) {
       throw new Error('Error during password hash');
     }
 
+    // Creates new admin user
     let user: Admin = null;
-
     try {
       user = await this.database
-        .connection('admins')
+        .connection(constants.database.tables.main.admins)
         .insert({
           firstname: signupDto.firstname,
           lastname: signupDto.lastname,
@@ -45,6 +70,7 @@ export class AuthService {
         })
         .returning<Admin>('*');
     } catch (error) {
+      console.log({ error });
       throw new Error('Error during user save');
     }
 
@@ -59,7 +85,9 @@ export class AuthService {
 
   async login(loginDto: LoginDto): Promise<LoginResponseDto> {
     const { email, password } = loginDto;
-    const found = await this.database.connection('admins').where({ email });
+    const found = await this.database
+      .connection(constants.database.tables.main.admins)
+      .where({ email });
 
     const admin = found[0];
     if (!admin) {
