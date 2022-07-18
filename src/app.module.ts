@@ -11,9 +11,11 @@ import { AdminsModule } from './admins/admins.module';
 import { ProjectsModule } from './projects/projects.module';
 import { AbilityModule } from './ability/ability.module';
 import configuration from '../config/configuration';
+import { LoggerModule } from 'nestjs-pino';
 
 @Module({
   imports: [
+    LoggerModule.forRoot(),
     ConfigModule.forRoot({
       load: [configuration],
       isGlobal: true,
