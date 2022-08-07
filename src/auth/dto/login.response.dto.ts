@@ -4,5 +4,6 @@ export class LoginResponseDto {
   lastname: string;
   email: string;
   password: string;
-  token: string;
+  access_token: string;
+  refresh_token: string;
 }

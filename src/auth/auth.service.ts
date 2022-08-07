@@ -13,10 +13,12 @@ import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
 import constants from '../constants';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class AuthService {
   constructor(
+    private readonly configService: ConfigService,
     private readonly database: DatabaseService,
     private readonly jwtService: JwtService,
   ) {}
@@ -78,9 +80,9 @@ export class AuthService {
     delete admin.hash;
 
     const payload: Payload = { sub: admin.id, email: admin.email };
-    const token = this.jwtService.sign(payload);
+    const tokens = this.signTokens(payload);
 
-    return { ...admin, token };
+    return { ...admin, ...tokens };
   }
 
   async login(loginDto: LoginDto): Promise<LoginResponseDto> {
@@ -107,8 +109,26 @@ export class AuthService {
     }
 
     const payload: Payload = { sub: admin.id, email: admin.email };
-    const token = this.jwtService.sign(payload);
+    const tokens = this.signTokens(payload);
 
-    return { ...admin, token };
+    return { ...admin, ...tokens };
+  }
+
+  refresh({ sub, email }: Payload) {
+    const tokens = this.signTokens({ sub, email });
+    return tokens;
+  }
+
+  signTokens(payload: Payload) {
+    const access_token = this.jwtService.sign(payload, {
+      secret: this.configService.get<string>('jwt.at.secret'),
+      expiresIn: this.configService.get<number>('jwt.at.expiresIn'),
+    });
+    const refresh_token = this.jwtService.sign(payload, {
+      secret: this.configService.get<string>('jwt.rt.secret'),
+      expiresIn: this.configService.get<number>('jwt.rt.expiresIn'),
+    });
+
+    return { access_token, refresh_token };
   }
 }

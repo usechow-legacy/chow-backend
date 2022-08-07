@@ -10,8 +10,16 @@ export default () => ({
     certificate: process.env.DB_CERT,
   },
   jwt: {
-    secret: process.env.JWT_SECRET,
-    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
+    at: {
+      secret: process.env.JWT_SECRET,
+      // After test change the following value with an env var
+      expiresIn: 60, // 1 minute
+    },
+    rt: {
+      // After test change the following values with env vars
+      secret: 'test-secret',
+      expiresIn: 60 * 2, // 2 minutes
+    },
   },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,

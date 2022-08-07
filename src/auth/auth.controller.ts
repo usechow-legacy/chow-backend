@@ -1,8 +1,17 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { Admin } from 'src/admins/entities/admin.entity';
+import { AdminDecorator } from 'src/utils/admin.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
-import { JwtAuthGuard } from './jwtAuth.guard';
+import { RtGuard } from './guard';
 
 @Controller('auth')
 export class AuthController {
@@ -14,8 +23,15 @@ export class AuthController {
   }
 
   @Post('login')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  @Post('refresh')
+  @UseGuards(RtGuard)
+  @HttpCode(HttpStatus.OK)
+  refresh(@AdminDecorator() admin: Admin) {
+    return this.authService.refresh({ sub: admin.id, email: admin.email });
   }
 }

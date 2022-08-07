@@ -3,5 +3,6 @@ export default interface SignupResponseDto {
   firstname: string;
   lastname: string;
   email: string;
-  token: string;
+  access_token: string;
+  refresh_token: string;
 }
