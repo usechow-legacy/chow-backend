@@ -12,6 +12,7 @@ export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       secretOrKey: configService.get<string>('jwt.rt.secret'),
+      ignoreExpiration: false,
       passReqToCallback: true,
     });
   }

@@ -32,6 +32,6 @@ export class AuthController {
   @UseGuards(RtGuard)
   @HttpCode(HttpStatus.OK)
   refresh(@AdminDecorator() admin: Admin) {
-    return this.authService.refresh({ sub: admin.id, email: admin.email });
+    return this.authService.refresh(admin);
   }
 }
