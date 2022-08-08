@@ -13,4 +13,7 @@ export default () => ({
     secret: process.env.JWT_SECRET,
     expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
   },
+  keys: {
+    newRelic: process.env.NEW_RELIC_LICENCE_KEY,
+  },
 });
