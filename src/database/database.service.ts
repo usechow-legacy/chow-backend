@@ -125,6 +125,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   _getMainConfig = (): any => {
     const connectionConfig = {};
 
+    console.log(
+      `Try to connect to database: ${this.configService.get<string>(
+        'database.host',
+      )}`,
+    );
+
     connectionConfig['host'] = this.configService.get<string>('database.host');
     connectionConfig['user'] = this.configService.get<string>('database.user');
     connectionConfig['password'] =
