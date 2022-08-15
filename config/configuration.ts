@@ -11,14 +11,12 @@ export default () => ({
   },
   jwt: {
     at: {
-      secret: process.env.JWT_SECRET,
-      // After test change the following value with an env var
-      expiresIn: 60, // 1 minute
+      secret: process.env.JWT_AT_SECRET,
+      expiresIn: process.env.JWT_AT_EXPIRE_IN, // 30 seconds
     },
     rt: {
-      // After test change the following values with env vars
-      secret: 'test-secret',
-      expiresIn: 60 * 2, // 2 minutes
+      secret: process.env.JWT_RT_SECRET,
+      expiresIn: process.env.JWT_RT_EXPIRE_IN, // 30 days
     },
   },
   keys: {
