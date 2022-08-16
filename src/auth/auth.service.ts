@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  PayloadTooLargeException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -13,10 +14,12 @@ import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
 import constants from '../constants';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class AuthService {
   constructor(
+    private readonly configService: ConfigService,
     private readonly database: DatabaseService,
     private readonly jwtService: JwtService,
   ) {}
@@ -27,7 +30,9 @@ export class AuthService {
    * @param signupDto User data
    * @returns User added to database
    */
-  async signup(signupDto: SignupDto): Promise<SignupResponseDto> {
+  async signup(
+    signupDto: SignupDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
     let hash = null;
 
     // Checks if email is already in use
@@ -78,12 +83,15 @@ export class AuthService {
     delete admin.hash;
 
     const payload: Payload = { sub: admin.id, email: admin.email };
-    const token = this.jwtService.sign(payload);
+    const tokens = this.signTokens(payload);
+    this.updateRefreshToken(admin.id, tokens.refresh_token);
 
-    return { ...admin, token };
+    return tokens;
   }
 
-  async login(loginDto: LoginDto): Promise<LoginResponseDto> {
+  async login(
+    loginDto: LoginDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
     const { email, password } = loginDto;
     const found = await this.database
       .connection(constants.database.tables.main.admins)
@@ -107,8 +115,61 @@ export class AuthService {
     }
 
     const payload: Payload = { sub: admin.id, email: admin.email };
-    const token = this.jwtService.sign(payload);
+    const tokens = this.signTokens(payload);
+    this.updateRefreshToken(admin.id, tokens.refresh_token);
 
-    return { ...admin, token };
+    return tokens;
+  }
+
+  // Renew the access and refresh tokens
+  async refresh(admin: Admin) {
+    const result = await this.database
+      .connection(constants.database.tables.main.admins)
+      .select('token')
+      .where({
+        id: admin.id,
+      });
+    const savedToken: string = result[0].token;
+
+    let tkMatches;
+    try {
+      tkMatches = await bcrypt.compare(admin.token.substring(37), savedToken);
+    } catch (error) {
+      throw new Error('Auth service - Login');
+    }
+    if (!tkMatches) throw new UnauthorizedException('Invalid token!');
+
+    const tokens = this.signTokens({ sub: admin.id, email: admin.email });
+    this.updateRefreshToken(admin.id, tokens.refresh_token);
+
+    return tokens;
+  }
+
+  // Sign the access and refresh tokens
+  signTokens(payload: Payload) {
+    const access_token = this.jwtService.sign(payload, {
+      expiresIn: this.configService.get<number>('jwt.at.expiresIn'),
+      secret: this.configService.get<string>('jwt.at.secret'),
+    });
+    const refresh_token = this.jwtService.sign(payload, {
+      expiresIn: this.configService.get<number>('jwt.rt.expiresIn'),
+      secret: this.configService.get<string>('jwt.rt.secret'),
+    });
+
+    return { access_token, refresh_token };
+  }
+
+  async updateRefreshToken(id: number, token: string) {
+    const hashedToken = await bcrypt.hash(token.substring(37), 12);
+
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({
+        token: hashedToken,
+      })
+      .where({
+        id,
+      });
+    return;
   }
 }

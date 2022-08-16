@@ -10,8 +10,14 @@ export default () => ({
     certificate: process.env.DB_CERT,
   },
   jwt: {
-    secret: process.env.JWT_SECRET,
-    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
+    at: {
+      secret: process.env.JWT_AT_SECRET,
+      expiresIn: process.env.JWT_AT_EXPIRE_IN, // 30 seconds
+    },
+    rt: {
+      secret: process.env.JWT_RT_SECRET,
+      expiresIn: process.env.JWT_RT_EXPIRE_IN, // 30 days
+    },
   },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,

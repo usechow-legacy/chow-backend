@@ -13,12 +13,12 @@ import {
 import { isEmpty } from 'lodash';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import AdminsAuthorizationsGuard from './admins.authorization.guard';
-import { JwtAuthGuard } from '../auth/jwtAuth.guard';
 import { AdminsService } from './admins.service';
 import { FindOneResponseDto } from './dto/findOne.response.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { Admin } from './entities/admin.entity';
 import { Action } from '../ability/ability.factory';
+import { AtGuard } from 'src/auth/guard';
 
 @Controller('admins')
 export class AdminsController {
@@ -31,7 +31,7 @@ export class AdminsController {
    * @returns Found user
    */
   @Get(':id')
-  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
+  @UseGuards(AtGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Admin })
   async findOne(@Param('id') id: string): Promise<FindOneResponseDto> {
     const admin = await this.adminsService.findOne(+id);
@@ -50,7 +50,7 @@ export class AdminsController {
    * @returns Updated admin
    */
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
+  @UseGuards(AtGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
   update(@Param('id') id: number, @Body() updateAdminDto: UpdateAdminDto) {
     if (isEmpty(updateAdminDto)) {
@@ -68,7 +68,7 @@ export class AdminsController {
    */
   @Delete(':id')
   @HttpCode(204)
-  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
+  @UseGuards(AtGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
   remove(@Param('id') id: string) {
     return this.adminsService.remove(+id);
@@ -81,7 +81,7 @@ export class AdminsController {
    * @returns Admins projects
    */
   @Get(':id/projects')
-  @UseGuards(JwtAuthGuard, AdminsAuthorizationsGuard)
+  @UseGuards(AtGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.ReadAll, subject: Admin })
   findAllprojects(@Param('id') id: number) {
     return this.adminsService.findAllProjects(id);
