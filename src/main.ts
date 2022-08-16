@@ -15,7 +15,6 @@ async function bootstrap() {
     type: VersioningType.URI,
   });
   app.enableCors();
-  app.useGlobalInterceptors(new NewrelicInterceptor());
   app.useGlobalPipes(new ValidationPipe());
   app.useGlobalInterceptors(new NewrelicInterceptor());
   await app.listen(8080);
