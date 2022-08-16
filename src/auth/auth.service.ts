@@ -123,22 +123,6 @@ export class AuthService {
 
   // Renew the access and refresh tokens
   async refresh(admin: Admin) {
-    const result = await this.database
-      .connection(constants.database.tables.main.admins)
-      .select('token')
-      .where({
-        id: admin.id,
-      });
-    const savedToken: string = result[0].token;
-
-    let tkMatches;
-    try {
-      tkMatches = await bcrypt.compare(admin.token.substring(37), savedToken);
-    } catch (error) {
-      throw new Error('Auth service - Login');
-    }
-    if (!tkMatches) throw new UnauthorizedException('Invalid token!');
-
     const tokens = this.signTokens({ sub: admin.id, email: admin.email });
     this.updateRefreshToken(admin.id, tokens.refresh_token);
 

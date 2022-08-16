@@ -12,11 +12,11 @@ export default () => ({
   jwt: {
     at: {
       secret: process.env.JWT_AT_SECRET,
-      expiresIn: process.env.JWT_AT_EXPIRE_IN, // 30 seconds
+      expiresIn: process.env.JWT_AT_EXPIRE_IN,
     },
     rt: {
       secret: process.env.JWT_RT_SECRET,
-      expiresIn: process.env.JWT_RT_EXPIRE_IN, // 30 days
+      expiresIn: process.env.JWT_RT_EXPIRE_IN,
     },
   },
   keys: {
