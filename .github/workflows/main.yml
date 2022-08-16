@@ -34,7 +34,7 @@ jobs:
         uses: docker/metadata-action@v4.0.1
         with:
           images: |
-            ghcr.io/chow-cms/chow-nest
+            ghcr.io/chow-cms/chow-backend
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
