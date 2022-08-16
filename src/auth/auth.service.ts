@@ -121,6 +121,13 @@ export class AuthService {
     return tokens;
   }
 
+  async logout(id: number) {
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({ token: '' })
+      .where({ id });
+  }
+
   // Renew the access and refresh tokens
   async refresh(admin: Admin) {
     const tokens = this.signTokens({ sub: admin.id, email: admin.email });
