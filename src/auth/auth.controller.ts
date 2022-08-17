@@ -11,7 +11,7 @@ import { AdminDecorator } from 'src/utils/admin.decorator';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
-import { RtGuard } from './guard';
+import { AtGuard, RtGuard } from './guard';
 
 @Controller('auth')
 export class AuthController {
@@ -26,6 +26,13 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  @Post('logout')
+  @UseGuards(AtGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@AdminDecorator() admin: Admin) {
+    return this.authService.logout(admin.id);
   }
 
   @Post('refresh')
