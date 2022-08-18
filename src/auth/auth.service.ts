@@ -207,7 +207,7 @@ export class AuthService {
       to: email,
       subject: 'ChowCMS - Reset your password!',
       text: `Click the following link to confirm your email: http://localhost:8080/v1/auth/reset-password?code=${otp}`,
-      html: `Click <a href="https://frontend/auth/reset-password?code=${otp}">here<a> to confirm your email."`,
+      html: `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`,
     };
 
     try {
@@ -238,25 +238,35 @@ export class AuthService {
       throw new BadRequestException('The passwords do not match');
     }
 
-    const selectResult = await this.database
+    const [selectResult] = await this.database
       .connection(constants.database.tables.main.reset_passwords)
-      .select('email')
+      .select('*')
       .where({
         token: code,
-      })
-      .where('expires_in', '>', new Date());
+      });
 
-    console.log('Lenght query email: ' + selectResult.length);
-
-    if (selectResult.length == 0) {
+    if (!selectResult) {
       throw new BadRequestException('The code provided is invalid');
     }
 
-    if (selectResult.length > 1) {
-      throw new InternalServerErrorException(
-        'The code is not unique in the database',
-      );
+    await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .del()
+      .where({
+        token: resetPasswordDto.code,
+      });
+
+    if (selectResult.expires_in < new Date()) {
+      throw new BadRequestException('The code provided is invalid');
     }
+
+    const hash = await bcrypt.hash(resetPasswordDto.password, 10);
+
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({
+        hash,
+      });
 
     return;
   }
