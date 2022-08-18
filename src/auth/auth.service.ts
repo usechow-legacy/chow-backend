@@ -4,6 +4,7 @@ import {
   PayloadTooLargeException,
   UnauthorizedException,
   InternalServerErrorException,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -15,6 +16,7 @@ import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import SignupResponseDto from './dto/signup.response.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
@@ -181,8 +183,6 @@ export class AuthService {
   async sendResetPasswordEmail(forgotPasswordDto: ForgotPasswordDto) {
     const { email } = forgotPasswordDto;
 
-    //TODO generate otp dinamically
-    // const otp = 'sivbiwen234bijo';
     const otp = crypto.randomBytes(16).toString('hex');
 
     const options = {
@@ -225,6 +225,48 @@ export class AuthService {
           new Date().setMinutes(new Date().getMinutes() + 10),
         ),
       });
+
+    return;
+  }
+
+  async assignNewPassword(resetPasswordDto: ResetPasswordDto) {
+    const { password, passwordConfirmation, code } = resetPasswordDto;
+
+    if (password != passwordConfirmation) {
+      throw new BadRequestException();
+    }
+
+    const countResult = await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .select()
+      .count()
+      .where({
+        token: code,
+      });
+
+    const countNum = +countResult[0].count;
+
+    if (countNum == 0) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    console.log('count num: ' + countNum);
+
+    if (countNum > 1) {
+      throw new InternalServerErrorException(
+        'The code is not unique in the database',
+      );
+    }
+
+    const emailSelectionResult = await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .select('email')
+      .where({
+        token: code,
+      })
+      .where('expires_in', '>', new Date());
+
+    console.log('Lenght query email: ' + emailSelectionResult.length);
 
     return;
   }

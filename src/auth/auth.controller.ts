@@ -13,6 +13,7 @@ import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
 import { RtGuard } from './guard';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -38,7 +39,13 @@ export class AuthController {
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.NO_CONTENT)
-  forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto){
+  forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.sendResetPasswordEmail(forgotPasswordDto);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    return this.authService.assignNewPassword(resetPasswordDto);
   }
 }
