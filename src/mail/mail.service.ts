@@ -20,7 +20,7 @@ export class MailService implements OnModuleInit {
     this._transporter = nodemailer.createTransport(options);
   }
 
-  async sendEmail(to: string, subject: string, body: string) {
+  async sendMail(to: string, subject: string, body: string) {
     await this._transporter.sendMail({
       from: '"ChowCMS Support" <support@usechow.com>',
       to,
