@@ -235,32 +235,10 @@ export class AuthService {
     const { password, passwordConfirmation, code } = resetPasswordDto;
 
     if (password != passwordConfirmation) {
-      throw new BadRequestException();
+      throw new BadRequestException('The passwords do not match');
     }
 
-    const countResult = await this.database
-      .connection(constants.database.tables.main.reset_passwords)
-      .select()
-      .count()
-      .where({
-        token: code,
-      });
-
-    const countNum = +countResult[0].count;
-
-    if (countNum == 0) {
-      throw new BadRequestException('The code provided is invalid');
-    }
-
-    console.log('count num: ' + countNum);
-
-    if (countNum > 1) {
-      throw new InternalServerErrorException(
-        'The code is not unique in the database',
-      );
-    }
-
-    const emailSelectionResult = await this.database
+    const selectResult = await this.database
       .connection(constants.database.tables.main.reset_passwords)
       .select('email')
       .where({
@@ -268,7 +246,17 @@ export class AuthService {
       })
       .where('expires_in', '>', new Date());
 
-    console.log('Lenght query email: ' + emailSelectionResult.length);
+    console.log('Lenght query email: ' + selectResult.length);
+
+    if (selectResult.length == 0) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    if (selectResult.length > 1) {
+      throw new InternalServerErrorException(
+        'The code is not unique in the database',
+      );
+    }
 
     return;
   }
