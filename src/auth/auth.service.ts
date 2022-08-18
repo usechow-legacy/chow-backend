@@ -2,7 +2,6 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
-  InternalServerErrorException,
   BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -12,10 +11,8 @@ import { DatabaseService } from '../database/database.service';
 import { LoginDto } from './dto/login.dto';
 import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
-import SignupResponseDto from './dto/signup.response.dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
-import * as nodemailer from 'nodemailer';
 import * as crypto from 'crypto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -187,7 +184,7 @@ export class AuthService {
         });
     } catch (error) {
       // Return without sending the email
-      return;
+      // return;
     }
     const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`;
     this.mailService.sendMail(email, 'ChowCMS - Reset your password!', message);

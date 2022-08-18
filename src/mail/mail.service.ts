@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
+@Injectable()
 export class MailService implements OnModuleInit {
   private _transporter;
   constructor(private readonly configService: ConfigService) {}
