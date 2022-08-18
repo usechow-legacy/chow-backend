@@ -12,8 +12,7 @@ import { DatabaseService } from '../database/database.service';
 import { LoginDto } from './dto/login.dto';
 import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
+import SignupResponseDto from './dto/signup.response.dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
@@ -124,24 +123,15 @@ export class AuthService {
     return tokens;
   }
 
+  async logout(id: number) {
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({ token: '' })
+      .where({ id });
+  }
+
   // Renew the access and refresh tokens
   async refresh(admin: Admin) {
-    const result = await this.database
-      .connection(constants.database.tables.main.admins)
-      .select('token')
-      .where({
-        id: admin.id,
-      });
-    const savedToken: string = result[0].token;
-
-    let tkMatches;
-    try {
-      tkMatches = await bcrypt.compare(admin.token.substring(37), savedToken);
-    } catch (error) {
-      throw new Error('Auth service - Login');
-    }
-    if (!tkMatches) throw new UnauthorizedException('Invalid token!');
-
     const tokens = this.signTokens({ sub: admin.id, email: admin.email });
     this.updateRefreshToken(admin.id, tokens.refresh_token);
 
