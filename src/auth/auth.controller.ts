@@ -38,7 +38,7 @@ export class AuthController {
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.NO_CONTENT)
-  forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto){
+  forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.sendResetPasswordEmail(forgotPasswordDto);
   }
 }

@@ -1,7 +1,6 @@
 import {
   ConflictException,
   Injectable,
-  PayloadTooLargeException,
   UnauthorizedException,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -10,15 +9,12 @@ import * as bcrypt from 'bcrypt';
 import { Admin } from '../admins/entities/admin.entity';
 import { DatabaseService } from '../database/database.service';
 import { LoginDto } from './dto/login.dto';
-import { LoginResponseDto } from './dto/login.response.dto';
 import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
-import SignupResponseDto from './dto/signup.response.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
-import { throwError } from 'rxjs';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -195,7 +191,7 @@ export class AuthService {
       },
     };
 
-    let transporter = nodemailer.createTransport(options);
+    const transporter = nodemailer.createTransport(options);
 
     // verify connection configuration
     transporter.verify((error) => {
@@ -207,24 +203,30 @@ export class AuthService {
     });
 
     const message = {
-      from: 'support@usechow.com',
+      from: '"ChowCMS Support" <support@usechow.com>',
       to: email,
       subject: 'ChowCMS - Reset your password!',
       text: `Click the following link to confirm your email: http://localhost:8080/v1/auth/reset-password?code=${otp}`,
-      html: `Click <a href="http://localhost:8080/v1/auth/reset-password?code=${otp}">here<a> to confirm your email."`,
+      html: `Click <a href="https://frontend/auth/reset-password?code=${otp}">here<a> to confirm your email."`,
     };
 
-    const info = await transporter.sendMail(message);
+    try {
+      await this.database
+        .connection(constants.database.tables.main.reset_passwords)
+        .insert({
+          token: otp,
+          email,
+          expires_in: new Date(
+            new Date().setMinutes(new Date().getMinutes() + 10),
+          ),
+        });
+    } catch (error) {
+      // Return without sending the email
+      return;
+    }
 
-    await this.database
-      .connection(constants.database.tables.main.reset_passwords)
-      .insert({
-        token: otp,
-        email,
-        expires_in: new Date(
-          new Date().setMinutes(new Date().getMinutes() + 10),
-        ),
-      });
+    const info = await transporter.sendMail(message);
+    console.log(info);
 
     return;
   }
