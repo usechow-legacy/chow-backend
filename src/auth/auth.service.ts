@@ -19,6 +19,7 @@ import * as nodemailer from 'nodemailer';
 import * as crypto from 'crypto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +27,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly database: DatabaseService,
     private readonly jwtService: JwtService,
+    private readonly mailService: MailService,
   ) {}
 
   /**
@@ -173,35 +175,6 @@ export class AuthService {
 
     const otp = crypto.randomBytes(16).toString('hex');
 
-    const options = {
-      host: process.env.MAIL_SMTP,
-      port: process.env.MAIL_PORT,
-      secure: false,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASSWORD,
-      },
-    };
-
-    const transporter = nodemailer.createTransport(options);
-
-    // verify connection configuration
-    transporter.verify((error) => {
-      if (error) {
-        throw new InternalServerErrorException(
-          'Connection to SMTP Mail server failed',
-        );
-      }
-    });
-
-    const message = {
-      from: '"ChowCMS Support" <support@usechow.com>',
-      to: email,
-      subject: 'ChowCMS - Reset your password!',
-      text: `Click the following link to confirm your email: http://localhost:8080/v1/auth/reset-password?code=${otp}`,
-      html: `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`,
-    };
-
     try {
       await this.database
         .connection(constants.database.tables.main.reset_passwords)
@@ -216,9 +189,8 @@ export class AuthService {
       // Return without sending the email
       return;
     }
-
-    const info = await transporter.sendMail(message);
-    console.log(info);
+    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`;
+    this.mailService.sendMail(email, 'ChowCMS - Reset your password!', message);
 
     return;
   }
