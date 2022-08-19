@@ -1,4 +1,4 @@
-import { IsAlpha, IsEmail, IsString, Length, MinLength } from 'class-validator';
+import { IsAlpha, IsEmail, Length, MinLength } from 'class-validator';
 
 export class SignupDto {
   @IsAlpha()
@@ -8,10 +8,6 @@ export class SignupDto {
   @IsAlpha()
   @Length(3, 63)
   lastname: string;
-
-  @IsString()
-  @Length(3, 63)
-  username: string;
 
   @IsEmail()
   email: string;
