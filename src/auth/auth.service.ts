@@ -39,21 +39,13 @@ export class AuthService {
     let hash = null;
 
     // Checks if email is already in use
-    const emailFound = await this.database.connection('admins').where({
+    const [emailFound] = await this.database.connection('admins').where({
       email: signupDto.email,
     });
 
-    // Checks if username is already in use
-    const usernameFound = await this.database.connection('admins').where({
-      username: signupDto.username,
-    });
-
-    if (emailFound.length > 0 || usernameFound.length > 0) {
+    if (emailFound) {
       throw new ConflictException({
-        fields: [
-          emailFound.length > 0 && 'email',
-          usernameFound.length > 0 && 'username',
-        ],
+        fields: [emailFound.length > 0 && 'email'],
       });
     }
 
@@ -72,7 +64,6 @@ export class AuthService {
         .insert({
           firstname: signupDto.firstname,
           lastname: signupDto.lastname,
-          username: signupDto.username,
           email: signupDto.email,
           hash,
         })
@@ -96,11 +87,10 @@ export class AuthService {
     loginDto: LoginDto,
   ): Promise<{ access_token: string; refresh_token: string }> {
     const { email, password } = loginDto;
-    const found = await this.database
+    const [admin] = await this.database
       .connection(constants.database.tables.main.admins)
       .where({ email });
 
-    const admin = found[0];
     if (!admin) {
       throw new UnauthorizedException();
     }
