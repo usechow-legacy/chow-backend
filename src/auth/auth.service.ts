@@ -165,16 +165,33 @@ export class AuthService {
       ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')
     ).substring(0, 32);
 
+    const [emailFound] = await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .where({
+        email: forgotPasswordDto.email,
+      });
+
     try {
-      await this.database
-        .connection(constants.database.tables.main.reset_passwords)
-        .insert({
-          token: otp,
-          email,
-          expires_in: new Date(
-            new Date().setMinutes(new Date().getMinutes() + 10),
-          ),
-        });
+      if (emailFound) {
+        await this.database
+          .connection(constants.database.tables.main.reset_passwords)
+          .update({
+            token: otp,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          });
+      } else {
+        await this.database
+          .connection(constants.database.tables.main.reset_passwords)
+          .insert({
+            token: otp,
+            email,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          });
+      }
     } catch (error) {
       // Return without sending the email
       return;
