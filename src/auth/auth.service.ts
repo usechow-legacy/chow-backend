@@ -187,7 +187,7 @@ export class AuthService {
         });
     } catch (error) {
       // Return without sending the email
-      // return;
+      return;
     }
     const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`;
     this.mailService.sendMail(email, 'ChowCMS - Reset your password!', message);
