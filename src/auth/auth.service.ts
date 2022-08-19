@@ -170,7 +170,10 @@ export class AuthService {
   async sendResetPasswordEmail(forgotPasswordDto: ForgotPasswordDto) {
     const { email } = forgotPasswordDto;
 
-    const otp = crypto.randomBytes(16).toString('hex');
+    const ts = new Date().getTime().toString(16);
+    const otp = (
+      ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')
+    ).substring(0, 32);
 
     try {
       await this.database
