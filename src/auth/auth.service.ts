@@ -180,6 +180,9 @@ export class AuthService {
             expires_in: new Date(
               new Date().setMinutes(new Date().getMinutes() + 10),
             ),
+          })
+          .where({
+            email: forgotPasswordDto.email,
           });
       } else {
         await this.database
@@ -196,8 +199,9 @@ export class AuthService {
       // Return without sending the email
       return;
     }
-    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to confirm your email."`;
-    this.mailService.sendMail(email, 'ChowCMS - Reset your password!', message);
+
+    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to reset your password."`;
+    this.mailService.sendMail(email, 'ChowCMS - Password reset', message);
 
     return;
   }
@@ -237,6 +241,9 @@ export class AuthService {
       .connection(constants.database.tables.main.admins)
       .update({
         hash,
+      })
+      .where({
+        email: selectResult.email,
       });
 
     return;
