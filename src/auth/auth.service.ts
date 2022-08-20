@@ -246,6 +246,13 @@ export class AuthService {
         email: selectResult.email,
       });
 
+    const message = `Password updated successfully! Go <a href="https://www.usechow.com/login">here</a> and log in."`;
+    this.mailService.sendMail(
+      selectResult.email,
+      'ChowCMS - Password updated!',
+      message,
+    );
+
     return;
   }
 }
