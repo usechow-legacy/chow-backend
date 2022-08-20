@@ -200,7 +200,7 @@ export class AuthService {
       return;
     }
 
-    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to reset your password."`;
+    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to reset your password.`;
     this.mailService.sendMail(email, 'ChowCMS - Password reset', message);
 
     return;
@@ -246,7 +246,7 @@ export class AuthService {
         email: selectResult.email,
       });
 
-    const message = `Password updated successfully! Go <a href="https://www.usechow.com/login">here</a> and log in."`;
+    const message = `Password updated successfully! Go <a href="https://www.usechow.com/login">here</a> and log in.`;
     this.mailService.sendMail(
       selectResult.email,
       'ChowCMS - Password updated!',
