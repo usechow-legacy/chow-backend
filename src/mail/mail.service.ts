@@ -18,8 +18,6 @@ export class MailService implements OnModuleInit {
       },
     };
 
-    console.log(options);
-
     this._transporter = nodemailer.createTransport(options);
   }
 
