@@ -19,6 +19,12 @@ export default () => ({
       expiresIn: parseInt(process.env.JWT_RT_EXPIRE_IN),
     },
   },
+  mail: {
+    smtp: process.env.MAIL_SMTP,
+    port: process.env.MAIL_PORT,
+    user: process.env.MAIL_USER,
+    pass: process.env.MAIL_PASSWORD,
+  },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,
   },

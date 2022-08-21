@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -12,6 +13,10 @@ import { Payload } from './dto/payload';
 import { SignupDto } from './dto/signup.dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +24,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly database: DatabaseService,
     private readonly jwtService: JwtService,
+    private readonly mailService: MailService,
   ) {}
 
   /**
@@ -148,6 +154,105 @@ export class AuthService {
       .where({
         id,
       });
+    return;
+  }
+
+  async sendResetPasswordEmail(forgotPasswordDto: ForgotPasswordDto) {
+    const { email } = forgotPasswordDto;
+
+    const ts = new Date().getTime().toString(16);
+    const otp = (
+      ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')
+    ).substring(0, 32);
+
+    const [emailFound] = await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .where({
+        email: forgotPasswordDto.email,
+      });
+
+    try {
+      if (emailFound) {
+        await this.database
+          .connection(constants.database.tables.main.reset_passwords)
+          .update({
+            token: otp,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          })
+          .where({
+            email: forgotPasswordDto.email,
+          });
+      } else {
+        await this.database
+          .connection(constants.database.tables.main.reset_passwords)
+          .insert({
+            token: otp,
+            email,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          });
+      }
+    } catch (error) {
+      // Return without sending the email
+      return;
+    }
+
+    const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to reset your password.`;
+    this.mailService.sendMail(email, 'ChowCMS - Password reset', message);
+
+    return;
+  }
+
+  async assignNewPassword(resetPasswordDto: ResetPasswordDto) {
+    const { password, passwordConfirmation, code } = resetPasswordDto;
+
+    if (password != passwordConfirmation) {
+      throw new BadRequestException('The passwords do not match');
+    }
+
+    const [selectResult] = await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .select('*')
+      .where({
+        token: code,
+      });
+
+    if (!selectResult) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    await this.database
+      .connection(constants.database.tables.main.reset_passwords)
+      .del()
+      .where({
+        token: resetPasswordDto.code,
+      });
+
+    if (selectResult.expires_in < new Date()) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    const hash = await bcrypt.hash(resetPasswordDto.password, 10);
+
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({
+        hash,
+      })
+      .where({
+        email: selectResult.email,
+      });
+
+    const message = `Password updated successfully! Go <a href="https://www.usechow.com/login">here</a> and log in.`;
+    this.mailService.sendMail(
+      selectResult.email,
+      'ChowCMS - Password updated!',
+      message,
+    );
+
     return;
   }
 }

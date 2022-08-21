@@ -6,6 +6,7 @@ export default {
         admins: 'admins',
         projects: 'projects',
         project_admins: 'project_admins',
+        reset_passwords: 'reset_passwords',
       },
       tenant: {
         model_fields: 'model_fields',

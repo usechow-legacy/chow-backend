@@ -9,7 +9,9 @@ import {
 import { Admin } from 'src/admins/entities/admin.entity';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { AuthService } from './auth.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
 import { AtGuard, RtGuard } from './guard';
 
@@ -40,5 +42,17 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   refresh(@AdminDecorator() admin: Admin) {
     return this.authService.refresh(admin);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
+    return this.authService.sendResetPasswordEmail(forgotPasswordDto);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    return this.authService.assignNewPassword(resetPasswordDto);
   }
 }
