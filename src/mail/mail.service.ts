@@ -9,14 +9,16 @@ export class MailService implements OnModuleInit {
 
   async onModuleInit() {
     const options = {
-      host: process.env.MAIL_SMTP,
-      port: process.env.MAIL_PORT,
+      host: this.configService.get<string>('mail.smtp'),
+      port: this.configService.get<string>('mail.port'),
       secure: false,
       auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASSWORD,
+        user: this.configService.get<string>('mail.user'),
+        pass: this.configService.get<string>('mail.pass'),
       },
     };
+
+    console.log(options);
 
     this._transporter = nodemailer.createTransport(options);
   }
