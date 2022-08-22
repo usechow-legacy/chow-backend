@@ -102,10 +102,10 @@ export class AuthService {
       .connection(constants.database.tables.main.admins)
       .where({ email });
 
-    if (!admin) throw new UnauthorizedException();
+    if (!admin) throw new UnauthorizedException('WRONG_CREDENTIALS');
 
     if (!admin.verified)
-      throw new UnauthorizedException("You haven't verified your account");
+      throw new UnauthorizedException('ACCOUNT_NOT_VERIFIED');
 
     let authenticated = false;
 
@@ -117,7 +117,7 @@ export class AuthService {
     }
 
     if (!authenticated) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException('WRONG_CREDENTIALS');
     }
 
     const payload: Payload = { sub: admin.id, email: admin.email };
