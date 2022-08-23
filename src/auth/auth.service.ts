@@ -140,6 +140,7 @@ export class AuthService {
       .select('*')
       .where({
         code: verifyEmailDto.code,
+        email: verifyEmailDto.email,
       });
 
     if (!selectResult) {
@@ -151,6 +152,7 @@ export class AuthService {
       .del()
       .where({
         code: verifyEmailDto.code,
+        email: verifyEmailDto.email,
       });
 
     if (selectResult.expires_in < new Date()) {
