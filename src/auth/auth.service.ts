@@ -46,7 +46,7 @@ export class AuthService {
 
     if (emailFound) {
       throw new ConflictException({
-        fields: [emailFound.length > 0 && 'email'],
+        fields: ['email'],
       });
     }
 
