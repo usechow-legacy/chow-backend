@@ -17,6 +17,7 @@ import * as crypto from 'crypto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { MailService } from 'src/mail/mail.service';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 
 @Injectable()
 export class AuthService {
@@ -33,19 +34,19 @@ export class AuthService {
    * @param signupDto User data
    * @returns User added to database
    */
-  async signup(
-    signupDto: SignupDto,
-  ): Promise<{ access_token: string; refresh_token: string }> {
+  async signup(signupDto: SignupDto) {
     let hash = null;
 
     // Checks if email is already in use
-    const [emailFound] = await this.database.connection('admins').where({
-      email: signupDto.email,
-    });
+    const [emailFound] = await this.database
+      .connection(constants.database.tables.main.admins)
+      .where({
+        email: signupDto.email,
+      });
 
     if (emailFound) {
       throw new ConflictException({
-        fields: [emailFound.length > 0 && 'email'],
+        fields: ['email'],
       });
     }
 
@@ -57,9 +58,8 @@ export class AuthService {
     }
 
     // Creates new admin user
-    let user: Admin = null;
     try {
-      user = await this.database
+      await this.database
         .connection(constants.database.tables.main.admins)
         .insert({
           firstname: signupDto.firstname,
@@ -73,14 +73,25 @@ export class AuthService {
       throw new Error('Error during user save');
     }
 
-    const admin = user[0];
-    delete admin.hash;
+    let code = '';
+    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
 
-    const payload: Payload = { sub: admin.id, email: admin.email };
-    const tokens = this.signTokens(payload);
-    this.updateRefreshToken(admin.id, tokens.refresh_token);
+    await this.database
+      .connection(constants.database.tables.main.verification_codes)
+      .insert({
+        code,
+        email: signupDto.email,
+        expires_in: new Date(
+          new Date().setMinutes(new Date().getMinutes() + 10),
+        ),
+      });
 
-    return tokens;
+    const message = `Here's your verification code:<br /><h1>${code}</h1>`;
+    this.mailService.sendMail(
+      signupDto.email,
+      'ChowCMS - Verify your email',
+      message,
+    );
   }
 
   async login(
@@ -91,9 +102,11 @@ export class AuthService {
       .connection(constants.database.tables.main.admins)
       .where({ email });
 
-    if (!admin) {
-      throw new UnauthorizedException();
-    }
+    if (!admin) throw new UnauthorizedException('WRONG_CREDENTIALS');
+
+    if (!admin.verified)
+      throw new UnauthorizedException('ACCOUNT_NOT_VERIFIED');
+
     let authenticated = false;
 
     try {
@@ -104,7 +117,7 @@ export class AuthService {
     }
 
     if (!authenticated) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException('WRONG_CREDENTIALS');
     }
 
     const payload: Payload = { sub: admin.id, email: admin.email };
@@ -119,6 +132,52 @@ export class AuthService {
       .connection(constants.database.tables.main.admins)
       .update({ token: '' })
       .where({ id });
+  }
+
+  async verifyEmail(verifyEmailDto: VerifyEmailDto) {
+    const [selectResult] = await this.database
+      .connection(constants.database.tables.main.verification_codes)
+      .select('*')
+      .where({
+        code: verifyEmailDto.code,
+        email: verifyEmailDto.email,
+      });
+
+    if (!selectResult) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    await this.database
+      .connection(constants.database.tables.main.verification_codes)
+      .del()
+      .where({
+        code: verifyEmailDto.code,
+        email: verifyEmailDto.email,
+      });
+
+    if (selectResult.expires_in < new Date()) {
+      throw new BadRequestException('The code provided is invalid');
+    }
+
+    await this.database
+      .connection(constants.database.tables.main.admins)
+      .update({
+        verified: true,
+      })
+      .where({
+        email: selectResult.email,
+      });
+
+    const [admin] = await this.database
+      .connection(constants.database.tables.main.admins)
+      .select('*')
+      .where({ email: selectResult.email });
+
+    const payload: Payload = { sub: admin.id, email: admin.email };
+    const tokens = this.signTokens(payload);
+    this.updateRefreshToken(admin.id, tokens.refresh_token);
+
+    return tokens;
   }
 
   // Renew the access and refresh tokens
@@ -168,7 +227,7 @@ export class AuthService {
     const [emailFound] = await this.database
       .connection(constants.database.tables.main.reset_passwords)
       .where({
-        email: forgotPasswordDto.email,
+        email,
       });
 
     try {
@@ -182,7 +241,7 @@ export class AuthService {
             ),
           })
           .where({
-            email: forgotPasswordDto.email,
+            email,
           });
       } else {
         await this.database
@@ -202,8 +261,6 @@ export class AuthService {
 
     const message = `Click <a href="https://www.usechow.com/auth/reset-password?code=${otp}">here<a> to reset your password.`;
     this.mailService.sendMail(email, 'ChowCMS - Password reset', message);
-
-    return;
   }
 
   async assignNewPassword(resetPasswordDto: ResetPasswordDto) {
@@ -228,7 +285,7 @@ export class AuthService {
       .connection(constants.database.tables.main.reset_passwords)
       .del()
       .where({
-        token: resetPasswordDto.code,
+        token: code,
       });
 
     if (selectResult.expires_in < new Date()) {
@@ -252,7 +309,5 @@ export class AuthService {
       'ChowCMS - Password updated!',
       message,
     );
-
-    return;
   }
 }
