@@ -10,6 +10,7 @@ export default {
         verification_codes: 'verification_codes',
       },
       tenant: {
+        models: 'models',
         model_fields: 'model_fields',
       },
     },

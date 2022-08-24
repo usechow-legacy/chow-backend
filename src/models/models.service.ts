@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
+import constants from 'src/constants';
 import { fieldTypes } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { UpdateModelDto } from './dto';
@@ -117,7 +118,9 @@ export class ModelsService {
       throw new NotFoundException('Model not found');
     }
 
-    await connection('models').where({ physical_name: physicalName }).del();
+    await connection(constants.database.tables.tenant.models)
+      .where({ physical_name: physicalName })
+      .del();
     await connection.schema.dropTable(physicalName);
 
     const data = Model.fromJson(model);
@@ -164,14 +167,18 @@ export class ModelsService {
 
     const connection = this.database.getTenant(projectId);
 
-    const [model] = await connection('models').where({
+    const [model] = await connection(
+      constants.database.tables.tenant.models,
+    ).where({
       physical_name: physicalName,
     });
     if (!model) {
       throw new NotFoundException('Model not found');
     }
 
-    const [foundField] = await connection('model_fields').where({
+    const [foundField] = await connection(
+      constants.database.tables.tenant.model_fields,
+    ).where({
       model_id: model.id,
       physical_name: fieldName,
     });
@@ -188,7 +195,9 @@ export class ModelsService {
       throw new InternalServerErrorException('Error removing field');
     }
 
-    const [deletedField] = await connection('model_fields')
+    const [deletedField] = await connection(
+      constants.database.tables.tenant.model_fields,
+    )
       .where({ model_id: model.id, physical_name: fieldName })
       .del()
       .returning('*');

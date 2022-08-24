@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
+import constants from 'src/constants';
 import { Project } from 'src/projects/entities/project.entity';
 
 @Injectable()
@@ -30,7 +31,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       pool: { min: 0, max: 7 },
     });
 
-    const projects: Project[] = await this._connection('projects').select('*');
+    const projects: Project[] = await this._connection(
+      constants.database.tables.main.projects,
+    ).select('*');
 
     projects.forEach((project) => {
       const connection = knex({

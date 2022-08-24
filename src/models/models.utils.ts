@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Knex } from 'knex';
+import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import {
   Model,
@@ -14,7 +15,9 @@ export const checkIfModelExists: (
   connection: Knex,
   modelPhysicalName: string,
 ) => Promise<boolean> = async (connection, modelPhysicalName) => {
-  const [alreadyExists] = await connection('models')
+  const [alreadyExists] = await connection(
+    constants.database.tables.tenant.models,
+  )
     .select('*')
     .where({ physical_name: modelPhysicalName });
 
@@ -36,7 +39,9 @@ export const insertModel: (
   connection: Knex,
   model: ModelType,
 ) => Promise<Model> = async (connection, model) => {
-  const [inserted]: ModelJsonType[] = await connection('models')
+  const [inserted]: ModelJsonType[] = await connection(
+    constants.database.tables.tenant.models,
+  )
     .insert({
       logical_name: model.logicalName,
       physical_name: model.physicalName,
@@ -57,7 +62,9 @@ export const insertField: (
   field: ModelFieldType,
 ) => Promise<ModelFieldType> = async (connection, model, field) => {
   // Check if field already exists
-  const [foundField] = await connection('model_fields').where({
+  const [foundField] = await connection(
+    constants.database.tables.tenant.model_fields,
+  ).where({
     physical_name: field.physicalName,
     model_id: model.id,
   });
@@ -74,7 +81,9 @@ export const insertField: (
     });
 
     // Adds field to model_fields table
-    const [inserted]: ModelFieldJsonType[] = await connection('model_fields')
+    const [inserted]: ModelFieldJsonType[] = await connection(
+      constants.database.tables.tenant.model_fields,
+    )
       .insert({
         model_id: model.id,
         logical_name: field.logicalName,
