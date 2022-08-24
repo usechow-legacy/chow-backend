@@ -1,11 +1,14 @@
 import { ConflictException } from '@nestjs/common';
 import { Knex } from 'knex';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
-import Model, { ModelType, ModelJsonType } from './entities/model.entity';
-import ModelField, {
+import {
+  Model,
+  ModelType,
+  ModelJsonType,
+  ModelField,
   ModelFieldType,
   ModelFieldJsonType,
-} from './entities/modelField.entity';
+} from './entities';
 
 export const checkIfModelExists: (
   connection: Knex,

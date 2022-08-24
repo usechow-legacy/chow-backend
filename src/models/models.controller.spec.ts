@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AbilityFactory } from 'src/ability/ability.factory';
 import { DatabaseService } from '../database/database.service';
-import { ModelType } from './entities/model.entity';
+import { ModelType } from './entities';
 import { ModelsController } from './models.controller';
 import { ModelsService } from './models.service';
 

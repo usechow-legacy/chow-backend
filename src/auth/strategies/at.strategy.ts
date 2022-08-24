@@ -2,8 +2,8 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Payload } from '../dto/payload';
-import { Admin } from '../../admins/entities/admin.entity';
+import { Payload } from '../dto';
+import { Admin } from '../../admins/entities';
 import { DatabaseService } from '../../database/database.service';
 import constants from '../../constants';
 

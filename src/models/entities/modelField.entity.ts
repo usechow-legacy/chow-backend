@@ -20,7 +20,7 @@ export type ModelFieldJsonType = {
   updated_at?: string;
 };
 
-export default class ModelField {
+export class ModelField {
   readonly id: number;
   readonly logicalName: string;
   readonly physicalName: string;

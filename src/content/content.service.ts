@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { UpdateContentDto } from './dto/update-content.dto';
+import { CreateContentDto, UpdateContentDto } from './dto';
 
 @Injectable()
 export class ContentService {
   constructor(private database: DatabaseService) {}
 
-  async create(projectId: number, physicalName: string, createContentDto: any) {
+  async create(
+    projectId: number,
+    physicalName: string,
+    createContentDto: CreateContentDto,
+  ) {
     const connection = this.database.getTenant(projectId);
 
     const data = {};

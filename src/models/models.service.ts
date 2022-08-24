@@ -6,10 +6,8 @@ import {
 } from '@nestjs/common';
 import { fieldTypes } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { UpdateModelDto } from './dto/update-model.dto';
-import { FieldType } from './entities/fieldType.entity';
-import Model, { ModelType } from './entities/model.entity';
-import ModelField, { ModelFieldJsonType } from './entities/modelField.entity';
+import { UpdateModelDto } from './dto';
+import { FieldType, ModelField, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
   createModelTable,

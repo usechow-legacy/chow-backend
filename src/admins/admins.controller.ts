@@ -12,13 +12,12 @@ import {
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
 import { CheckAbilities } from '../ability/abilities.decorator';
-import AdminsAuthorizationsGuard from './admins.authorization.guard';
 import { AdminsService } from './admins.service';
-import { FindOneResponseDto } from './dto/findOne.response.dto';
-import { UpdateAdminDto } from './dto/update-admin.dto';
-import { Admin } from './entities/admin.entity';
+import { FindOneResponseDto, UpdateAdminDto } from './dto';
+import { Admin } from './entities';
 import { Action } from '../ability/ability.factory';
-import { AtGuard } from 'src/auth/guard';
+import { AtGuard } from 'src/auth/guards';
+import { AdminsAuthorizationsGuard } from './guards';
 
 @Controller('admins')
 export class AdminsController {

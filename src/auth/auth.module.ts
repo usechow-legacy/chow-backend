@@ -3,7 +3,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
-import { AtStrategy, RtStrategy } from './strategy';
+import { AtStrategy, RtStrategy } from './strategies';
 
 @Module({
   imports: [PassportModule, JwtModule.register({})],
