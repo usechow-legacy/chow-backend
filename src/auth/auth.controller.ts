@@ -6,15 +6,17 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Admin } from 'src/admins/entities/admin.entity';
+import { Admin } from 'src/admins/entities';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { AuthService } from './auth.service';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { LoginDto } from './dto/login.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { SignupDto } from './dto/signup.dto';
-import { VerifyEmailDto } from './dto/verify-email.dto';
-import { AtGuard, RtGuard } from './guard';
+import {
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  LoginDto,
+  SignupDto,
+  VerifyEmailDto,
+} from './dto';
+import { AtGuard, RtGuard } from './guards';
 
 @Controller('auth')
 export class AuthController {

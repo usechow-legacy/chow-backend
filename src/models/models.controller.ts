@@ -9,16 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import Model from './entities/model.entity';
-import { CreateModelDto } from './dto/create-model.dto';
-import { UpdateModelDto } from './dto/update-model.dto';
-import ProjectsAuthorizationGuard from '../projects/projects.authorization.guard';
+import { Model, ModelField } from './entities';
+import { CreateFieldDto, CreateModelDto, UpdateModelDto } from './dto';
+import { ProjectsAuthorizationGuard } from '../projects/guards';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
-import { CreateFieldDto } from './dto/create-field.dto';
-import ModelField from './entities/modelField.entity';
-import { AtGuard } from 'src/auth/guard';
+import { AtGuard } from 'src/auth/guards';
 
 @Controller('models/:projectId')
 export class ModelsController {

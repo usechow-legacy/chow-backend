@@ -11,11 +11,10 @@ import {
 import { Action } from '../ability/ability.factory';
 import { Project } from '../projects/entities/project.entity';
 import { CheckAbilities } from '../ability/abilities.decorator';
-import ProjectsAuthorizationGuard from '../projects/projects.authorization.guard';
+import { ProjectsAuthorizationGuard } from '../projects/guards';
 import { ContentService } from './content.service';
-import { CreateContentDto } from './dto/create-content.dto';
-import { UpdateContentDto } from './dto/update-content.dto';
-import { AtGuard } from 'src/auth/guard';
+import { CreateContentDto, UpdateContentDto } from './dto';
+import { AtGuard } from 'src/auth/guards';
 
 @Controller('content/:projectId/:physicalName')
 export class ContentController {

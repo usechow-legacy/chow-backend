@@ -2,8 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseService } from '../database/database.service';
-import Model from './entities/model.entity';
-import ModelField from './entities/modelField.entity';
+import { Model, ModelField } from './entities';
 import { ModelsService } from './models.service';
 import * as utils from './models.utils';
 

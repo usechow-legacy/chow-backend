@@ -21,7 +21,7 @@ export default () => ({
   },
   mail: {
     smtp: process.env.MAIL_SMTP,
-    port: process.env.MAIL_PORT,
+    port: parseInt(process.env.MAIL_PORT),
     user: process.env.MAIL_USER,
     pass: process.env.MAIL_PASSWORD,
   },

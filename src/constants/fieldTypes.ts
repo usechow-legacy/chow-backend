@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { isEqual } from 'lodash';
-import { FieldType } from 'src/models/entities/fieldType.entity';
+import { FieldType } from 'src/models/entities';
 
 export const fieldTypes: FieldType[] = [
   {

@@ -15,10 +15,10 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
-import ProjectsAuthorizationGuard from './projects.authorization.guard';
-import { Admin } from '../admins/entities/admin.entity';
+import { ProjectsAuthorizationGuard } from './guards';
+import { Admin } from '../admins/entities';
 import { AdminDecorator } from '../utils/admin.decorator';
-import { AtGuard } from 'src/auth/guard';
+import { AtGuard } from 'src/auth/guards';
 
 @Controller('projects')
 export class ProjectsController {
