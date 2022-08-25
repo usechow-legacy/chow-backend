@@ -1,4 +1,4 @@
-import ModelField, { ModelFieldType } from './modelField.entity';
+import { ModelField, ModelFieldType } from '.';
 
 export type ModelType = {
   id?: number;
@@ -20,7 +20,7 @@ export type ModelJsonType = {
   updated_at?: string;
 };
 
-export default class Model {
+export class Model {
   readonly id: number;
   readonly logicalName: string;
   readonly physicalName: string;

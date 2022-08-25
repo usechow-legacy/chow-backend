@@ -6,8 +6,7 @@ import {
 import { isEmpty } from 'lodash';
 import constants from '../constants';
 import { DatabaseService } from '../database/database.service';
-import { FindOneResponseDto } from './dto/findOne.response.dto';
-import { UpdateAdminDto } from './dto/update-admin.dto';
+import { FindOneResponseDto, UpdateAdminDto } from './dto';
 
 @Injectable()
 export class AdminsService {

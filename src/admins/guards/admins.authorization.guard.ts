@@ -6,12 +6,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Admin } from '../admins/entities/admin.entity';
-import { CHECK_ABILITY, RequiredRule } from '../ability/abilities.decorator';
-import { AbilityFactory } from '../ability/ability.factory';
+import { Admin } from '../entities';
+import { CHECK_ABILITY, RequiredRule } from '../../ability/abilities.decorator';
+import { AbilityFactory } from '../../ability/ability.factory';
 
 @Injectable()
-export default class AdminsAuthorizationsGuard implements CanActivate {
+export class AdminsAuthorizationsGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private caslAbilityFactory: AbilityFactory,

@@ -6,19 +6,21 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { Admin } from '../admins/entities/admin.entity';
+import { Admin } from '../admins/entities';
 import { DatabaseService } from '../database/database.service';
-import { LoginDto } from './dto/login.dto';
-import { Payload } from './dto/payload';
-import { SignupDto } from './dto/signup.dto';
+import {
+  LoginDto,
+  Payload,
+  SignupDto,
+  ResetPasswordDto,
+  ForgotPasswordDto,
+  VerifyEmailDto,
+  SendVerifyEmailDto,
+} from './dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { MailService } from 'src/mail/mail.service';
-import { VerifyEmailDto } from './dto/verify-email.dto';
-import { SendVerifyEmailDto } from './dto/send-verify-email.dto';
 
 @Injectable()
 export class AuthService {

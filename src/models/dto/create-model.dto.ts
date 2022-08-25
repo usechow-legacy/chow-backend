@@ -1,5 +1,5 @@
 import { Length, IsNotEmpty, IsOptional } from 'class-validator';
-import { CreateFieldDto } from './create-field.dto';
+import { CreateFieldDto } from '.';
 
 export class CreateModelDto {
   @Length(3, 63)
