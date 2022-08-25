@@ -18,6 +18,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { MailService } from 'src/mail/mail.service';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { SendVerifyEmailDto } from './dto/send-verify-email.dto';
 
 @Injectable()
 export class AuthService {
@@ -132,6 +133,50 @@ export class AuthService {
       .connection(constants.database.tables.main.admins)
       .update({ token: '' })
       .where({ id });
+  }
+
+  async sendVerifyEmail(sendVerifyEmailDto: SendVerifyEmailDto) {
+    const { email } = sendVerifyEmailDto;
+
+    let code = '';
+    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
+
+    const [emailFound] = await this.database
+      .connection(constants.database.tables.main.verification_codes)
+      .where({
+        email,
+      });
+
+    try {
+      if (emailFound) {
+        await this.database
+          .connection(constants.database.tables.main.verification_codes)
+          .update({
+            code,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          })
+          .where({
+            email,
+          });
+      } else {
+        await this.database
+          .connection(constants.database.tables.main.verification_codes)
+          .insert({
+            code,
+            email: email,
+            expires_in: new Date(
+              new Date().setMinutes(new Date().getMinutes() + 10),
+            ),
+          });
+      }
+    } catch (error) {
+      return;
+    }
+
+    const message = `Here's your verification code:<br /><h1>${code}</h1>`;
+    this.mailService.sendMail(email, 'ChowCMS - Verify your email', message);
   }
 
   async verifyEmail(verifyEmailDto: VerifyEmailDto) {
