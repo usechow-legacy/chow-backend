@@ -15,7 +15,6 @@ import {
   ResetPasswordDto,
   ForgotPasswordDto,
   VerifyEmailDto,
-  SendVerifyEmailDto,
 } from './dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
@@ -76,25 +75,7 @@ export class AuthService {
       throw new Error('Error during user save');
     }
 
-    let code = '';
-    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
-
-    await this.database
-      .connection(constants.database.tables.main.verification_codes)
-      .insert({
-        code,
-        email: signupDto.email,
-        expires_in: new Date(
-          new Date().setMinutes(new Date().getMinutes() + 10),
-        ),
-      });
-
-    const message = `Here's your verification code:<br /><h1>${code}</h1>`;
-    this.mailService.sendMail(
-      signupDto.email,
-      'ChowCMS - Verify your email',
-      message,
-    );
+    this.sendVerifyEmail(signupDto.email);
   }
 
   async login(
@@ -137,9 +118,7 @@ export class AuthService {
       .where({ id });
   }
 
-  async sendVerifyEmail(sendVerifyEmailDto: SendVerifyEmailDto) {
-    const { email } = sendVerifyEmailDto;
-
+  async sendVerifyEmail(email: string) {
     let code = '';
     for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
 
