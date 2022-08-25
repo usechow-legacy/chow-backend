@@ -10,8 +10,20 @@ export default () => ({
     certificate: process.env.DB_CERT,
   },
   jwt: {
-    secret: process.env.JWT_SECRET,
-    expireIn: parseInt(process.env.JWT_EXPIRE_IN) || 60 * 60 * 24 * 7 * 30, // Default 30 days
+    at: {
+      secret: process.env.JWT_AT_SECRET,
+      expiresIn: parseInt(process.env.JWT_AT_EXPIRE_IN),
+    },
+    rt: {
+      secret: process.env.JWT_RT_SECRET,
+      expiresIn: parseInt(process.env.JWT_RT_EXPIRE_IN),
+    },
+  },
+  mail: {
+    smtp: process.env.MAIL_SMTP,
+    port: parseInt(process.env.MAIL_PORT),
+    user: process.env.MAIL_USER,
+    pass: process.env.MAIL_PASSWORD,
   },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,

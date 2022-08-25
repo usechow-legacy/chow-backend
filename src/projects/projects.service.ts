@@ -24,7 +24,7 @@ export class ProjectsService {
    */
   async create(createProjectDto: CreateProjectDto) {
     const project = await this.databaseService
-      .connection('projects')
+      .connection(constants.database.tables.main.projects)
       .where({ physical_name: createProjectDto.physical_name });
 
     if (project.length > 0) {

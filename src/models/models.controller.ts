@@ -9,16 +9,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import Model from './entities/model.entity';
-import { CreateModelDto } from './dto/create-model.dto';
-import { UpdateModelDto } from './dto/update-model.dto';
-import { JwtAuthGuard } from '../auth/jwtAuth.guard';
-import ProjectsAuthorizationGuard from '../projects/projects.authorization.guard';
+import { Model, ModelField } from './entities';
+import { CreateFieldDto, CreateModelDto, UpdateModelDto } from './dto';
+import { ProjectsAuthorizationGuard } from '../projects/guards';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
-import { CreateFieldDto } from './dto/create-field.dto';
-import ModelField from './entities/modelField.entity';
+import { AtGuard } from 'src/auth/guards';
 
 @Controller('models/:projectId')
 export class ModelsController {
@@ -31,7 +28,7 @@ export class ModelsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(@Param() params, @Body() dto: CreateModelDto) {
     const { projectId } = params;
@@ -41,7 +38,7 @@ export class ModelsController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(@Param() params: { projectId: string }) {
     const { projectId }: { projectId: string } = params;
@@ -50,7 +47,7 @@ export class ModelsController {
   }
 
   @Get(':physicalName')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(@Param() params) {
     const {
@@ -61,7 +58,7 @@ export class ModelsController {
   }
 
   @Patch(':physicalName')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
     @Param() params: { projectId: string; physicalName: string },
@@ -77,7 +74,7 @@ export class ModelsController {
   }
 
   @Delete(':physicalName')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   remove(@Param() params: { projectId: string; physicalName: string }) {
     const { projectId, physicalName } = params;
@@ -86,7 +83,7 @@ export class ModelsController {
   }
 
   @Post(':physicalName/fields')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   craeteField(
     @Param() params: { projectId: string; physicalName: string },
@@ -102,7 +99,7 @@ export class ModelsController {
   }
 
   @Delete(':physicalName/fields/:fieldName')
-  @UseGuards(JwtAuthGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
     @Param()

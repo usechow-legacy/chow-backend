@@ -6,15 +6,15 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Admin } from '../admins/entities/admin.entity';
-import { DatabaseService } from '../database/database.service';
-import { Project } from '../projects/entities/project.entity';
-import { CHECK_ABILITY, RequiredRule } from '../ability/abilities.decorator';
-import { AbilityFactory } from '../ability/ability.factory';
-import constants from '../constants';
+import { Admin } from '../../admins/entities';
+import { DatabaseService } from '../../database/database.service';
+import { Project } from '../../projects/entities/project.entity';
+import { CHECK_ABILITY, RequiredRule } from '../../ability/abilities.decorator';
+import { AbilityFactory } from '../../ability/ability.factory';
+import constants from '../../constants';
 
 @Injectable()
-export default class ProjectsAuthorizationGuard implements CanActivate {
+export class ProjectsAuthorizationGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private caslAbilityFactory: AbilityFactory,
