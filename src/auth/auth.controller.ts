@@ -15,6 +15,7 @@ import {
   LoginDto,
   SignupDto,
   VerifyEmailDto,
+  SendVerifyEmailDto,
 } from './dto';
 import { AtGuard, RtGuard } from './guards';
 
@@ -32,6 +33,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  @Post('send-verify-email')
+  @HttpCode(HttpStatus.OK)
+  sendVerifyEmail(@Body() sendVerifyEmailDto: SendVerifyEmailDto) {
+    return this.authService.sendVerifyEmail(sendVerifyEmailDto);
   }
 
   @Post('verify-email')
