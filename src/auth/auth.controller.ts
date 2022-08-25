@@ -38,7 +38,7 @@ export class AuthController {
   @Post('send-verify-email')
   @HttpCode(HttpStatus.OK)
   sendVerifyEmail(@Body() sendVerifyEmailDto: SendVerifyEmailDto) {
-    return this.authService.sendVerifyEmail(sendVerifyEmailDto);
+    return this.authService.sendVerifyEmail(sendVerifyEmailDto.email);
   }
 
   @Post('verify-email')

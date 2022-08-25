@@ -15,7 +15,6 @@ import {
   ResetPasswordDto,
   ForgotPasswordDto,
   VerifyEmailDto,
-  SendVerifyEmailDto,
 } from './dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
@@ -76,25 +75,7 @@ export class AuthService {
       throw new Error('Error during user save');
     }
 
-    let code = '';
-    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
-
-    await this.database
-      .connection(constants.database.tables.main.verification_codes)
-      .insert({
-        code,
-        email: signupDto.email,
-        expires_in: new Date(
-          new Date().setMinutes(new Date().getMinutes() + 10),
-        ),
-      });
-
-    const message = `Here's your verification code:<br /><h1>${code}</h1>`;
-    this.mailService.sendMail(
-      signupDto.email,
-      'ChowCMS - Verify your email',
-      message,
-    );
+    this.sendVerifyEmail(signupDto.email);
   }
 
   async login(
@@ -137,44 +118,50 @@ export class AuthService {
       .where({ id });
   }
 
-  async sendVerifyEmail(sendVerifyEmailDto: SendVerifyEmailDto) {
-    const { email } = sendVerifyEmailDto;
+  async sendVerifyEmail(email: string) {
+    const [alreadyVerified] = await this.database
+      .connection(constants.database.tables.main.admins)
+      .select('verified')
+      .where({
+        email,
+      });
 
-    let code = '';
-    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
+    if (!alreadyVerified || alreadyVerified.verified) {
+      // If email doesn't exist or is already verified, return without sending the email
+      return;
+    }
 
-    const [emailFound] = await this.database
+    const [codeFound] = await this.database
       .connection(constants.database.tables.main.verification_codes)
       .where({
         email,
       });
 
-    try {
-      if (emailFound) {
-        await this.database
-          .connection(constants.database.tables.main.verification_codes)
-          .update({
-            code,
-            expires_in: new Date(
-              new Date().setMinutes(new Date().getMinutes() + 10),
-            ),
-          })
-          .where({
-            email,
-          });
-      } else {
-        await this.database
-          .connection(constants.database.tables.main.verification_codes)
-          .insert({
-            code,
-            email: email,
-            expires_in: new Date(
-              new Date().setMinutes(new Date().getMinutes() + 10),
-            ),
-          });
-      }
-    } catch (error) {
-      return;
+    let code = '';
+    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
+
+    if (codeFound) {
+      await this.database
+        .connection(constants.database.tables.main.verification_codes)
+        .update({
+          code,
+          expires_in: new Date(
+            new Date().setMinutes(new Date().getMinutes() + 10),
+          ),
+        })
+        .where({
+          email,
+        });
+    } else {
+      await this.database
+        .connection(constants.database.tables.main.verification_codes)
+        .insert({
+          code,
+          email: email,
+          expires_in: new Date(
+            new Date().setMinutes(new Date().getMinutes() + 10),
+          ),
+        });
     }
 
     const message = `Here's your verification code:<br /><h1>${code}</h1>`;
@@ -302,7 +289,7 @@ export class AuthService {
           });
       }
     } catch (error) {
-      // Return without sending the email
+      // If email doesn't exist, return without sending the email
       return;
     }
 
