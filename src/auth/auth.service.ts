@@ -211,6 +211,13 @@ export class AuthService {
     const tokens = this.signTokens(payload);
     this.updateRefreshToken(admin.id, tokens.refresh_token);
 
+    const message = `Your email account is now verified.`;
+    this.mailService.sendMail(
+      admin.email,
+      'ChowCMS - Account verified',
+      message,
+    );
+
     return tokens;
   }
 
