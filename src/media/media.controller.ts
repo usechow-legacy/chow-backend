@@ -11,7 +11,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Admin } from 'src/admins/entities';
 import { AtGuard } from 'src/auth/guards';
 import { MediaDto } from 'src/media/dto';
 import { AdminDecorator } from 'src/utils/admin.decorator';

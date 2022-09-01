@@ -1,8 +1,8 @@
 import {
-  ForbiddenException,
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
-  UnauthorizedException,
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
@@ -36,41 +36,29 @@ export class MediaService {
   }
 
   async findOne(adminId: number, mediaId: number) {
-    const [{ count }] = await this.databaseService
+    const [media] = await this.databaseService
       .connection(constants.database.tables.main.media)
+      .select('media.*')
       .join(
         constants.database.tables.main.project_admins,
         'media.project_id',
         'project_admins.project_id',
       )
-      .where({ admin_id: adminId })
-      .where('media.id', mediaId)
-      .count();
+      .where('project_admins.admin_id', adminId)
+      .where('media.id', mediaId);
 
-    if (!count) {
-      throw new UnauthorizedException();
+    if (!media) {
+      throw new NotFoundException('Media not found!');
     }
 
-    return;
+    return media;
   }
 
   async create(file: Express.Multer.File, mediaDto: MediaDto) {
+    if (!file) throw new BadRequestException(['file must be present']);
+
     const ts = new Date().getTime().toString(16);
     const key = `test/${ts}-${file.originalname}`;
-
-    const params: PutObjectCommandInput = {
-      Bucket: this.configService.get<string>('spaces.bucket'),
-      Body: file.buffer,
-      ACL: 'public-read',
-      Key: key,
-    };
-
-    try {
-      const response = await this.s3.send(new PutObjectCommand(params));
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException('Unknow error!');
-    }
 
     let type: FileType = FileType.FILE;
 
@@ -94,6 +82,23 @@ export class MediaService {
         });
     } catch (err) {
       console.log(err);
+      throw new NotFoundException(
+        `Project with id ${mediaDto.projectId} is not found!`,
+      );
+    }
+
+    const params: PutObjectCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Body: file.buffer,
+      ACL: 'public-read',
+      Key: key,
+    };
+
+    try {
+      await this.s3.send(new PutObjectCommand(params));
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Unknow error!');
     }
 
     return { url: `https://cdn.usechow.com/${key}` };
