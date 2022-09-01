@@ -1,17 +1,82 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
 import { MediaDto } from './dto';
+import {
+  PutObjectCommand,
+  PutObjectCommandInput,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import constants from 'src/constants';
+import { FileType } from 'src/utils/file-type.enum';
 
 @Injectable()
 export class MediaService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  private s3: S3Client;
+
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private configService: ConfigService,
+  ) {
+    this.s3 = new S3Client({
+      endpoint: `https://${this.configService.get<string>(
+        'spaces.region',
+      )}.digitaloceanspaces.com`,
+      region: this.configService.get<string>('spaces.region'),
+      credentials: {
+        accessKeyId: this.configService.get<string>('spaces.key.access'),
+        secretAccessKey: this.configService.get<string>('spaces.key.secret'),
+      },
+    });
+  }
 
   findOne(id: number) {
     throw new Error('Method not implemented.');
   }
 
-  create(file: Express.Multer.File, mediaDto: MediaDto) {
-    throw new Error('Method not implemented.');
+  async create(file: Express.Multer.File, mediaDto: MediaDto) {
+    const ts = new Date().getTime().toString(16);
+    const key = `test/${ts}-${file.originalname}`;
+
+    const params: PutObjectCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Body: file.buffer,
+      ACL: 'public-read',
+      Key: key,
+    };
+
+    try {
+      const response = await this.s3.send(new PutObjectCommand(params));
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Unknow error!');
+    }
+
+    let type: FileType = FileType.FILE;
+
+    if (file.mimetype.includes(FileType.IMAGE)) {
+      type = FileType.IMAGE;
+    } else if (file.mimetype.includes(FileType.VIDEO)) {
+      type = FileType.VIDEO;
+    }
+    if (file.mimetype.includes(FileType.PDF)) {
+      type = FileType.PDF;
+    }
+
+    try {
+      await this.databaseService
+        .connection(constants.database.tables.main.media)
+        .insert({
+          name: mediaDto.name,
+          path: key,
+          project_id: mediaDto.projectId,
+          type,
+        });
+    } catch (err) {
+      console.log(err);
+    }
+
+    return { url: `https://cdn.usechow.com/${key}` };
   }
 
   update(mediaDto: MediaDto) {
