@@ -1,4 +1,9 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
 import { MediaDto } from './dto';
@@ -30,8 +35,23 @@ export class MediaService {
     });
   }
 
-  findOne(id: number) {
-    throw new Error('Method not implemented.');
+  async findOne(adminId: number, mediaId: number) {
+    const [{ count }] = await this.databaseService
+      .connection(constants.database.tables.main.media)
+      .join(
+        constants.database.tables.main.project_admins,
+        'media.project_id',
+        'project_admins.project_id',
+      )
+      .where({ admin_id: adminId })
+      .where('media.id', mediaId)
+      .count();
+
+    if (!count) {
+      throw new UnauthorizedException();
+    }
+
+    return;
   }
 
   async create(file: Express.Multer.File, mediaDto: MediaDto) {

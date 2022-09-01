@@ -8,9 +8,13 @@ import {
   UseInterceptors,
   UploadedFile,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Admin } from 'src/admins/entities';
+import { AtGuard } from 'src/auth/guards';
 import { MediaDto } from 'src/media/dto';
+import { AdminDecorator } from 'src/utils/admin.decorator';
 import { MediaService } from './media.service';
 
 @Controller('media')
@@ -18,8 +22,9 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get(':id')
-  findOne(@Param('id') id) {
-    return this.mediaService.findOne(+id);
+  @UseGuards(AtGuard)
+  findOne(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
+    return this.mediaService.findOne(adminId, +mediaId);
   }
 
   @Post()
