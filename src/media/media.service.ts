@@ -66,8 +66,7 @@ export class MediaService {
       type = FileType.IMAGE;
     } else if (file.mimetype.includes(FileType.VIDEO)) {
       type = FileType.VIDEO;
-    }
-    if (file.mimetype.includes(FileType.PDF)) {
+    } else if (file.mimetype.includes(FileType.PDF)) {
       type = FileType.PDF;
     }
 
@@ -83,7 +82,7 @@ export class MediaService {
     } catch (err) {
       console.log(err);
       throw new NotFoundException(
-        `Project with id ${mediaDto.projectId} is not found!`,
+        `Project with id ${mediaDto.projectId} not found!`,
       );
     }
 
