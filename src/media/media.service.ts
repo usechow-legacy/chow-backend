@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
-import { MediaDto } from './dto';
+import { CreateMediaDto, MediaDto } from './dto';
 import {
   PutObjectCommand,
   PutObjectCommandInput,
@@ -54,7 +54,7 @@ export class MediaService {
     return media;
   }
 
-  async create(file: Express.Multer.File, mediaDto: MediaDto) {
+  async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
     if (!file) throw new BadRequestException(['file must be present']);
 
     const ts = new Date().getTime().toString(16);
@@ -74,15 +74,15 @@ export class MediaService {
       await this.databaseService
         .connection(constants.database.tables.main.media)
         .insert({
-          name: mediaDto.name,
+          name: createMediaDto.name,
           path: key,
-          project_id: mediaDto.projectId,
+          project_id: createMediaDto.projectId,
           type,
         });
     } catch (err) {
       console.log(err);
       throw new NotFoundException(
-        `Project with id ${mediaDto.projectId} not found!`,
+        `Project with id ${createMediaDto.projectId} not found!`,
       );
     }
 
@@ -103,8 +103,30 @@ export class MediaService {
     return { url: `https://cdn.usechow.com/${key}` };
   }
 
-  update(mediaDto: MediaDto) {
-    throw new Error('Method not implemented.');
+  async update(adminId: number, mediaId, newMediaName: string) {
+    // Checks permission (Remove this and use a guard)
+    const [media] = await this.databaseService
+      .connection(constants.database.tables.main.media)
+      .select('media.*')
+      .join(
+        constants.database.tables.main.project_admins,
+        'media.project_id',
+        'project_admins.project_id',
+      )
+      .where('project_admins.admin_id', adminId)
+      .where('media.id', mediaId);
+
+    if (!media) {
+      throw new NotFoundException('Media not found!');
+    }
+    /////////////////////////////
+
+    return this.databaseService
+      .connection(constants.database.tables.main.media)
+      .update({
+        name: newMediaName,
+      })
+      .where({ id: mediaId });
   }
 
   remove(mediaDto: MediaDto) {

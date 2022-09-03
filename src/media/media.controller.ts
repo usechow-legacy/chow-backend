@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AtGuard } from 'src/auth/guards';
-import { MediaDto } from 'src/media/dto';
+import { CreateMediaDto, MediaDto } from 'src/media/dto';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { MediaService } from './media.service';
 
@@ -30,14 +30,19 @@ export class MediaController {
   @UseInterceptors(FileInterceptor('file'))
   create(
     @UploadedFile() file: Express.Multer.File,
-    @Body() mediaDto: MediaDto,
+    @Body() mediaDto: CreateMediaDto,
   ) {
     return this.mediaService.create(file, mediaDto);
   }
 
-  @Patch()
-  update(@Body() mediaDto: MediaDto) {
-    return this.mediaService.update(mediaDto);
+  @Patch(':id')
+  @UseGuards(AtGuard)
+  update(
+    @AdminDecorator('id') adminId: number,
+    @Param('id') mediaId: number,
+    @Body() mediaDto: MediaDto,
+  ) {
+    return this.mediaService.update(adminId, mediaId, mediaDto.name);
   }
 
   @Delete()
