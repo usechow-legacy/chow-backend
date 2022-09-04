@@ -6,8 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateMediaDto, MediaDto } from './dto';
+import { CreateMediaDto } from './dto';
 import {
+  DeleteObjectCommand,
+  DeleteObjectCommandInput,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
@@ -103,7 +105,7 @@ export class MediaService {
     return { url: `https://cdn.usechow.com/${key}` };
   }
 
-  async update(adminId: number, mediaId, newMediaName: string) {
+  async update(adminId: number, mediaId: number, newMediaName: string) {
     // Checks permission (Remove this and use a guard)
     const [media] = await this.databaseService
       .connection(constants.database.tables.main.media)
@@ -129,7 +131,46 @@ export class MediaService {
       .where({ id: mediaId });
   }
 
-  remove(mediaDto: MediaDto) {
-    throw new Error('Method not implemented.');
+  async remove(adminId: number, mediaId: number) {
+    // Checks permission (Remove this and use a guard)
+    const [media] = await this.databaseService
+      .connection(constants.database.tables.main.media)
+      .select('media.*')
+      .join(
+        constants.database.tables.main.project_admins,
+        'media.project_id',
+        'project_admins.project_id',
+      )
+      .where('project_admins.admin_id', adminId)
+      .where('media.id', mediaId);
+
+    if (!media) {
+      throw new NotFoundException('Media not found!');
+    }
+    /////////////////////////////
+
+    const params: DeleteObjectCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Key: media.path,
+    };
+
+    try {
+      await this.s3.send(new DeleteObjectCommand(params));
+    } catch (err) {
+      console.log(err);
+      throw new InternalServerErrorException();
+    }
+
+    try {
+      await this.databaseService
+        .connection(constants.database.tables.main.media)
+        .del()
+        .where({
+          id: mediaId,
+        });
+    } catch (err) {
+      console.log(err);
+      throw new InternalServerErrorException();
+    }
   }
 }

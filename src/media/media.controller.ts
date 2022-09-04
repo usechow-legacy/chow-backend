@@ -9,6 +9,8 @@ import {
   UploadedFile,
   Delete,
   UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AtGuard } from 'src/auth/guards';
@@ -42,11 +44,13 @@ export class MediaController {
     @Param('id') mediaId: number,
     @Body() mediaDto: MediaDto,
   ) {
-    return this.mediaService.update(adminId, mediaId, mediaDto.name);
+    return this.mediaService.update(adminId, +mediaId, mediaDto.name);
   }
 
-  @Delete()
-  remove(@Body() mediaDto: MediaDto) {
-    return this.mediaService.remove(mediaDto);
+  @Delete(':id')
+  @UseGuards(AtGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
+    return this.mediaService.remove(adminId, +mediaId);
   }
 }
