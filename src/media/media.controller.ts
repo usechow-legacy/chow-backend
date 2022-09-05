@@ -13,9 +13,13 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { CheckAbilities } from 'src/ability/abilities.decorator';
+import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
 import { CreateMediaDto, MediaDto } from 'src/media/dto';
 import { AdminDecorator } from 'src/utils/admin.decorator';
+import { Media } from './entities';
+import { MediaAuthorizationsGuard } from './guards';
 import { MediaService } from './media.service';
 
 @Controller('media')
@@ -23,11 +27,13 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get(':id')
-  @UseGuards(AtGuard)
-  findOne(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
+  @UseGuards(AtGuard, MediaAuthorizationsGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Media })
+  findOne(@AdminDecorator() adminId, @Param('id') mediaId: number) {
     return this.mediaService.findOne(adminId, +mediaId);
   }
 
+  // Need to check if admin have access to project
   @Post()
   @UseInterceptors(FileInterceptor('file'))
   create(
@@ -38,7 +44,8 @@ export class MediaController {
   }
 
   @Patch(':id')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, MediaAuthorizationsGuard)
+  @CheckAbilities({ action: Action.Update, subject: Media })
   update(
     @AdminDecorator('id') adminId: number,
     @Param('id') mediaId: number,
@@ -48,7 +55,8 @@ export class MediaController {
   }
 
   @Delete(':id')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, MediaAuthorizationsGuard)
+  @CheckAbilities({ action: Action.Delete, subject: Media })
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
     return this.mediaService.remove(adminId, +mediaId);

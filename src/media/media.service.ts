@@ -40,18 +40,10 @@ export class MediaService {
   async findOne(adminId: number, mediaId: number) {
     const [media] = await this.databaseService
       .connection(constants.database.tables.main.media)
-      .select('media.*')
-      .join(
-        constants.database.tables.main.project_admins,
-        'media.project_id',
-        'project_admins.project_id',
-      )
-      .where('project_admins.admin_id', adminId)
-      .where('media.id', mediaId);
-
-    if (!media) {
-      throw new NotFoundException('Media not found!');
-    }
+      .select('*')
+      .where({
+        id: mediaId,
+      });
 
     return media;
   }
@@ -105,24 +97,7 @@ export class MediaService {
     return { url: `https://cdn.usechow.com/${key}` };
   }
 
-  async update(adminId: number, mediaId: number, newMediaName: string) {
-    // Checks permission (Remove this and use a guard)
-    const [media] = await this.databaseService
-      .connection(constants.database.tables.main.media)
-      .select('media.*')
-      .join(
-        constants.database.tables.main.project_admins,
-        'media.project_id',
-        'project_admins.project_id',
-      )
-      .where('project_admins.admin_id', adminId)
-      .where('media.id', mediaId);
-
-    if (!media) {
-      throw new NotFoundException('Media not found!');
-    }
-    /////////////////////////////
-
+  update(adminId: number, mediaId: number, newMediaName: string) {
     return this.databaseService
       .connection(constants.database.tables.main.media)
       .update({
@@ -132,22 +107,12 @@ export class MediaService {
   }
 
   async remove(adminId: number, mediaId: number) {
-    // Checks permission (Remove this and use a guard)
     const [media] = await this.databaseService
       .connection(constants.database.tables.main.media)
-      .select('media.*')
-      .join(
-        constants.database.tables.main.project_admins,
-        'media.project_id',
-        'project_admins.project_id',
-      )
-      .where('project_admins.admin_id', adminId)
-      .where('media.id', mediaId);
-
-    if (!media) {
-      throw new NotFoundException('Media not found!');
-    }
-    /////////////////////////////
+      .select('*')
+      .where({
+        id: mediaId,
+      });
 
     const params: DeleteObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
