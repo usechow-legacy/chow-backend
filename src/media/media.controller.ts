@@ -36,6 +36,7 @@ export class MediaController {
   // Need to check if admin have access to project
   @Post()
   @UseInterceptors(FileInterceptor('file'))
+  @UseGuards(AtGuard)
   create(
     @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
