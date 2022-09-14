@@ -9,6 +9,7 @@ import {
   UseGuards,
   BadRequestException,
   HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
 import { CheckAbilities } from '../ability/abilities.decorator';
@@ -66,7 +67,7 @@ export class AdminsController {
    * @returns No content
    */
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard, AdminsAuthorizationsGuard)
   @CheckAbilities({ action: Action.Update, subject: Admin })
   remove(@Param('id') id: string) {

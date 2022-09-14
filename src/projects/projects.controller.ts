@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -55,7 +56,7 @@ export class ProjectsController {
   }
 
   @Delete(':projectId')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   remove(@Param('projectId') id: string) {
