@@ -39,7 +39,7 @@ export class ProjectsService {
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
-          database_name: databaseName,
+          key: databaseName,
         })
         .returning('*');
 

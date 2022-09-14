@@ -25,6 +25,14 @@ export default () => ({
     user: process.env.MAIL_USER,
     pass: process.env.MAIL_PASSWORD,
   },
+  spaces: {
+    bucket: process.env.SPACES_BUCKET,
+    region: process.env.SPACES_REGION,
+    key: {
+      access: process.env.SPACES_ACCESS_KEY,
+      secret: process.env.SPACES_SECRET_KEY,
+    },
+  },
   keys: {
     newRelic: process.env.NEW_RELIC_LICENCE_KEY,
   },
