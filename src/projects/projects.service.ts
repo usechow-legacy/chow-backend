@@ -11,6 +11,7 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
 import constants from '../constants';
+import { Admin } from 'src/admins/entities';
 
 @Injectable()
 export class ProjectsService {
@@ -62,6 +63,42 @@ export class ProjectsService {
 
       throw error;
     }
+  }
+
+  async findAll(adminId: number) {
+    //DEBUG ONLY
+    adminId = 2;
+
+    const projectsList = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .select('projects.id', 'projects.logical_name', 'projects.physical_name')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId);
+
+    //TODO add project logo url
+
+    const projects: object[] = [];
+
+    for await (let p of projectsList) {
+      const adminsList = await this.databaseService
+        .connection<Admin>(constants.database.tables.main.admins)
+        .select('admins.id', 'admins.firstname', 'admins.lastname')
+        .join('project_admins', 'project_admins.admin_id', 'admins.id')
+        .where('project_admins.project_id', p.id);
+
+      //TODO add admin propic url
+
+      const project = {
+        id: p.id,
+        logical_name: p.logical_name,
+        physical_name: p.physical_name,
+        admins: adminsList,
+      };
+
+      projects.push(project);
+    }
+
+    return projects;
   }
 
   /**

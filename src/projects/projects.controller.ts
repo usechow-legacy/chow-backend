@@ -38,6 +38,13 @@ export class ProjectsController {
     return this.projectsService.create(createProjectDto);
   }
 
+  @Get()
+  //@UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  //@CheckAbilities({ action: Action.ReadAll, subject: Project })
+  findAll(@AdminDecorator() adminId: number) {
+    return this.projectsService.findAll(adminId);
+  }
+
   @Get(':projectId')
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
