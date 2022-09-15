@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { isEmpty } from 'lodash';
 import { v4 } from 'uuid';
 import { DatabaseService } from '../database/database.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -23,12 +22,12 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(createProjectDto: CreateProjectDto) {
-    const project = await this.databaseService
+  async create(adminId: number, createProjectDto: CreateProjectDto) {
+    const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ physical_name: createProjectDto.physical_name });
 
-    if (project.length > 0) {
+    if (project) {
       throw new ConflictException();
     }
 
@@ -48,7 +47,7 @@ export class ProjectsService {
         .connection(constants.database.tables.main.project_admins)
         .insert({
           project_id: createdProject.id,
-          admin_id: createProjectDto.admin_id,
+          admin_id: adminId,
         })
         .returning('*');
 
@@ -66,20 +65,17 @@ export class ProjectsService {
   }
 
   async findAll(adminId: number) {
-    //DEBUG ONLY
-    adminId = 2;
-
     const projectsList = await this.databaseService
-      .connection<Project>(constants.database.tables.main.projects)
+      .connection(constants.database.tables.main.projects)
       .select('projects.id', 'projects.logical_name', 'projects.physical_name')
       .join('project_admins', 'project_admins.project_id', 'projects.id')
       .where('project_admins.admin_id', adminId);
 
-    //TODO add project logo url
+    // TODO: Add project logo url
 
     const projects: object[] = [];
 
-    for await (let p of projectsList) {
+    for (const p of projectsList) {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
         .select('admins.id', 'admins.firstname', 'admins.lastname')
@@ -108,14 +104,14 @@ export class ProjectsService {
    * @returns The found project
    */
   async findOne(id: number) {
-    const projectQueryResult = await this.databaseService
+    const [projectQueryResult] = await this.databaseService
       .connection<Project>('projects')
       .where({ id });
 
-    if (isEmpty(projectQueryResult[0])) {
+    if (!projectQueryResult) {
       throw new NotFoundException();
     }
-    const project = new Project({ ...projectQueryResult[0] });
+    const project = new Project({ ...projectQueryResult });
 
     return project;
   }

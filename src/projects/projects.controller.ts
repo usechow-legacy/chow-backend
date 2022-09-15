@@ -17,7 +17,6 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
-import { Admin } from '../admins/entities';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
 
@@ -25,23 +24,19 @@ import { AtGuard } from 'src/auth/guards';
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
-  // TODO: fare decorator per accedere allo user
   @Post()
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(
     @Body() createProjectDto: CreateProjectDto,
-    @AdminDecorator() admin: Admin,
+    @AdminDecorator('id') adminId: number,
   ) {
-    createProjectDto.admin_id = admin.id;
-
-    return this.projectsService.create(createProjectDto);
+    return this.projectsService.create(adminId, createProjectDto);
   }
 
   @Get()
-  //@UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  //@CheckAbilities({ action: Action.ReadAll, subject: Project })
-  findAll(@AdminDecorator() adminId: number) {
+  @UseGuards(AtGuard)
+  findAll(@AdminDecorator('id') adminId: number) {
     return this.projectsService.findAll(adminId);
   }
 
@@ -49,7 +44,7 @@ export class ProjectsController {
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(@Param('projectId') id: number) {
-    return this.projectsService.findOne(id);
+    return this.projectsService.findOne(+id);
   }
 
   @Patch(':projectId')
