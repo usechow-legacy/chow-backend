@@ -38,7 +38,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     projects.forEach((project) => {
       const connection = knex({
         client: 'pg',
-        connection: this._getTenantConfig(project.database_name),
+        connection: this._getTenantConfig(project.key),
       });
 
       this._tenants.set(project.id, connection);
@@ -114,10 +114,19 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    *
    * @param databaseName Database name
    */
-  async removeProjectDatabase(id: number, databaseName: string) {
+  async removeProjectDatabase(id: number) {
+    const [project] = await this.connection<Project>(
+      constants.database.tables.main.projects,
+    ).where({ id });
+
+    if (!project) return false;
+
+    console.log(project);
     this.getTenant(id).destroy();
     this._tenants.delete(id);
-    await this._connection.raw(`DROP DATABASE "${databaseName}"`);
+    console.log(project);
+    await this._connection.raw(`DROP DATABASE "${project.key}"`);
+    return true;
   }
 
   /**

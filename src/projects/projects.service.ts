@@ -140,19 +140,11 @@ export class ProjectsService {
    * @returns No content
    */
   async remove(id: number) {
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .where({ id });
-
-    try {
-      // drops projects database
-      this.databaseService.removeProjectDatabase(
-        project.id,
-        project.database_name,
+    // drops projects database
+    if (!this.databaseService.removeProjectDatabase(id)) {
+      throw new InternalServerErrorException(
+        'Could not delete the project! Retry later...',
       );
-    } catch (error) {
-      console.log({ error });
-      throw new InternalServerErrorException('Error during database drop');
     }
 
     // removes admins relation to the project
@@ -166,7 +158,5 @@ export class ProjectsService {
       .connection(constants.database.tables.main.projects)
       .delete()
       .where({ id });
-
-    return;
   }
 }
