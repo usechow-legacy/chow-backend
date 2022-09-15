@@ -9,6 +9,8 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -19,19 +21,22 @@ import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Post()
+  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(
+    @UploadedFile() logo: Express.Multer.File,
     @Body() createProjectDto: CreateProjectDto,
     @AdminDecorator('id') adminId: number,
   ) {
-    return this.projectsService.create(adminId, createProjectDto);
+    return this.projectsService.create(logo, createProjectDto, adminId);
   }
 
   @Get()

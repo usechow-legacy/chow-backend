@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -11,10 +12,14 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
 import constants from '../constants';
 import { Admin } from 'src/admins/entities';
+import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class ProjectsService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
 
   /**
    * Creates a new project.
@@ -22,7 +27,17 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(adminId: number, createProjectDto: CreateProjectDto) {
+  async create(
+    logo: Express.Multer.File,
+    createProjectDto: CreateProjectDto,
+    adminId: number,
+  ) {
+    if (!logo) throw new BadRequestException(['logo must be present']);
+
+    if (!logo.mimetype.includes('image')) {
+      throw new BadRequestException(['logo must be an image']);
+    }
+
     const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ physical_name: createProjectDto.physical_name });
@@ -48,13 +63,26 @@ export class ProjectsService {
         .insert({
           project_id: createdProject.id,
           admin_id: adminId,
-        })
-        .returning('*');
+        });
 
       this.databaseService.createProjectDatabase(
         createdProject.id,
         databaseName,
       );
+
+      const ext = logo.originalname.split('.').at(-1);
+      const path = `logos/${databaseName}.${ext}`;
+
+      await this.databaseService
+        .connection(constants.database.tables.main.images)
+        .insert({
+          project_id: createdProject.id,
+          ext: ext,
+        });
+
+      if (!this.mediaService.fileUpload(logo, path)) {
+        throw new InternalServerErrorException('Unknow error!');
+      }
 
       return createdProject;
     } catch (error) {
@@ -67,7 +95,7 @@ export class ProjectsService {
   async findAll(adminId: number) {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
-      .select('projects.id', 'projects.logical_name', 'projects.physical_name')
+      .select('projects.*')
       .join('project_admins', 'project_admins.project_id', 'projects.id')
       .where('project_admins.admin_id', adminId);
 
@@ -82,12 +110,18 @@ export class ProjectsService {
         .join('project_admins', 'project_admins.admin_id', 'admins.id')
         .where('project_admins.project_id', p.id);
 
-      //TODO add admin propic url
+      const [ext] = await this.databaseService
+        .connection(constants.database.tables.main.images)
+        .select('ext')
+        .where('project_id', p.id);
+      console.log(p);
 
+      // TODO add admin propic url
       const project = {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
+        logo: `https://cdn.usechow.com/logos/${p.key}.${ext.ext}`,
         admins: adminsList,
       };
 

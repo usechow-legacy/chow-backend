@@ -9,6 +9,7 @@ export default {
         reset_passwords: 'reset_passwords',
         verification_codes: 'verification_codes',
         media: 'media',
+        images: 'images',
       },
       tenant: {
         models: 'models',

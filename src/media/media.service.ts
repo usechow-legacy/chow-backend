@@ -75,22 +75,21 @@ export class MediaService {
         });
     } catch (err) {
       console.log(err);
+
+      // Delete db record
+      await this.databaseService
+        .connection(constants.database.tables.main.media)
+        .del()
+        .where({
+          path: key,
+        });
+
       throw new NotFoundException(
         `Project with id ${createMediaDto.projectId} not found!`,
       );
     }
 
-    const params: PutObjectCommandInput = {
-      Bucket: this.configService.get<string>('spaces.bucket'),
-      Body: file.buffer,
-      ACL: 'public-read',
-      Key: key,
-    };
-
-    try {
-      await this.s3.send(new PutObjectCommand(params));
-    } catch (error) {
-      console.log(error);
+    if (!this.fileUpload(file, key)) {
       throw new InternalServerErrorException('Unknow error!');
     }
 
@@ -137,5 +136,29 @@ export class MediaService {
       console.log(err);
       throw new InternalServerErrorException();
     }
+  }
+
+  /**
+   * Upload file to CDN using AWS S3 SDK
+   *
+   * @param file File to upload
+   * @param path Destination
+   * @example `fileUpload(file, 'test/file.txt')`
+   */
+  async fileUpload(file: Express.Multer.File, path: string): Promise<boolean> {
+    const params: PutObjectCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Body: file.buffer,
+      ACL: 'public-read',
+      Key: path,
+    };
+
+    try {
+      await this.s3.send(new PutObjectCommand(params));
+    } catch (error) {
+      return false;
+    }
+
+    return true;
   }
 }
