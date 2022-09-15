@@ -114,7 +114,6 @@ export class ProjectsService {
         .connection(constants.database.tables.main.images)
         .select('ext')
         .where('project_id', p.id);
-      console.log(p);
 
       // TODO add admin propic url
       const project = {
@@ -142,10 +141,28 @@ export class ProjectsService {
       .connection<Project>('projects')
       .where({ id });
 
+    const adminsList = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select('admins.id', 'admins.firstname', 'admins.lastname')
+      .join('project_admins', 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', projectQueryResult.id);
+
     if (!projectQueryResult) {
       throw new NotFoundException();
     }
-    const project = new Project({ ...projectQueryResult });
+
+    const [ext] = await this.databaseService
+      .connection(constants.database.tables.main.images)
+      .select('ext')
+      .where('project_id', projectQueryResult.id);
+
+    const project = {
+      id: projectQueryResult.id,
+      logical_name: projectQueryResult.logical_name,
+      physical_name: projectQueryResult.physical_name,
+      logo: `https://cdn.usechow.com/logos/${projectQueryResult.key}.${ext.ext}`,
+      admins: adminsList,
+    };
 
     return project;
   }
