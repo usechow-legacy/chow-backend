@@ -49,12 +49,25 @@ export class ProjectsService {
     try {
       const databaseName = v4();
 
+      const ts = new Date().getTime().toString(16);
+      const filename = `${ts}-${logo.originalname}`;
+      const path = `logos/${filename}`;
+
+      const [createdLogo] = await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .insert({
+          name: filename.split('-').slice(1).join(''),
+          path,
+        })
+        .returning('*');
+
       const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
           key: databaseName,
+          logo_id: createdLogo.id,
         })
         .returning('*');
 
@@ -69,16 +82,6 @@ export class ProjectsService {
         createdProject.id,
         databaseName,
       );
-
-      const ext = logo.originalname.split('.').at(-1);
-      const path = `logos/${databaseName}.${ext}`;
-
-      await this.databaseService
-        .connection(constants.database.tables.main.images)
-        .insert({
-          project_id: createdProject.id,
-          ext: ext,
-        });
 
       if (!this.mediaService.fileUpload(logo, path)) {
         throw new InternalServerErrorException('Unknow error!');
@@ -110,17 +113,17 @@ export class ProjectsService {
         .join('project_admins', 'project_admins.admin_id', 'admins.id')
         .where('project_admins.project_id', p.id);
 
-      const [ext] = await this.databaseService
-        .connection(constants.database.tables.main.images)
-        .select('ext')
-        .where('project_id', p.id);
+      const [logo] = await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .select('logos.path')
+        .join('projects', 'projects.logo_id', 'logos.id');
 
       // TODO add admin propic url
       const project = {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
-        logo: `https://cdn.usechow.com/logos/${p.key}.${ext.ext}`,
+        logo: `https://cdn.usechow.com/${logo.path}`,
         admins: adminsList,
       };
 
@@ -151,16 +154,16 @@ export class ProjectsService {
       throw new NotFoundException();
     }
 
-    const [ext] = await this.databaseService
-      .connection(constants.database.tables.main.images)
-      .select('ext')
-      .where('project_id', projectQueryResult.id);
+    const [logo] = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .select('logos.path')
+      .join('projects', 'projects.logo_id', 'logos.id');
 
     const project = {
       id: projectQueryResult.id,
       logical_name: projectQueryResult.logical_name,
       physical_name: projectQueryResult.physical_name,
-      logo: `https://cdn.usechow.com/logos/${projectQueryResult.key}.${ext.ext}`,
+      logo: `https://cdn.usechow.com/${logo.path}`,
       admins: adminsList,
     };
 
@@ -201,13 +204,20 @@ export class ProjectsService {
     // removes admins relation to the project
     await this.databaseService
       .connection(constants.database.tables.main.project_admins)
-      .delete()
+      .del()
       .where({ project_id: id });
 
     // removes the project
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .del()
+      .where({ id })
+      .returning('*');
+
+    // removes logo
     await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .delete()
-      .where({ id });
+      .connection(constants.database.tables.main.logos)
+      .del()
+      .where({ id: project.logo_id });
   }
 }

@@ -121,11 +121,13 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     if (!project) return false;
 
-    console.log(project);
-    this.getTenant(id).destroy();
-    this._tenants.delete(id);
-    console.log(project);
-    await this._connection.raw(`DROP DATABASE "${project.key}"`);
+    try {
+      this.getTenant(id).destroy();
+      this._tenants.delete(id);
+      await this._connection.raw(`DROP DATABASE "${project.key}"`);
+    } catch (err) {
+      return false;
+    }
     return true;
   }
 
