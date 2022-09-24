@@ -83,7 +83,7 @@ export class ProjectsService {
         databaseName,
       );
 
-      if (!this.mediaService.fileUpload(logo, path)) {
+      if (!this.mediaService.uploadFile(logo, path)) {
         throw new InternalServerErrorException('Unknow error!');
       }
 
