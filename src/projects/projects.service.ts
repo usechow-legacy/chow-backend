@@ -215,9 +215,12 @@ export class ProjectsService {
       .returning('*');
 
     // removes logo
-    await this.databaseService
+    const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
       .del()
-      .where({ id: project.logo_id });
+      .where({ id: project.logo_id })
+      .returning('*');
+
+    this.mediaService.removeFile(logo.path);
   }
 }
