@@ -177,14 +177,57 @@ export class ProjectsService {
    * @param updateProjectDto Update data
    * @returns Updated project
    */
-  async update(id: number, updateProjectDto: UpdateProjectDto) {
-    const updatedProject = await this.databaseService
+  async update(
+    id: number,
+    updateProjectDto: UpdateProjectDto,
+    logo: Express.Multer.File,
+  ) {
+    const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ id })
       .update(updateProjectDto)
       .returning('*');
 
-    return updatedProject[0];
+    const [oldLogo] = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .select('*')
+      .where({ id: updatedProject.logo_id });
+
+    let path = oldLogo.path;
+    if (logo) {
+      const ts = new Date().getTime().toString(16);
+      const filename = `${ts}-${logo.originalname}`;
+      path = `logos/${filename}`;
+
+      this.mediaService.uploadFile(logo, path);
+      if (oldLogo) {
+        this.mediaService.removeFile(oldLogo.path);
+
+        await this.databaseService
+          .connection(constants.database.tables.main.logos)
+          .where({ id: oldLogo.id })
+          .update({
+            name: filename.split('-').slice(1).join(''),
+            path,
+          });
+      } else {
+        await this.databaseService
+          .connection(constants.database.tables.main.logos)
+          .insert({
+            name: filename.split('-').slice(1).join(''),
+            path,
+          });
+      }
+    }
+
+    const project = {
+      id: updatedProject.id,
+      logical_name: updatedProject.logical_name,
+      physical_name: updatedProject.physical_name,
+      logo: `https://cdn.usechow.com/${path}`,
+    };
+
+    return project;
   }
 
   /**

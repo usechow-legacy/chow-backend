@@ -53,13 +53,15 @@ export class ProjectsController {
   }
 
   @Patch(':projectId')
+  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
+    @UploadedFile() logo: Express.Multer.File,
     @Param('projectId') id: string,
     @Body() updateProjectDto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(+id, updateProjectDto);
+    return this.projectsService.update(+id, updateProjectDto, logo);
   }
 
   @Delete(':projectId')
