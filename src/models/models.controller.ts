@@ -34,7 +34,7 @@ export class ModelsController {
     const { projectId } = params;
     const model = Model.fromJson(dto as any);
 
-    return this.modelService.create(Number.parseInt(projectId), model);
+    return this.modelService.create(+projectId, model);
   }
 
   @Get()
@@ -43,7 +43,7 @@ export class ModelsController {
   findAll(@Param() params: { projectId: string }) {
     const { projectId }: { projectId: string } = params;
 
-    return this.modelService.findAll(Number.parseInt(projectId));
+    return this.modelService.findAll(+projectId);
   }
 
   @Get(':physicalName')
@@ -54,7 +54,7 @@ export class ModelsController {
       projectId,
       physicalName,
     }: { projectId: string; physicalName: string } = params;
-    return this.modelService.findOne(Number.parseInt(projectId), physicalName);
+    return this.modelService.findOne(+projectId, physicalName);
   }
 
   @Patch(':physicalName')
@@ -66,11 +66,7 @@ export class ModelsController {
   ) {
     const { projectId, physicalName } = params;
 
-    return this.modelService.update(
-      Number.parseInt(projectId),
-      physicalName,
-      updateModelDto,
-    );
+    return this.modelService.update(+projectId, physicalName, updateModelDto);
   }
 
   @Delete(':physicalName')
@@ -79,7 +75,7 @@ export class ModelsController {
   remove(@Param() params: { projectId: string; physicalName: string }) {
     const { projectId, physicalName } = params;
 
-    return this.modelService.remove(Number.parseInt(projectId), physicalName);
+    return this.modelService.remove(+projectId, physicalName);
   }
 
   @Post(':physicalName/fields')
@@ -92,7 +88,7 @@ export class ModelsController {
     const { projectId, physicalName } = params;
 
     return this.modelService.craeteField(
-      Number.parseInt(projectId),
+      +projectId,
       physicalName,
       ModelField.fromJson(createFieldDto),
     );
@@ -111,10 +107,6 @@ export class ModelsController {
   ) {
     const { projectId, physicalName, fieldName } = params;
 
-    return this.modelService.removeField(
-      Number.parseInt(projectId),
-      physicalName,
-      fieldName,
-    );
+    return this.modelService.removeField(+projectId, physicalName, fieldName);
   }
 }
