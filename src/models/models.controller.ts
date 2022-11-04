@@ -5,6 +5,7 @@ import {
   Body,
   Patch,
   Param,
+  Headers,
   Delete,
   UseGuards,
 } from '@nestjs/common';
@@ -16,25 +17,29 @@ import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
+import { AdminDecorator } from 'src/utils/admin.decorator';
+import { identity } from 'lodash';
 
-@Controller('models/:projectId')
+@Controller('models')
 export class ModelsController {
   constructor(private readonly modelService: ModelsService) {}
 
-  @Get('fields')
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @Get('field_types')
   findFieldTypes() {
     return this.modelService.findFieldTypes();
   }
 
   @Post()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard /*, ProjectsAuthorizationGuard*/)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@Param() params, @Body() dto: CreateModelDto) {
-    const { projectId } = params;
+  create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project,
+    @Body() dto: CreateModelDto,
+  ) {
     const model = Model.fromJson(dto as any);
 
-    return this.modelService.create(+projectId, model);
+    return this.modelService.create(+adminId, project, model);
   }
 
   @Get()

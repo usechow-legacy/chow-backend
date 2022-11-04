@@ -5,6 +5,7 @@ export type ModelType = {
   logicalName?: string;
   physicalName?: string;
   description?: string;
+  sectionId: number;
   fields?: ModelFieldType[];
   createdAt?: string;
   updatedAt?: string;
@@ -15,6 +16,7 @@ export type ModelJsonType = {
   logical_name?: string;
   physical_name?: string;
   description?: string;
+  section_id?: number;
   fields?: ModelFieldType[];
   created_at?: string;
   updated_at?: string;
@@ -25,6 +27,7 @@ export class Model {
   readonly logicalName: string;
   readonly physicalName: string;
   readonly description: string;
+  readonly sectionId: number;
   readonly fields: ModelFieldType[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -34,6 +37,7 @@ export class Model {
     logicalName,
     physicalName,
     description,
+    sectionId,
     fields,
     createdAt,
     updatedAt,
@@ -42,6 +46,7 @@ export class Model {
     this.logicalName = logicalName;
     this.physicalName = physicalName;
     this.description = description;
+    this.sectionId = sectionId;
     this.fields = fields;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
@@ -53,6 +58,7 @@ export class Model {
       logicalName: json.logical_name,
       physicalName: json.physical_name,
       description: json.description,
+      sectionId: json.section_id,
       createdAt: json.created_at,
       updatedAt: json.updated_at,
       fields: !!json.fields && json.fields.map(ModelField.fromJson),
@@ -65,6 +71,7 @@ export class Model {
       logical_name: model.logicalName,
       physical_name: model.physicalName,
       description: model.description,
+      section_id: model.sectionId,
       created_at: model.createdAt,
       updated_at: model.updatedAt,
       fields: !!model.fields

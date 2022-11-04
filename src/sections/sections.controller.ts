@@ -1,10 +1,10 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Headers, Post, UseGuards } from '@nestjs/common';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { CreateSectionDto } from './dto/index';
 import { SectionsService } from './sections.service';
 
-@Controller('sections/:projectId')
+@Controller('sections')
 export class SectionsController {
   constructor(private readonly sectionService: SectionsService) {}
 
@@ -13,10 +13,8 @@ export class SectionsController {
   create(
     @Body() createSectionDto: CreateSectionDto,
     @AdminDecorator('id') adminId: number,
-    @Param() params,
+    @Headers('project') project,
   ) {
-    const { projectId } = params;
-
-    return this.sectionService.create(projectId, createSectionDto, adminId);
+    return this.sectionService.create(project, createSectionDto, adminId);
   }
 }

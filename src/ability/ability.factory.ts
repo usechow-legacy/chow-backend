@@ -9,6 +9,7 @@ import {
 import { Admin } from '../admins/entities';
 import { Project } from '../projects/entities/project.entity';
 import { Media } from 'src/media/entities';
+import { Model } from 'src/models/entities';
 
 export enum Action {
   Manage = 'manage',

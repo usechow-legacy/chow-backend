@@ -1,4 +1,4 @@
-import { Length, IsNotEmpty, IsOptional } from 'class-validator';
+import { Length, IsNotEmpty, IsOptional, IsNumber } from 'class-validator';
 import { CreateFieldDto } from '.';
 
 export class CreateModelDto {
@@ -10,6 +10,9 @@ export class CreateModelDto {
 
   @IsNotEmpty()
   description: string;
+
+  @IsNumber()
+  section_id: number;
 
   @IsOptional()
   fields?: CreateFieldDto[];

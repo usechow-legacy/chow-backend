@@ -60,11 +60,32 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param knex Knex instance
    */
   private async _createInitialTables(knex: Knex) {
+    await knex.schema.createTable('media', (table) => {
+      table.increments('id').primary();
+      table.string('name', 255).notNullable();
+      table.string('path').notNullable().unique();
+      table.string('description', 255).notNullable();
+      table.timestamps(false, true);
+    });
+
+    await knex.schema.createTable('sections', (table) => {
+      table.increments('id').primary();
+      table.string('logical_name', 255).notNullable();
+      table.string('physical_name', 255).notNullable().unique();
+      table.timestamps(false, true);
+    });
+
     await knex.schema.createTable('models', (table) => {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
       table.string('description', 255).notNullable();
+      table.integer('section_id').unsigned().notNullable();
+      table
+        .foreign('section_id')
+        .references('id')
+        .inTable('sections')
+        .onDelete('CASCADE');
       table.timestamps(false, true);
     });
 
@@ -72,24 +93,16 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       table.increments('id').primary();
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable();
-      table.integer('type_id').notNullable();
+      table.integer('type').unsigned().notNullable();
       table.integer('model_id').unsigned().notNullable();
-      table.boolean('required').notNullable().defaultTo(false);
       table
         .foreign('model_id')
         .references('id')
         .inTable('models')
         .onDelete('CASCADE');
+      table.boolean('required').notNullable().defaultTo(false);
       table.timestamps(false, true);
       table.unique(['model_id', 'physical_name']);
-    });
-
-    await knex.schema.createTable('media', (table) => {
-      table.increments('id').primary();
-      table.string('name', 255).notNullable();
-      table.string('path').notNullable().unique();
-      table.string('description', 255).notNullable();
-      table.timestamps(false, true);
     });
   }
 

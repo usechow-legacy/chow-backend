@@ -3,6 +3,7 @@ import {
   NotFoundException,
   Injectable,
   InternalServerErrorException,
+  BadRequestException,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { fieldTypes } from '../constants/fieldTypes';
@@ -18,7 +19,7 @@ import {
 
 @Injectable()
 export class ModelsService {
-  constructor(private database: DatabaseService) {}
+  constructor(private databaseService: DatabaseService) {}
 
   /**
    * Creates a new model.
@@ -27,13 +28,21 @@ export class ModelsService {
    * @returns Created Model schema
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async create(projectId: number, model: ModelType) {
-    const connection = this.database.getTenant(projectId);
+  async create(adminId: number, projectPhysicalName: string, model: ModelType) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+    const [project] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId)
+      .where('projects.physical_name', projectPhysicalName);
+    const connection = this.databaseService.getTenant(project.id);
 
     const exists = await checkIfModelExists(connection, model.physicalName);
-    if (exists) {
-      throw new ConflictException('Model already exists');
-    }
+    if (exists) throw new ConflictException('Model already exists');
 
     try {
       await createModelTable(connection, model);
@@ -52,7 +61,7 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async findAll(projectId: number) {
-    const connection = this.database.getTenant(projectId);
+    const connection = this.databaseService.getTenant(projectId);
     const foundModels = await connection.from('models');
     const models = foundModels.map((model) => Model.fromJson(model));
 
@@ -67,7 +76,7 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async findOne(projectId: number, physicalName: string) {
-    const connection = this.database.getTenant(projectId);
+    const connection = this.databaseService.getTenant(projectId);
 
     //Search model by physic name
     const [model] = await connection
@@ -108,7 +117,7 @@ export class ModelsService {
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
   async remove(projectId: number, physicalName: string) {
-    const connection = this.database.getTenant(projectId);
+    const connection = this.databaseService.getTenant(projectId);
 
     const [model] = await connection
       .from('models')
@@ -140,7 +149,7 @@ export class ModelsService {
     physicalName: string,
     field: ModelField,
   ) {
-    const connection = this.database.getTenant(projectId);
+    const connection = this.databaseService.getTenant(projectId);
     const [model] = await connection
       .from('models')
       .where({ physical_name: physicalName });
@@ -165,7 +174,7 @@ export class ModelsService {
     // Elimino il model_field dalla tabella ( modelId e physicalName )
     // Modifico la tabella per eliminare il campo
 
-    const connection = this.database.getTenant(projectId);
+    const connection = this.databaseService.getTenant(projectId);
 
     const [model] = await connection(
       constants.database.tables.tenant.models,

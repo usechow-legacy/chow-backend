@@ -14,6 +14,7 @@ export default {
       tenant: {
         models: 'models',
         model_fields: 'model_fields',
+        sections: 'sections',
       },
     },
   },
