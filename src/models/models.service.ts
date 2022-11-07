@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { fieldTypes } from '../constants/fieldTypes';
@@ -33,12 +34,16 @@ export class ModelsService {
       throw new BadRequestException([
         'project physical name must be present in the header',
       ]);
+
     const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .select('*')
       .join('project_admins', 'project_admins.project_id', 'projects.id')
       .where('project_admins.admin_id', adminId)
       .where('projects.physical_name', projectPhysicalName);
+
+    if (!project) throw new ForbiddenException();
+
     const connection = this.databaseService.getTenant(project.id);
 
     const exists = await checkIfModelExists(connection, model.physicalName);
@@ -60,8 +65,22 @@ export class ModelsService {
    * @returns All models in database
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async findAll(projectId: number) {
-    const connection = this.databaseService.getTenant(projectId);
+  async findAll(adminId: number, projectPhysicalName: string) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const [project] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId)
+      .where('projects.physical_name', projectPhysicalName);
+
+    if (!project) throw new ForbiddenException();
+
+    const connection = this.databaseService.getTenant(project.id);
     const foundModels = await connection.from('models');
     const models = foundModels.map((model) => Model.fromJson(model));
 

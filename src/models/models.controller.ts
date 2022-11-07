@@ -18,7 +18,6 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
-import { identity } from 'lodash';
 
 @Controller('models')
 export class ModelsController {
@@ -30,7 +29,7 @@ export class ModelsController {
   }
 
   @Post()
-  @UseGuards(AtGuard /*, ProjectsAuthorizationGuard*/)
+  @UseGuards(AtGuard /*ProjectsAuthorizationGuard*/)
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(
     @AdminDecorator('id') adminId: number,
@@ -43,12 +42,10 @@ export class ModelsController {
   }
 
   @Get()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard /*ProjectsAuthorizationGuard */)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@Param() params: { projectId: string }) {
-    const { projectId }: { projectId: string } = params;
-
-    return this.modelService.findAll(+projectId);
+  findAll(@AdminDecorator('id') adminId, @Headers('project') project) {
+    return this.modelService.findAll(+adminId, project);
   }
 
   @Get(':physicalName')

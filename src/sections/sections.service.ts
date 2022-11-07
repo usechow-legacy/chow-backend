@@ -28,11 +28,7 @@ export class SectionsService {
         .where('project_admins.admin_id', adminId)
         .where('projects.physical_name', projectPhysicalName);
 
-      console.log(project);
-
-      if (!project) {
-        throw new ForbiddenException();
-      }
+      if (!project) throw new ForbiddenException();
 
       //TODO connessione alla tabella sections del database del progetto e creare nuova section
       await this.databaseService
