@@ -20,6 +20,7 @@ export class SectionsService {
       throw new BadRequestException([
         'project physical name must be present in the header',
       ]);
+
     try {
       const [project] = await this.databaseService
         .connection(constants.database.tables.main.projects)
@@ -30,14 +31,9 @@ export class SectionsService {
 
       if (!project) throw new ForbiddenException();
 
-      //TODO connessione alla tabella sections del database del progetto e creare nuova section
       await this.databaseService
         .getTenant(project.id)(constants.database.tables.tenant.sections)
         .insert(createSectionDto);
-
-      // await this.databaseService.connection(
-      //   constants.database.tables + project.key +
-      // ).
     } catch (error) {
       console.log({ error });
 

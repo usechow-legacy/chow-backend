@@ -7,9 +7,9 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
-import { fieldTypes } from '../constants/fieldTypes';
+import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { UpdateModelDto } from './dto';
+import { CreateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, ModelField, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
@@ -155,34 +155,92 @@ export class ModelsService {
     return Model.toJson(data);
   }
 
-  /**
-   * Adds a new field to a model
-   *
-   * @param projectId Project id
-   * @param physicalName Model physical name
-   * @param field Field to add
-   * @returns Added field
-   */
-  async craeteField(
-    projectId: number,
-    physicalName: string,
-    field: ModelField,
+  async createField(
+    adminId: number,
+    projectPhysicalName: string,
+    createFieldDto: CreateFieldDto,
   ) {
-    const connection = this.databaseService.getTenant(projectId);
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
-    if (!model) {
-      throw new NotFoundException('Model not found');
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    try {
+      const [project] = await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .select('*')
+        .join('project_admins', 'project_admins.project_id', 'projects.id')
+        .where('project_admins.admin_id', adminId)
+        .where('projects.physical_name', projectPhysicalName);
+
+      if (!project) throw new ForbiddenException();
+
+      const projectDb = this.databaseService.getTenant(project.id);
+      const [model] = await projectDb
+        .from('models')
+        .where({ id: createFieldDto.model_id });
+
+      if (!model) {
+        throw new NotFoundException('Model not found');
+      }
+
+      const [alreadyExistFieldPhysicalName] = await projectDb
+        .from('model_fields')
+        .select('*')
+        .where('physical_name', createFieldDto.physical_name);
+
+      if (alreadyExistFieldPhysicalName)
+        throw new ConflictException('Physical name provided already exists');
+
+      try {
+        getFieldTypeById(+createFieldDto.type_id);
+      } catch (error) {
+        throw error;
+      }
+
+      const {
+        logical_name,
+        physical_name,
+        type_id,
+        model_id,
+        required,
+        default_value,
+      } = createFieldDto;
+
+      await projectDb.from('model_fields').insert({
+        logical_name,
+        physical_name,
+        type: +type_id,
+        model_id,
+        required,
+      });
+
+      const fieldDataType = getFieldTypeById(+type_id);
+
+      let defaultValue = 'NULL';
+
+      if (default_value) defaultValue = default_value;
+
+      // TODO controllare se il deafult value è congruente al tipo di dato
+
+      // TODO fixare ${fieldDataType} nella query in modo che venga riconosciuto da postgres come tipo di dato e non venga stampato nella stringa della query come '[object Object]'
+
+      //console.log('\n\n\n' + fieldDataType + '\n\n\n');
+
+      try {
+        await projectDb.raw(
+          `ALTER TABLE m_${model.physical_name} ADD ${physical_name} integer DEFAULT ${defaultValue};`,
+        );
+      } catch (error) {
+        throw new InternalServerErrorException(error);
+      }
+
+      return;
+    } catch (error) {
+      console.log({ error });
+
+      throw error;
     }
-
-    const insertedField = await insertField(
-      connection,
-      Model.fromJson(model),
-      field,
-    );
-
-    return ModelField.toJson(insertedField);
   }
 
   async removeField(

@@ -29,7 +29,7 @@ export class ModelsController {
   }
 
   @Post()
-  @UseGuards(AtGuard /*ProjectsAuthorizationGuard*/)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(
     @AdminDecorator('id') adminId: number,
@@ -42,7 +42,7 @@ export class ModelsController {
   }
 
   @Get()
-  @UseGuards(AtGuard /*ProjectsAuthorizationGuard */)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(@AdminDecorator('id') adminId, @Headers('project') project) {
     return this.modelService.findAll(+adminId, project);
@@ -80,20 +80,15 @@ export class ModelsController {
     return this.modelService.remove(+projectId, physicalName);
   }
 
-  @Post(':physicalName/fields')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Delete, subject: Project })
-  craeteField(
-    @Param() params: { projectId: string; physicalName: string },
+  @Post('fields')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  createField(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project,
     @Body() createFieldDto: CreateFieldDto,
   ) {
-    const { projectId, physicalName } = params;
-
-    return this.modelService.craeteField(
-      +projectId,
-      physicalName,
-      ModelField.fromJson(createFieldDto),
-    );
+    return this.modelService.createField(+adminId, project, createFieldDto);
   }
 
   @Delete(':physicalName/fields/:fieldName')
