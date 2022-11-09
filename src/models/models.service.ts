@@ -176,6 +176,7 @@ export class ModelsService {
       if (!project) throw new ForbiddenException();
 
       const projectDb = this.databaseService.getTenant(project.id);
+
       const [model] = await projectDb
         .from('models')
         .where({ id: createFieldDto.model_id });
@@ -198,44 +199,46 @@ export class ModelsService {
         throw error;
       }
 
-      const {
-        logical_name,
-        physical_name,
-        type_id,
-        model_id,
-        required,
-        default_value,
-      } = createFieldDto;
+      try {
+        await projectDb.from('model_fields').insert({
+          logical_name: createFieldDto.logical_name,
+          physical_name: createFieldDto.physical_name,
+          type: +createFieldDto.type_id,
+          model_id: createFieldDto.model_id,
+          required: createFieldDto.required,
+        });
+      } catch (error) {
+        throw new InternalServerErrorException();
+      }
 
-      await projectDb.from('model_fields').insert({
-        logical_name,
-        physical_name,
-        type: +type_id,
-        model_id,
-        required,
-      });
+      const fieldTypePhysicalName = getFieldTypeById(
+        +createFieldDto.type_id,
+      ).physicalName;
 
-      const fieldDataType = getFieldTypeById(+type_id);
+      if (!fieldTypePhysicalName)
+        throw new InternalServerErrorException(
+          'field type physicalName is not set',
+        );
 
-      let defaultValue = 'NULL';
-
-      if (default_value) defaultValue = default_value;
-
-      // TODO controllare se il deafult value è congruente al tipo di dato
-
-      // TODO fixare ${fieldDataType} nella query in modo che venga riconosciuto da postgres come tipo di dato e non venga stampato nella stringa della query come '[object Object]'
-
-      //console.log('\n\n\n' + fieldDataType + '\n\n\n');
+      // TODO controllare se il default value è congruente al tipo di dato
+      // TODO convertire fieldTypePhysicalName, se possibile, in un tipo di dato supportato da postgres altrimenti eccezione
 
       try {
         await projectDb.raw(
-          `ALTER TABLE m_${model.physical_name} ADD ${physical_name} integer DEFAULT ${defaultValue};`,
+          `ALTER TABLE m_${model.physical_name} ADD ${
+            createFieldDto.physical_name
+          } ${fieldTypePhysicalName} DEFAULT ${
+            createFieldDto.default_value || 'NULL'
+          };`,
         );
       } catch (error) {
-        throw new InternalServerErrorException(error);
-      }
+        await projectDb
+          .from('model_fields')
+          .delete()
+          .where('physical_name', createFieldDto.physical_name);
 
-      return;
+        throw new InternalServerErrorException();
+      }
     } catch (error) {
       console.log({ error });
 
