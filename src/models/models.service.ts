@@ -211,24 +211,31 @@ export class ModelsService {
         throw new InternalServerErrorException();
       }
 
-      const fieldTypePhysicalName = getFieldTypeById(
+      let fieldTypePhysicalName = getFieldTypeById(
         +createFieldDto.type_id,
       ).physicalName;
+
+      switch (fieldTypePhysicalName) {
+        case 'string':
+          fieldTypePhysicalName = 'text';
+          break;
+        default:
+          break;
+      }
 
       if (!fieldTypePhysicalName)
         throw new InternalServerErrorException(
           'field type physicalName is not set',
         );
 
-      // TODO controllare se il default value è congruente al tipo di dato
-      // TODO convertire fieldTypePhysicalName, se possibile, in un tipo di dato supportato da postgres altrimenti eccezione
-
       try {
         await projectDb.raw(
-          `ALTER TABLE m_${model.physical_name} ADD ${
+          `ALTER TABLE "m_${model.physical_name}" ADD ${
             createFieldDto.physical_name
           } ${fieldTypePhysicalName} DEFAULT ${
-            createFieldDto.default_value || 'NULL'
+            createFieldDto.default_value
+              ? `'${createFieldDto.default_value}'`
+              : 'NULL'
           };`,
         );
       } catch (error) {
