@@ -5,7 +5,7 @@ import { FieldType } from 'src/models/entities';
 export const fieldTypes: FieldType[] = [
   {
     id: 0,
-    physicalName: 'string',
+    physicalName: 'varchar(255)',
     logicalName: 'Testo',
   },
   {

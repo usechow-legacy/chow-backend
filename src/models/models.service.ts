@@ -211,17 +211,9 @@ export class ModelsService {
         throw new InternalServerErrorException();
       }
 
-      let fieldTypePhysicalName = getFieldTypeById(
+      const fieldTypePhysicalName = getFieldTypeById(
         +createFieldDto.type_id,
       ).physicalName;
-
-      switch (fieldTypePhysicalName) {
-        case 'string':
-          fieldTypePhysicalName = 'text';
-          break;
-        default:
-          break;
-      }
 
       if (!fieldTypePhysicalName)
         throw new InternalServerErrorException(
