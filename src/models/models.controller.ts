@@ -72,12 +72,14 @@ export class ModelsController {
   }
 
   @Delete(':physicalName')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(@Param() params: { projectId: string; physicalName: string }) {
-    const { projectId, physicalName } = params;
-
-    return this.modelService.remove(+projectId, physicalName);
+  remove(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project,
+    @Param('physicalName') modelPhysicalName,
+  ) {
+    return this.modelService.remove(+adminId, project, modelPhysicalName);
   }
 
   @Post('fields')

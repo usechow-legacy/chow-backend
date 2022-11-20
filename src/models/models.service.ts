@@ -135,24 +135,45 @@ export class ModelsService {
    * @returns null
    * @author Mandeep Singh <sonomandeep@gmail.com>
    */
-  async remove(projectId: number, physicalName: string) {
-    const connection = this.databaseService.getTenant(projectId);
+  async remove(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
+    const [project] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId)
+      .where('projects.physical_name', projectPhysicalName);
 
-    if (!model) {
-      throw new NotFoundException('Model not found');
+    if (!project) throw new ForbiddenException();
+
+    const connection = this.databaseService.getTenant(project.id);
+
+    const [model] = await connection(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException('Model not found');
+
+    try {
+      await connection.schema.dropTable(`m_${modelPhysicalName}`);
+
+      await connection
+        .from('model_fields')
+        .delete()
+        .where({ model_id: model.id });
+
+      await connection.from('models').delete().where({ id: model.id });
+    } catch (error) {
+      throw new InternalServerErrorException(error);
     }
-
-    await connection(constants.database.tables.tenant.models)
-      .where({ physical_name: physicalName })
-      .del();
-    await connection.schema.dropTable(physicalName);
-
-    const data = Model.fromJson(model);
-    return Model.toJson(data);
   }
 
   async createField(
