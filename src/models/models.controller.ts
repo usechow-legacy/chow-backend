@@ -28,19 +28,6 @@ export class ModelsController {
     return this.modelService.findFieldTypes();
   }
 
-  @Post()
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  create(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project,
-    @Body() dto: CreateModelDto,
-  ) {
-    const model = Model.fromJson(dto as any);
-
-    return this.modelService.create(+adminId, project, model);
-  }
-
   @Get()
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
@@ -57,6 +44,30 @@ export class ModelsController {
       physicalName,
     }: { projectId: string; physicalName: string } = params;
     return this.modelService.findOne(+projectId, physicalName);
+  }
+
+  @Post()
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project,
+    @Body() dto: CreateModelDto,
+  ) {
+    const model = Model.fromJson(dto as any);
+
+    return this.modelService.create(+adminId, project, model);
+  }
+
+  @Post('fields')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  createField(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project,
+    @Body() createFieldDto: CreateFieldDto,
+  ) {
+    return this.modelService.createField(+adminId, project, createFieldDto);
   }
 
   @Patch(':physicalName')
@@ -80,17 +91,6 @@ export class ModelsController {
     @Param('physicalName') modelPhysicalName,
   ) {
     return this.modelService.remove(+adminId, project, modelPhysicalName);
-  }
-
-  @Post('fields')
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project,
-    @Body() createFieldDto: CreateFieldDto,
-  ) {
-    return this.modelService.createField(+adminId, project, createFieldDto);
   }
 
   @Delete(':physicalName/fields/:fieldName')
