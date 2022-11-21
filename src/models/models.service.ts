@@ -186,6 +186,16 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
+    const fieldTypePhysicalName = getFieldTypeById(
+      +createFieldDto.type_id,
+    ).physicalName;
+
+    if (!fieldTypePhysicalName)
+      throw new InternalServerErrorException(
+        'field type physicalName is not set',
+      );
+
+    let field;
     try {
       const [project] = await this.databaseService
         .connection(constants.database.tables.main.projects)
@@ -206,13 +216,19 @@ export class ModelsService {
         throw new NotFoundException('Model not found');
       }
 
-      const [alreadyExistFieldPhysicalName] = await projectDb
+      const alreadyExistFieldPhysicalName = await projectDb
         .from('model_fields')
         .select('*')
         .where('physical_name', createFieldDto.physical_name);
 
-      if (alreadyExistFieldPhysicalName)
-        throw new ConflictException('Physical name provided already exists');
+      // Checks every fields with same physical name
+      for (let i = 0; i < alreadyExistFieldPhysicalName.length; i++) {
+        if (
+          alreadyExistFieldPhysicalName &&
+          alreadyExistFieldPhysicalName[i].model_id == createFieldDto.model_id
+        )
+          throw new ConflictException('Physical name provided already exists');
+      }
 
       try {
         getFieldTypeById(+createFieldDto.type_id);
@@ -221,25 +237,18 @@ export class ModelsService {
       }
 
       try {
-        await projectDb.from('model_fields').insert({
-          logical_name: createFieldDto.logical_name,
-          physical_name: createFieldDto.physical_name,
-          type: +createFieldDto.type_id,
-          model_id: createFieldDto.model_id,
-          required: createFieldDto.required,
-        });
+        [field] = await projectDb(constants.database.tables.tenant.model_fields)
+          .insert({
+            logical_name: createFieldDto.logical_name,
+            physical_name: createFieldDto.physical_name,
+            type: +createFieldDto.type_id,
+            model_id: createFieldDto.model_id,
+            required: createFieldDto.required,
+          })
+          .returning('*');
       } catch (error) {
         throw new InternalServerErrorException();
       }
-
-      const fieldTypePhysicalName = getFieldTypeById(
-        +createFieldDto.type_id,
-      ).physicalName;
-
-      if (!fieldTypePhysicalName)
-        throw new InternalServerErrorException(
-          'field type physicalName is not set',
-        );
 
       try {
         await projectDb.raw(
@@ -264,6 +273,8 @@ export class ModelsService {
 
       throw error;
     }
+
+    return field;
   }
 
   async removeField(
