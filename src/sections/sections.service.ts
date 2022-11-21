@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
@@ -31,6 +32,16 @@ export class SectionsService {
         .where('projects.physical_name', projectPhysicalName);
 
       if (!project) throw new ForbiddenException();
+
+      // Checks if the physical name already exists
+      [section] = await this.databaseService
+        .getTenant(project.id)(constants.database.tables.tenant.sections)
+        .select('*')
+        .where({
+          physical_name: createSectionDto.physical_name,
+        });
+      if (section) throw new ConflictException();
+      ////////////////////////////////////////////
 
       [section] = await this.databaseService
         .getTenant(project.id)(constants.database.tables.tenant.sections)
