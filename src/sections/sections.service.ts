@@ -21,6 +21,7 @@ export class SectionsService {
         'project physical name must be present in the header',
       ]);
 
+    let section;
     try {
       const [project] = await this.databaseService
         .connection(constants.database.tables.main.projects)
@@ -31,15 +32,16 @@ export class SectionsService {
 
       if (!project) throw new ForbiddenException();
 
-      await this.databaseService
+      [section] = await this.databaseService
         .getTenant(project.id)(constants.database.tables.tenant.sections)
-        .insert(createSectionDto);
+        .insert(createSectionDto)
+        .returning('*');
     } catch (error) {
       console.log({ error });
 
       throw error;
     }
 
-    return;
+    return section;
   }
 }
