@@ -291,52 +291,50 @@ export class ModelsService {
     adminId: number,
     projectPhysicalName: string,
     modelPhysicalName: string,
-    fieldName: string,
+    fieldPhysicalName: string,
   ) {
-    throw new Error('Not implemented');
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-    // Elimino il model_field dalla tabella ( modelId e physicalName )
-    // Modifico la tabella per eliminare il campo
+    const [project] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId)
+      .where('projects.physical_name', projectPhysicalName);
 
-    /*
-    const connection = this.databaseService.getTenant(projectId);
+    if (!project) throw new ForbiddenException();
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      physical_name: modelPhysicalName,
-    });
-    if (!model) {
-      throw new NotFoundException('Model not found');
-    }
+    const projectDb = this.databaseService.getTenant(project.id);
 
-    const [foundField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: model.id,
-      physical_name: fieldName,
-    });
-    if (!foundField) {
-      throw new NotFoundException('Field not found');
-    }
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
 
-    try {
-      await connection.schema.alterTable(modelPhysicalName, (table) => {
-        table.dropColumn(fieldName);
-      });
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException('Error removing field');
-    }
+    if (!model) throw new NotFoundException(['Model not found']);
 
-    const [deletedField] = await connection(
+    const [deletedField] = await projectDb(
       constants.database.tables.tenant.model_fields,
     )
-      .where({ model_id: model.id, physical_name: fieldName })
+      .where({ model_id: model.id, physical_name: fieldPhysicalName })
       .del()
       .returning('*');
 
+    if (!deletedField) throw new NotFoundException(['Field not found']);
+
+    try {
+      await projectDb.schema.alterTable(`m_${model.physical_name}`, (table) => {
+        table.dropColumn(fieldPhysicalName);
+      });
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException([
+        'Error removing the column from the table',
+      ]);
+    }
+
     return deletedField;
-    */
   }
 }

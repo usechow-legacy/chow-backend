@@ -96,20 +96,20 @@ export class ModelsController {
     return this.modelService.remove(adminId, project, modelPhysicalName);
   }
 
-  @Delete(':physicalName/fields/:fieldName')
+  @Delete(':physicalName/fields/:fieldPhysicalName')
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
     @AdminDecorator('id') adminId: number,
     @Headers('project') project: string,
     @Param('physicalName') modelPhysicalName: string,
-    @Param('fieldName') fieldName: string,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.modelService.removeField(
       adminId,
       project,
       modelPhysicalName,
-      fieldName,
+      fieldPhysicalName,
     );
   }
 }
