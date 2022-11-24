@@ -32,16 +32,13 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    if (!project) throw new ForbiddenException();
+    if (!projectDb) throw new ForbiddenException();
 
-    const projectDb = this.databaseService.getTenant(project.id);
     const foundModels = await projectDb.from(
       constants.database.tables.tenant.models,
     );
@@ -59,16 +56,12 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    if (!project) throw new ForbiddenException();
-
-    const projectDb = this.databaseService.getTenant(project.id);
+    if (!projectDb) throw new ForbiddenException();
 
     const [model] = await projectDb
       .select('*')
@@ -92,16 +85,12 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    if (!project) throw new ForbiddenException();
-
-    const projectDb = this.databaseService.getTenant(project.id);
+    if (!projectDb) throw new ForbiddenException();
 
     const exists = await checkIfModelExists(projectDb, model.physicalName);
     if (exists) throw new ConflictException('Model already exists');
@@ -155,16 +144,12 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    if (!project) throw new ForbiddenException();
-
-    const projectDb = this.databaseService.getTenant(project.id);
+    if (!projectDb) throw new ForbiddenException();
 
     const [model] = await projectDb(constants.database.tables.tenant.models)
       .select('*')
@@ -207,16 +192,12 @@ export class ModelsService {
 
     let field;
     try {
-      const [project] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .select('*')
-        .join('project_admins', 'project_admins.project_id', 'projects.id')
-        .where('project_admins.admin_id', adminId)
-        .where('projects.physical_name', projectPhysicalName);
+      const projectDb = await this.databaseService.getProjectDb(
+        projectPhysicalName,
+        adminId,
+      );
 
-      if (!project) throw new ForbiddenException();
-
-      const projectDb = this.databaseService.getTenant(project.id);
+      if (!projectDb) throw new ForbiddenException();
 
       const [model] = await projectDb
         .from('models')
@@ -298,16 +279,12 @@ export class ModelsService {
         'project physical name must be present in the header',
       ]);
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    if (!project) throw new ForbiddenException();
-
-    const projectDb = this.databaseService.getTenant(project.id);
+    if (!projectDb) throw new ForbiddenException();
 
     const [model] = await projectDb(constants.database.tables.tenant.models)
       .select('*')
