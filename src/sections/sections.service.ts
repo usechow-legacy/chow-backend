@@ -24,36 +24,37 @@ export class SectionsService {
         'project physical name must be present in the header',
       ]);
 
-    let section;
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [section] = await projectDb(constants.database.tables.tenant.sections)
+      .select('*')
+      .where({
+        physical_name: createSectionDto.physical_name,
+      });
+
+    if (section)
+      throw new ConflictException([
+        'A section with the provided physical name already exists',
+      ]);
+
     try {
-      const [project] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .select('*')
-        .join('project_admins', 'project_admins.project_id', 'projects.id')
-        .where('project_admins.admin_id', adminId)
-        .where('projects.physical_name', projectPhysicalName);
-
-      if (!project) throw new ForbiddenException();
-
-      [section] = await this.databaseService
-        .getTenant(project.id)(constants.database.tables.tenant.sections)
-        .select('*')
-        .where({
-          physical_name: createSectionDto.physical_name,
-        });
-      if (section) throw new ConflictException();
-
-      [section] = await this.databaseService
-        .getTenant(project.id)(constants.database.tables.tenant.sections)
+      const [insertedSection] = await projectDb(
+        constants.database.tables.tenant.sections,
+      )
         .insert(createSectionDto)
         .returning('*');
+
+      return insertedSection;
     } catch (error) {
       console.log({ error });
 
       throw new InternalServerErrorException(error);
     }
-
-    return section;
   }
 
   async remove(
@@ -66,37 +67,29 @@ export class SectionsService {
         'project physical name must be present in the header',
       ]);
 
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [sectionExists] = await projectDb(
+      constants.database.tables.tenant.sections,
+    )
+      .select('*')
+      .where({ id: sectionId });
+
+    if (!sectionExists) throw new NotFoundException(['Section Not Found']);
+
     try {
-      const [project] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .select('*')
-        .join('project_admins', 'project_admins.project_id', 'projects.id')
-        .where('project_admins.admin_id', adminId)
-        .where('projects.physical_name', projectPhysicalName);
-
-      if (!project) throw new ForbiddenException();
-
-      const connection = this.databaseService.getTenant(project.id);
-
-      const [sectionExists] = await connection(
-        constants.database.tables.tenant.sections,
-      )
-        .select('*')
-        .where({ id: sectionId });
-
-      if (!sectionExists) {
-        throw new NotFoundException([
-          'section with the provided id does not exist',
-        ]);
-      }
-
-      const childModelsList = await connection(
+      const childModelsList = await projectDb(
         constants.database.tables.tenant.models,
       )
         .select('*')
         .where({ section_id: sectionId });
 
-      await connection(constants.database.tables.tenant.model_fields)
+      await projectDb(constants.database.tables.tenant.model_fields)
         .delete()
         .whereIn(
           'model_id',
@@ -114,13 +107,18 @@ export class SectionsService {
         dropTablesQuery += `DROP TABLE "${tableName}";`;
       }
 
-      await connection.raw(dropTablesQuery);
+      await projectDb.raw(dropTablesQuery);
 
-      await connection(constants.database.tables.tenant.sections)
-        .delete()
+      const deletedSection = await projectDb(
+        constants.database.tables.tenant.sections,
+      )
         .where({
           id: sectionId,
-        });
+        })
+        .del()
+        .returning('*');
+
+      return deletedSection;
     } catch (error) {
       console.log({ error });
 
