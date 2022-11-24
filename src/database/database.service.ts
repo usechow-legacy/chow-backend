@@ -203,4 +203,21 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     return connectionConfig;
   };
+
+  async getProjectDb(
+    projectPhysicalName: string,
+    adminId: number,
+  ): Promise<Knex> {
+    const [project] = await this.connection(
+      constants.database.tables.main.projects,
+    )
+      .select('*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId)
+      .where('projects.physical_name', projectPhysicalName);
+
+    if (!project) return null;
+
+    return this.getTenant(project.id);
+  }
 }
