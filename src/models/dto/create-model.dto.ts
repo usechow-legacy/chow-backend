@@ -1,5 +1,4 @@
-import { Length, IsNotEmpty, IsOptional, IsNumber } from 'class-validator';
-import { CreateFieldDto } from '.';
+import { Length, IsNotEmpty, IsNumber } from 'class-validator';
 
 export class CreateModelDto {
   @Length(3, 63)
@@ -13,7 +12,4 @@ export class CreateModelDto {
 
   @IsNumber()
   section_id: number;
-
-  @IsOptional()
-  fields?: CreateFieldDto[];
 }
