@@ -118,20 +118,82 @@ export class ModelsService {
     }
   }
 
-  // TODO: implement update
   async update(
     adminId: number,
     projectPhysicalName: string,
     modelPhysicalName: string,
     updateModelDto: UpdateModelDto,
   ) {
-    // const connection = this.database.getTenant(projectId);
-    // const updatedModel = await connection(physicalName)
-    //   .where({ physical_name: physicalName })
-    //   .update(updateModelDto)
-    //   .returning('*');
-    // return updatedModel;
-    throw new Error('Not implemented');
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException('Model not found');
+
+    const modelChanges = {};
+
+    if (updateModelDto.section_id || updateModelDto.section_id == 0) {
+      const [sectionExists] = await projectDb(
+        constants.database.tables.tenant.sections,
+      )
+        .select()
+        .where({ id: updateModelDto.section_id });
+
+      if (!sectionExists)
+        throw new NotFoundException('Section with provided id not found');
+
+      modelChanges['section_id'] = updateModelDto.section_id;
+    }
+
+    if (updateModelDto.physical_name) {
+      const [physicalNameAlredyExists] = await projectDb(
+        constants.database.tables.tenant.models,
+      )
+        .select('*')
+        .where({ physical_name: updateModelDto.physical_name });
+
+      if (physicalNameAlredyExists)
+        throw new ConflictException(
+          'Model with the physical name provided already exists',
+        );
+
+      try {
+        await projectDb.raw(
+          `ALTER TABLE "m_${modelPhysicalName}" RENAME TO "m_${updateModelDto.physical_name}";`,
+        );
+      } catch (error) {
+        throw new InternalServerErrorException({ error });
+      }
+
+      modelChanges['physical_name'] = updateModelDto.physical_name;
+    }
+
+    if (updateModelDto.description)
+      modelChanges['description'] = updateModelDto.description;
+
+    if (updateModelDto.logical_name)
+      modelChanges['logical_name'] = updateModelDto.logical_name;
+
+    const [modelUpdated] = await projectDb(
+      constants.database.tables.tenant.models,
+    )
+      .where({ physical_name: modelPhysicalName })
+      .update({ ...modelChanges })
+      .returning('*');
+
+    return modelUpdated;
   }
 
   async remove(
