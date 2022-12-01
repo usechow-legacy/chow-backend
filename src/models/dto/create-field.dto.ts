@@ -1,4 +1,4 @@
-import { IsNumber, Length } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, Length } from 'class-validator';
 
 export class CreateFieldDto {
   @Length(3, 63)
@@ -9,4 +9,13 @@ export class CreateFieldDto {
 
   @IsNumber()
   type_id: number;
+
+  @IsNumber()
+  model_id: number;
+
+  @IsBoolean()
+  required: boolean;
+
+  @IsOptional()
+  default_value?: any;
 }

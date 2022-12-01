@@ -1,20 +1,25 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { isEmpty } from 'lodash';
 import { v4 } from 'uuid';
 import { DatabaseService } from '../database/database.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
 import constants from '../constants';
+import { Admin } from 'src/admins/entities';
+import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class ProjectsService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
 
   /**
    * Creates a new project.
@@ -22,24 +27,47 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(createProjectDto: CreateProjectDto) {
-    const project = await this.databaseService
+  async create(
+    logo: Express.Multer.File,
+    createProjectDto: CreateProjectDto,
+    adminId: number,
+  ) {
+    if (!logo) throw new BadRequestException(['logo must be present']);
+
+    if (!logo.mimetype.includes('image')) {
+      throw new BadRequestException(['logo must be an image']);
+    }
+
+    const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ physical_name: createProjectDto.physical_name });
 
-    if (project.length > 0) {
+    if (project) {
       throw new ConflictException();
     }
 
     try {
       const databaseName = v4();
 
+      const ts = new Date().getTime().toString(16);
+      const filename = `${ts}-${logo.originalname}`;
+      const path = `logos/${filename}`;
+
+      const [createdLogo] = await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .insert({
+          name: filename.split('-').slice(1).join(''),
+          path,
+        })
+        .returning('*');
+
       const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
-          database_name: databaseName,
+          key: databaseName,
+          logo_id: createdLogo.id,
         })
         .returning('*');
 
@@ -47,14 +75,17 @@ export class ProjectsService {
         .connection(constants.database.tables.main.project_admins)
         .insert({
           project_id: createdProject.id,
-          admin_id: createProjectDto.admin_id,
-        })
-        .returning('*');
+          admin_id: adminId,
+        });
 
       this.databaseService.createProjectDatabase(
         createdProject.id,
         databaseName,
       );
+
+      if (!this.mediaService.uploadFile(logo, path)) {
+        throw new InternalServerErrorException('Unknow error!');
+      }
 
       return createdProject;
     } catch (error) {
@@ -64,6 +95,44 @@ export class ProjectsService {
     }
   }
 
+  async findAll(adminId: number) {
+    const projectsList = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('projects.*')
+      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId);
+
+    // TODO: Add project logo url
+
+    const projects: object[] = [];
+
+    for (const p of projectsList) {
+      const adminsList = await this.databaseService
+        .connection<Admin>(constants.database.tables.main.admins)
+        .select('admins.id', 'admins.firstname', 'admins.lastname')
+        .join('project_admins', 'project_admins.admin_id', 'admins.id')
+        .where('project_admins.project_id', p.id);
+
+      const [logo] = await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .select('logos.path')
+        .join('projects', 'projects.logo_id', 'logos.id');
+
+      // TODO add admin propic url
+      const project = {
+        id: p.id,
+        logical_name: p.logical_name,
+        physical_name: p.physical_name,
+        logo: `https://cdn.usechow.com/${logo.path}`,
+        admins: adminsList,
+      };
+
+      projects.push(project);
+    }
+
+    return projects;
+  }
+
   /**
    * Finds the project with the passed id.
    *
@@ -71,14 +140,32 @@ export class ProjectsService {
    * @returns The found project
    */
   async findOne(id: number) {
-    const projectQueryResult = await this.databaseService
+    const [projectQueryResult] = await this.databaseService
       .connection<Project>('projects')
       .where({ id });
 
-    if (isEmpty(projectQueryResult[0])) {
+    const adminsList = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select('admins.id', 'admins.firstname', 'admins.lastname')
+      .join('project_admins', 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', projectQueryResult.id);
+
+    if (!projectQueryResult) {
       throw new NotFoundException();
     }
-    const project = new Project({ ...projectQueryResult[0] });
+
+    const [logo] = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .select('logos.path')
+      .join('projects', 'projects.logo_id', 'logos.id');
+
+    const project = {
+      id: projectQueryResult.id,
+      logical_name: projectQueryResult.logical_name,
+      physical_name: projectQueryResult.physical_name,
+      logo: `https://cdn.usechow.com/${logo.path}`,
+      admins: adminsList,
+    };
 
     return project;
   }
@@ -90,14 +177,57 @@ export class ProjectsService {
    * @param updateProjectDto Update data
    * @returns Updated project
    */
-  async update(id: number, updateProjectDto: UpdateProjectDto) {
-    const updatedProject = await this.databaseService
+  async update(
+    id: number,
+    updateProjectDto: UpdateProjectDto,
+    logo: Express.Multer.File,
+  ) {
+    const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ id })
       .update(updateProjectDto)
       .returning('*');
 
-    return updatedProject[0];
+    const [oldLogo] = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .select('*')
+      .where({ id: updatedProject.logo_id });
+
+    let path = oldLogo.path;
+    if (logo) {
+      const ts = new Date().getTime().toString(16);
+      const filename = `${ts}-${logo.originalname}`;
+      path = `logos/${filename}`;
+
+      this.mediaService.uploadFile(logo, path);
+      if (oldLogo) {
+        this.mediaService.removeFile(oldLogo.path);
+
+        await this.databaseService
+          .connection(constants.database.tables.main.logos)
+          .where({ id: oldLogo.id })
+          .update({
+            name: filename.split('-').slice(1).join(''),
+            path,
+          });
+      } else {
+        await this.databaseService
+          .connection(constants.database.tables.main.logos)
+          .insert({
+            name: filename.split('-').slice(1).join(''),
+            path,
+          });
+      }
+    }
+
+    const project = {
+      id: updatedProject.id,
+      logical_name: updatedProject.logical_name,
+      physical_name: updatedProject.physical_name,
+      logo: `https://cdn.usechow.com/${path}`,
+    };
+
+    return project;
   }
 
   /**
@@ -107,33 +237,33 @@ export class ProjectsService {
    * @returns No content
    */
   async remove(id: number) {
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .where({ id });
-
-    try {
-      // drops projects database
-      this.databaseService.removeProjectDatabase(
-        project.id,
-        project.database_name,
+    // drops projects database
+    if (!this.databaseService.removeProjectDatabase(id)) {
+      throw new InternalServerErrorException(
+        'Could not delete the project! Retry later...',
       );
-    } catch (error) {
-      console.log({ error });
-      throw new InternalServerErrorException('Error during database drop');
     }
 
     // removes admins relation to the project
     await this.databaseService
       .connection(constants.database.tables.main.project_admins)
-      .delete()
+      .del()
       .where({ project_id: id });
 
     // removes the project
-    await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .delete()
-      .where({ id });
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .del()
+      .where({ id })
+      .returning('*');
 
-    return;
+    // removes logo
+    const [logo] = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .del()
+      .where({ id: project.logo_id })
+      .returning('*');
+
+    this.mediaService.removeFile(logo.path);
   }
 }
