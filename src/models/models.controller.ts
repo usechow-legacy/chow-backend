@@ -5,6 +5,7 @@ import {
   Body,
   Patch,
   Param,
+  Headers,
   Delete,
   UseGuards,
 } from '@nestjs/common';
@@ -16,105 +17,99 @@ import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
+import { AdminDecorator } from 'src/utils/admin.decorator';
 
-@Controller('models/:projectId')
+@Controller('models')
 export class ModelsController {
   constructor(private readonly modelService: ModelsService) {}
 
-  @Get('fields')
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @Get('field_types')
   findFieldTypes() {
     return this.modelService.findFieldTypes();
   }
 
-  @Post()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@Param() params, @Body() dto: CreateModelDto) {
-    const { projectId } = params;
-    const model = Model.fromJson(dto as any);
-
-    return this.modelService.create(Number.parseInt(projectId), model);
-  }
-
   @Get()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@Param() params: { projectId: string }) {
-    const { projectId }: { projectId: string } = params;
-
-    return this.modelService.findAll(Number.parseInt(projectId));
+  findAll(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+  ) {
+    return this.modelService.findAll(adminId, project);
   }
 
   @Get(':physicalName')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(@Param() params) {
-    const {
-      projectId,
-      physicalName,
-    }: { projectId: string; physicalName: string } = params;
-    return this.modelService.findOne(Number.parseInt(projectId), physicalName);
+  findOne(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
+  ) {
+    return this.modelService.findOne(adminId, project, modelPhysicalName);
+  }
+
+  @Post()
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Body() dto: CreateModelDto,
+  ) {
+    const model = Model.fromJson(dto as any);
+
+    return this.modelService.create(adminId, project, model);
+  }
+
+  @Post('fields')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  createField(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Body() dto: CreateFieldDto,
+  ) {
+    return this.modelService.createField(adminId, project, dto);
   }
 
   @Patch(':physicalName')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @Param() params: { projectId: string; physicalName: string },
-    @Body() updateModelDto: UpdateModelDto,
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
+    @Body() dto: UpdateModelDto,
   ) {
-    const { projectId, physicalName } = params;
-
-    return this.modelService.update(
-      Number.parseInt(projectId),
-      physicalName,
-      updateModelDto,
-    );
+    return this.modelService.update(adminId, project, modelPhysicalName, dto);
   }
 
   @Delete(':physicalName')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(@Param() params: { projectId: string; physicalName: string }) {
-    const { projectId, physicalName } = params;
-
-    return this.modelService.remove(Number.parseInt(projectId), physicalName);
-  }
-
-  @Post(':physicalName/fields')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Delete, subject: Project })
-  craeteField(
-    @Param() params: { projectId: string; physicalName: string },
-    @Body() createFieldDto: CreateFieldDto,
+  remove(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
   ) {
-    const { projectId, physicalName } = params;
-
-    return this.modelService.craeteField(
-      Number.parseInt(projectId),
-      physicalName,
-      ModelField.fromJson(createFieldDto),
-    );
+    return this.modelService.remove(adminId, project, modelPhysicalName);
   }
 
-  @Delete(':physicalName/fields/:fieldName')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @Delete(':physicalName/fields/:fieldPhysicalName')
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
-    @Param()
-    params: {
-      projectId: string;
-      physicalName: string;
-      fieldName: string;
-    },
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
-    const { projectId, physicalName, fieldName } = params;
-
     return this.modelService.removeField(
-      Number.parseInt(projectId),
-      physicalName,
-      fieldName,
+      adminId,
+      project,
+      modelPhysicalName,
+      fieldPhysicalName,
     );
   }
 }

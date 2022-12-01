@@ -3,11 +3,13 @@ import {
   NotFoundException,
   Injectable,
   InternalServerErrorException,
+  BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
-import { fieldTypes } from '../constants/fieldTypes';
+import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { UpdateModelDto } from './dto';
+import { CreateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, ModelField, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
@@ -18,199 +20,360 @@ import {
 
 @Injectable()
 export class ModelsService {
-  constructor(private database: DatabaseService) {}
+  constructor(private databaseService: DatabaseService) {}
 
-  /**
-   * Creates a new model.
-   *
-   * @param model Model to add
-   * @returns Created Model schema
-   * @author Mandeep Singh <sonomandeep@gmail.com>
-   */
-  async create(projectId: number, model: ModelType) {
-    const connection = this.database.getTenant(projectId);
+  findFieldTypes(): FieldType[] {
+    return fieldTypes;
+  }
 
-    const exists = await checkIfModelExists(connection, model.physicalName);
-    if (exists) {
-      throw new ConflictException('Model already exists');
+  async findAll(adminId: number, projectPhysicalName: string) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const foundModels = await projectDb.from(
+      constants.database.tables.tenant.models,
+    );
+
+    return foundModels;
+  }
+
+  async findOne(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb
+      .select('*')
+      .from(constants.database.tables.tenant.models)
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) {
+      throw new NotFoundException('Model Not Found');
     }
 
+    const fields = await projectDb
+      .from(constants.database.tables.tenant.model_fields)
+      .where({ model_id: model.id });
+
+    return { ...model, fields };
+  }
+
+  async create(adminId: number, projectPhysicalName: string, model: ModelType) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const exists = await checkIfModelExists(projectDb, model.physicalName);
+    if (exists) throw new ConflictException('Model already exists');
+
+    const [modelExists] = await projectDb(
+      constants.database.tables.tenant.sections,
+    )
+      .select('*')
+      .where({ id: model.sectionId });
+
+    if (!modelExists)
+      throw new NotFoundException([
+        'section with the provided id does not exist',
+      ]);
+
     try {
-      await createModelTable(connection, model);
-      const insertedModel = await insertModel(connection, model);
+      await createModelTable(projectDb, model);
+      const insertedModel = await insertModel(projectDb, model);
 
       return Model.toJson(insertedModel);
+    } catch (error) {
+      console.log(error);
+
+      throw new InternalServerErrorException(error);
+    }
+  }
+
+  async update(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+    updateModelDto: UpdateModelDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException('Model not found');
+
+    const modelChanges = {};
+
+    if (updateModelDto.section_id || updateModelDto.section_id == 0) {
+      const [sectionExists] = await projectDb(
+        constants.database.tables.tenant.sections,
+      )
+        .select()
+        .where({ id: updateModelDto.section_id });
+
+      if (!sectionExists)
+        throw new NotFoundException('Section with provided id not found');
+
+      modelChanges['section_id'] = updateModelDto.section_id;
+    }
+
+    if (updateModelDto.physical_name) {
+      const [physicalNameAlredyExists] = await projectDb(
+        constants.database.tables.tenant.models,
+      )
+        .select('*')
+        .where({ physical_name: updateModelDto.physical_name });
+
+      if (physicalNameAlredyExists)
+        throw new ConflictException(
+          'Model with the physical name provided already exists',
+        );
+
+      try {
+        await projectDb.raw(
+          `ALTER TABLE "m_${modelPhysicalName}" RENAME TO "m_${updateModelDto.physical_name}";`,
+        );
+      } catch (error) {
+        throw new InternalServerErrorException({ error });
+      }
+
+      modelChanges['physical_name'] = updateModelDto.physical_name;
+    }
+
+    if (updateModelDto.description)
+      modelChanges['description'] = updateModelDto.description;
+
+    if (updateModelDto.logical_name)
+      modelChanges['logical_name'] = updateModelDto.logical_name;
+
+    const [modelUpdated] = await projectDb(
+      constants.database.tables.tenant.models,
+    )
+      .where({ physical_name: modelPhysicalName })
+      .update({ ...modelChanges })
+      .returning('*');
+
+    return modelUpdated;
+  }
+
+  async remove(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException('Model not found');
+
+    try {
+      await projectDb.schema.dropTable(`m_${modelPhysicalName}`);
+
+      await projectDb
+        .from('model_fields')
+        .delete()
+        .where({ model_id: model.id });
+
+      await projectDb.from('models').delete().where({ id: model.id });
     } catch (error) {
       throw new InternalServerErrorException(error);
     }
   }
 
-  /**
-   * Searches all models
-   *
-   * @returns All models in database
-   * @author Mandeep Singh <sonomandeep@gmail.com>
-   */
-  async findAll(projectId: number) {
-    const connection = this.database.getTenant(projectId);
-    const foundModels = await connection.from('models');
-    const models = foundModels.map((model) => Model.fromJson(model));
-
-    return models.map((model) => Model.toJson(model));
-  }
-
-  /**
-   * Find one model by physical name
-   *
-   * @param physicalName Table physical name
-   * @returns Table detail
-   * @author Mandeep Singh <sonomandeep@gmail.com>
-   */
-  async findOne(projectId: number, physicalName: string) {
-    const connection = this.database.getTenant(projectId);
-
-    //Search model by physic name
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
-    if (!model) {
-      throw new NotFoundException('Model Not Found');
-    }
-
-    const fields = await connection
-      .from('model_fields')
-      .where({ model_id: model.id });
-
-    const data = Model.fromJson({ ...model, fields });
-    return Model.toJson(data);
-  }
-
-  // TODO: implement update
-  async update(
-    projectId: number,
-    physicalName: string,
-    updateModelDto: UpdateModelDto,
+  async createField(
+    adminId: number,
+    projectPhysicalName: string,
+    createFieldDto: CreateFieldDto,
   ) {
-    // const connection = this.database.getTenant(projectId);
-    // const updatedModel = await connection(physicalName)
-    //   .where({ physical_name: physicalName })
-    //   .update(updateModelDto)
-    //   .returning('*');
-    // return updatedModel;
-    throw new Error('Not implemented');
-  }
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-  /**
-   * Removes a model from database
-   *
-   * @param physicalName Table physical name
-   * @returns null
-   * @author Mandeep Singh <sonomandeep@gmail.com>
-   */
-  async remove(projectId: number, physicalName: string) {
-    const connection = this.database.getTenant(projectId);
+    const fieldTypePhysicalName = getFieldTypeById(
+      +createFieldDto.type_id,
+    ).physicalName;
 
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
+    if (!fieldTypePhysicalName)
+      throw new InternalServerErrorException(
+        'field type physicalName is not set',
+      );
 
-    if (!model) {
-      throw new NotFoundException('Model not found');
+    let field;
+    try {
+      const projectDb = await this.databaseService.getProjectDb(
+        projectPhysicalName,
+        adminId,
+      );
+
+      if (!projectDb) throw new ForbiddenException();
+
+      const [model] = await projectDb
+        .from('models')
+        .where({ id: createFieldDto.model_id });
+
+      if (!model) {
+        throw new NotFoundException('Model not found');
+      }
+
+      const alreadyExistFieldPhysicalName = await projectDb
+        .from('model_fields')
+        .select('*')
+        .where('physical_name', createFieldDto.physical_name);
+
+      // Checks every fields with same physical name
+      for (let i = 0; i < alreadyExistFieldPhysicalName.length; i++) {
+        if (
+          alreadyExistFieldPhysicalName &&
+          alreadyExistFieldPhysicalName[i].model_id == createFieldDto.model_id
+        )
+          throw new ConflictException('Physical name provided already exists');
+      }
+
+      try {
+        getFieldTypeById(+createFieldDto.type_id);
+      } catch (error) {
+        throw error;
+      }
+
+      try {
+        [field] = await projectDb(constants.database.tables.tenant.model_fields)
+          .insert({
+            logical_name: createFieldDto.logical_name,
+            physical_name: createFieldDto.physical_name,
+            type: +createFieldDto.type_id,
+            model_id: createFieldDto.model_id,
+            required: createFieldDto.required,
+          })
+          .returning('*');
+      } catch (error) {
+        throw new InternalServerErrorException();
+      }
+
+      try {
+        await projectDb.raw(
+          `ALTER TABLE "m_${model.physical_name}" ADD ${
+            createFieldDto.physical_name
+          } ${fieldTypePhysicalName} DEFAULT ${
+            createFieldDto.default_value
+              ? `'${createFieldDto.default_value}'`
+              : 'NULL'
+          };`,
+        );
+      } catch (error) {
+        await projectDb
+          .from('model_fields')
+          .delete()
+          .where('physical_name', createFieldDto.physical_name);
+
+        throw new InternalServerErrorException();
+      }
+    } catch (error) {
+      console.log({ error });
+
+      throw error;
     }
 
-    await connection(constants.database.tables.tenant.models)
-      .where({ physical_name: physicalName })
-      .del();
-    await connection.schema.dropTable(physicalName);
-
-    const data = Model.fromJson(model);
-    return Model.toJson(data);
-  }
-
-  /**
-   * Adds a new field to a model
-   *
-   * @param projectId Project id
-   * @param physicalName Model physical name
-   * @param field Field to add
-   * @returns Added field
-   */
-  async craeteField(
-    projectId: number,
-    physicalName: string,
-    field: ModelField,
-  ) {
-    const connection = this.database.getTenant(projectId);
-    const [model] = await connection
-      .from('models')
-      .where({ physical_name: physicalName });
-    if (!model) {
-      throw new NotFoundException('Model not found');
-    }
-
-    const insertedField = await insertField(
-      connection,
-      Model.fromJson(model),
-      field,
-    );
-
-    return ModelField.toJson(insertedField);
+    return field;
   }
 
   async removeField(
-    projectId: number,
-    physicalName: string,
-    fieldName: string,
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+    fieldPhysicalName: string,
   ) {
-    // Elimino il model_field dalla tabella ( modelId e physicalName )
-    // Modifico la tabella per eliminare il campo
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-    const connection = this.database.getTenant(projectId);
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      physical_name: physicalName,
-    });
-    if (!model) {
-      throw new NotFoundException('Model not found');
-    }
+    if (!projectDb) throw new ForbiddenException();
 
-    const [foundField] = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: model.id,
-      physical_name: fieldName,
-    });
-    if (!foundField) {
-      throw new NotFoundException('Field not found');
-    }
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
 
-    try {
-      await connection.schema.alterTable(physicalName, (table) => {
-        table.dropColumn(fieldName);
-      });
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException('Error removing field');
-    }
+    if (!model) throw new NotFoundException(['Model not found']);
 
-    const [deletedField] = await connection(
+    const [deletedField] = await projectDb(
       constants.database.tables.tenant.model_fields,
     )
-      .where({ model_id: model.id, physical_name: fieldName })
+      .where({ model_id: model.id, physical_name: fieldPhysicalName })
       .del()
       .returning('*');
 
-    return deletedField;
-  }
+    if (!deletedField) throw new NotFoundException(['Field not found']);
 
-  /**
-   * Finds all field types
-   *
-   * @returns All field types
-   */
-  findFieldTypes(): FieldType[] {
-    return fieldTypes;
+    try {
+      await projectDb.schema.alterTable(`m_${model.physical_name}`, (table) => {
+        table.dropColumn(fieldPhysicalName);
+      });
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException([
+        'Error removing the column from the table',
+      ]);
+    }
+
+    return deletedField;
   }
 }

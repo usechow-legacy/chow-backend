@@ -21,12 +21,12 @@ export const checkIfModelExists: (
     .select('*')
     .where({ physical_name: modelPhysicalName });
 
-  return alreadyExists;
+  return alreadyExists ? true : false;
 };
 
 export const createModelTable = async (connection: Knex, model: ModelType) => {
   try {
-    await connection.schema.createTable(model.physicalName, (table) => {
+    await connection.schema.createTable(`m_${model.physicalName}`, (table) => {
       table.increments('id');
       table.timestamps(false, true);
     });
@@ -46,6 +46,7 @@ export const insertModel: (
       logical_name: model.logicalName,
       physical_name: model.physicalName,
       description: model.description,
+      section_id: model.sectionId,
     })
     .returning('*');
 
