@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Headers,
   Param,
   Post,
@@ -15,6 +16,15 @@ import { SectionsService } from './sections.service';
 @Controller('sections')
 export class SectionsController {
   constructor(private readonly sectionService: SectionsService) {}
+
+  @Get()
+  @UseGuards(AtGuard)
+  findAll(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+  ) {
+    return this.sectionService.findAll(project, adminId);
+  }
 
   @Post()
   @UseGuards(AtGuard)
