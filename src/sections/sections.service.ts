@@ -14,6 +14,53 @@ import { CreateSectionDto } from './dto';
 export class SectionsService {
   constructor(private databaseService: DatabaseService) {}
 
+  /**
+   * Finds all sections in a project
+   *
+   * @param projectPhysicalName Project Physical Name
+   * @param adminId Admin id
+   * @returns Array of sections with their models
+   */
+  async findAll(projectPhysicalName: string, adminId: number) {
+    if (!projectPhysicalName) {
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+    }
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    try {
+      const models = await projectDb(constants.database.tables.tenant.models);
+      const map = new Map();
+      models.forEach(
+        (model) =>
+          (map[model.section_id] = map[model.section_id]
+            ? [...map[model.section_id], model]
+            : [model]),
+      );
+
+      const sections = await projectDb(
+        constants.database.tables.tenant.sections,
+      );
+
+      const result = sections.map((section) => ({
+        ...section,
+        models: map[section.id],
+      }));
+
+      return result;
+    } catch (error) {
+      console.log({ error });
+      throw new InternalServerErrorException(error);
+    }
+  }
+
   async create(
     projectPhysicalName: string,
     createSectionDto: CreateSectionDto,
