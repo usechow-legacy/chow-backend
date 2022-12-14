@@ -41,6 +41,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         connection: this._getTenantConfig(project.key),
       });
 
+      connection.migrate.latest({
+        extension: 'ts',
+        loadExtensions: ['.ts'],
+        directory: './migrations_projects',
+      });
+
       this._tenants.set(project.id, connection);
     });
   }
@@ -55,58 +61,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Creates initial tables in a project database.
-   *
-   * @param knex Knex instance
-   */
-  private async _createInitialTables(knex: Knex) {
-    await knex.schema.createTable('media', (table) => {
-      table.increments('id').primary();
-      table.string('name', 255).notNullable();
-      table.string('path').notNullable().unique();
-      table.string('description', 255).notNullable();
-      table.timestamps(false, true);
-    });
-
-    await knex.schema.createTable('sections', (table) => {
-      table.increments('id').primary();
-      table.string('logical_name', 255).notNullable();
-      table.string('physical_name', 255).notNullable().unique();
-      table.timestamps(false, true);
-    });
-
-    await knex.schema.createTable('models', (table) => {
-      table.increments('id').primary();
-      table.string('logical_name', 255).notNullable();
-      table.string('physical_name', 255).notNullable().unique();
-      table.string('description', 255).notNullable();
-      table.integer('section_id').unsigned().notNullable();
-      table
-        .foreign('section_id')
-        .references('id')
-        .inTable('sections')
-        .onDelete('CASCADE');
-      table.timestamps(false, true);
-    });
-
-    await knex.schema.createTable('model_fields', (table) => {
-      table.increments('id').primary();
-      table.string('logical_name', 255).notNullable();
-      table.string('physical_name', 255).notNullable();
-      table.integer('type').unsigned().notNullable();
-      table.integer('model_id').unsigned().notNullable();
-      table
-        .foreign('model_id')
-        .references('id')
-        .inTable('models')
-        .onDelete('CASCADE');
-      table.boolean('required').notNullable().defaultTo(false);
-      table.timestamps(false, true);
-      table.unique(['model_id', 'physical_name']);
-    });
-  }
-
-  /**
    * Creates a project database.
    *
    * @param databaseName Database name
@@ -118,7 +72,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connection: this._getTenantConfig(databaseName),
     });
 
-    this._createInitialTables(tenant);
+    tenant.migrate.latest({
+      extension: 'ts',
+      loadExtensions: ['.ts'],
+      directory: './migrations_projects',
+    });
     this._tenants.set(id, tenant);
   }
 
