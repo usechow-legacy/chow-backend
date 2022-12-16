@@ -1,6 +1,4 @@
-import { Knex } from 'knex';
-
-export async function up(knex: Knex): Promise<void> {
+exports.up = function (knex) {
   return knex.schema
     .createTable('media', (table) => {
       table.increments('id').primary();
@@ -44,12 +42,12 @@ export async function up(knex: Knex): Promise<void> {
       table.timestamps(false, true);
       table.unique(['model_id', 'physical_name']);
     });
-}
+};
 
-export async function down(knex: Knex): Promise<void> {
+exports.down = function (knex) {
   return knex.schema
     .dropTable('media')
     .dropTable('sections')
     .dropTable('models')
     .dropTable('model_fields');
-}
+};

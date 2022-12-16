@@ -35,15 +35,15 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       constants.database.tables.main.projects,
     ).select('*');
 
-    projects.forEach((project) => {
+    projects.forEach(async (project) => {
       const connection = knex({
         client: 'pg',
         connection: this._getTenantConfig(project.key),
       });
 
-      connection.migrate.latest({
-        extension: 'ts',
-        loadExtensions: ['.ts'],
+      await connection.migrate.latest({
+        extension: 'js',
+        loadExtensions: ['.js'],
         directory: './migrations_projects',
       });
 
