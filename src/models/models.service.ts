@@ -107,13 +107,15 @@ export class ModelsService {
       ]);
 
     try {
-      await createModelTable(projectDb, model);
-      const insertedModel = await insertModel(projectDb, model);
+      let insertedModel;
+
+      await projectDb.transaction(async (trx) => {
+        await createModelTable(trx, model);
+        insertedModel = await insertModel(trx, model);
+      });
 
       return Model.toJson(insertedModel);
     } catch (error) {
-      console.log(error);
-
       throw new InternalServerErrorException(error);
     }
   }
@@ -169,14 +171,6 @@ export class ModelsService {
           'Model with the physical name provided already exists',
         );
 
-      try {
-        await projectDb.raw(
-          `ALTER TABLE "m_${modelPhysicalName}" RENAME TO "m_${updateModelDto.physical_name}";`,
-        );
-      } catch (error) {
-        throw new InternalServerErrorException({ error });
-      }
-
       modelChanges['physical_name'] = updateModelDto.physical_name;
     }
 
@@ -186,14 +180,26 @@ export class ModelsService {
     if (updateModelDto.logical_name)
       modelChanges['logical_name'] = updateModelDto.logical_name;
 
-    const [modelUpdated] = await projectDb(
-      constants.database.tables.tenant.models,
-    )
-      .where({ physical_name: modelPhysicalName })
-      .update({ ...modelChanges })
-      .returning('*');
+    try {
+      let modelUpdated;
 
-    return modelUpdated;
+      await projectDb.transaction(async (trx) => {
+        if (modelChanges['physical_name']) {
+          await trx.raw(
+            `ALTER TABLE "m_${modelPhysicalName}" RENAME TO "m_${modelChanges['physical_name']}";`,
+          );
+        }
+
+        [modelUpdated] = await trx(constants.database.tables.tenant.models)
+          .where({ physical_name: modelPhysicalName })
+          .update({ ...modelChanges })
+          .returning('*');
+      });
+
+      return modelUpdated;
+    } catch (error) {
+      throw new InternalServerErrorException(error);
+    }
   }
 
   async remove(
@@ -220,14 +226,21 @@ export class ModelsService {
     if (!model) throw new NotFoundException('Model not found');
 
     try {
-      await projectDb.schema.dropTable(`m_${modelPhysicalName}`);
+      let deletedModel;
 
-      await projectDb
-        .from('model_fields')
-        .delete()
-        .where({ model_id: model.id });
+      await projectDb.transaction(async (trx) => {
+        await trx.schema.dropTable(`m_${modelPhysicalName}`);
 
-      await projectDb.from('models').delete().where({ id: model.id });
+        await trx.from('model_fields').delete().where({ model_id: model.id });
+
+        [deletedModel] = await trx
+          .from('models')
+          .delete()
+          .where({ id: model.id })
+          .returning('*');
+      });
+
+      return deletedModel;
     } catch (error) {
       throw new InternalServerErrorException(error);
     }
@@ -252,45 +265,48 @@ export class ModelsService {
         'field type physicalName is not set',
       );
 
-    let field;
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb
+      .from('models')
+      .where({ id: createFieldDto.model_id });
+
+    if (!model) {
+      throw new NotFoundException('Model not found');
+    }
+
+    const alreadyExistFieldPhysicalName = await projectDb
+      .from('model_fields')
+      .select('*')
+      .where('physical_name', createFieldDto.physical_name);
+
+    // Checks every fields with same physical name
+    for (let i = 0; i < alreadyExistFieldPhysicalName.length; i++) {
+      if (
+        alreadyExistFieldPhysicalName &&
+        alreadyExistFieldPhysicalName[i].model_id == createFieldDto.model_id
+      )
+        throw new ConflictException('Physical name provided already exists');
+    }
+
     try {
-      const projectDb = await this.databaseService.getProjectDb(
-        projectPhysicalName,
-        adminId,
-      );
+      getFieldTypeById(+createFieldDto.type_id);
+    } catch (error) {
+      throw error;
+    }
 
-      if (!projectDb) throw new ForbiddenException();
+    try {
+      let createdField;
 
-      const [model] = await projectDb
-        .from('models')
-        .where({ id: createFieldDto.model_id });
-
-      if (!model) {
-        throw new NotFoundException('Model not found');
-      }
-
-      const alreadyExistFieldPhysicalName = await projectDb
-        .from('model_fields')
-        .select('*')
-        .where('physical_name', createFieldDto.physical_name);
-
-      // Checks every fields with same physical name
-      for (let i = 0; i < alreadyExistFieldPhysicalName.length; i++) {
-        if (
-          alreadyExistFieldPhysicalName &&
-          alreadyExistFieldPhysicalName[i].model_id == createFieldDto.model_id
+      await projectDb.transaction(async (trx) => {
+        [createdField] = await trx(
+          constants.database.tables.tenant.model_fields,
         )
-          throw new ConflictException('Physical name provided already exists');
-      }
-
-      try {
-        getFieldTypeById(+createFieldDto.type_id);
-      } catch (error) {
-        throw error;
-      }
-
-      try {
-        [field] = await projectDb(constants.database.tables.tenant.model_fields)
           .insert({
             logical_name: createFieldDto.logical_name,
             physical_name: createFieldDto.physical_name,
@@ -299,12 +315,8 @@ export class ModelsService {
             required: createFieldDto.required,
           })
           .returning('*');
-      } catch (error) {
-        throw new InternalServerErrorException();
-      }
 
-      try {
-        await projectDb.raw(
+        await trx.raw(
           `ALTER TABLE "m_${model.physical_name}" ADD ${
             createFieldDto.physical_name
           } ${fieldTypePhysicalName} DEFAULT ${
@@ -313,21 +325,12 @@ export class ModelsService {
               : 'NULL'
           };`,
         );
-      } catch (error) {
-        await projectDb
-          .from('model_fields')
-          .delete()
-          .where('physical_name', createFieldDto.physical_name);
+      });
 
-        throw new InternalServerErrorException();
-      }
+      return createdField;
     } catch (error) {
-      console.log({ error });
-
-      throw error;
+      throw new InternalServerErrorException(error);
     }
-
-    return field;
   }
 
   async removeField(
@@ -354,26 +357,28 @@ export class ModelsService {
 
     if (!model) throw new NotFoundException(['Model not found']);
 
-    const [deletedField] = await projectDb(
-      constants.database.tables.tenant.model_fields,
-    )
-      .where({ model_id: model.id, physical_name: fieldPhysicalName })
-      .del()
-      .returning('*');
-
-    if (!deletedField) throw new NotFoundException(['Field not found']);
-
     try {
-      await projectDb.schema.alterTable(`m_${model.physical_name}`, (table) => {
-        table.dropColumn(fieldPhysicalName);
-      });
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException([
-        'Error removing the column from the table',
-      ]);
-    }
+      let deletedField;
+      await projectDb.transaction(async (trx) => {
+        [deletedField] = await trx(
+          constants.database.tables.tenant.model_fields,
+        )
+          .where({ model_id: model.id, physical_name: fieldPhysicalName })
+          .del()
+          .returning('*');
 
-    return deletedField;
+        if (!deletedField) throw new NotFoundException(['Field not found']);
+
+        await trx.schema.alterTable(`m_${model.physical_name}`, (table) => {
+          table.dropColumn(fieldPhysicalName);
+        });
+      });
+
+      return deletedField;
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+
+      throw new InternalServerErrorException(error);
+    }
   }
 }
