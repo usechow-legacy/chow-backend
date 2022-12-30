@@ -130,45 +130,46 @@ export class SectionsService {
     if (!sectionExists) throw new NotFoundException(['Section Not Found']);
 
     try {
-      const childModelsList = await projectDb(
-        constants.database.tables.tenant.models,
-      )
-        .select('*')
-        .where({ section_id: sectionId });
+      let deletedSection;
 
-      await projectDb(constants.database.tables.tenant.model_fields)
-        .delete()
-        .whereIn(
-          'model_id',
-          childModelsList.map((model) => {
-            return model.id;
-          }),
-        );
+      await projectDb.transaction(async (trx) => {
+        const childModelsList = await trx(
+          constants.database.tables.tenant.models,
+        )
+          .select('*')
+          .where({ section_id: sectionId });
 
-      const modelTablesNames = childModelsList.map((model) => {
-        return `m_${model.physical_name}`;
+        await trx(constants.database.tables.tenant.model_fields)
+          .delete()
+          .whereIn(
+            'model_id',
+            childModelsList.map((model) => {
+              return model.id;
+            }),
+          );
+
+        const modelTablesNames = childModelsList.map((model) => {
+          return `m_${model.physical_name}`;
+        });
+
+        let dropTablesQuery = ';';
+        for (const tableName of modelTablesNames) {
+          dropTablesQuery += `DROP TABLE "${tableName}";`;
+        }
+
+        await trx.raw(dropTablesQuery);
+
+        deletedSection = await trx(constants.database.tables.tenant.sections)
+          .where({
+            id: sectionId,
+          })
+          .del()
+          .returning('*');
       });
-
-      let dropTablesQuery = ';';
-      for (const tableName of modelTablesNames) {
-        dropTablesQuery += `DROP TABLE "${tableName}";`;
-      }
-
-      await projectDb.raw(dropTablesQuery);
-
-      const deletedSection = await projectDb(
-        constants.database.tables.tenant.sections,
-      )
-        .where({
-          id: sectionId,
-        })
-        .del()
-        .returning('*');
 
       return deletedSection;
     } catch (error) {
       console.log({ error });
-
       throw new InternalServerErrorException(error);
     }
   }
