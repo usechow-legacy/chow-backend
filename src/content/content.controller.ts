@@ -15,6 +15,7 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { ContentService } from './content.service';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
+import { CreateContentDto } from './dto/index';
 
 @Controller('content')
 export class ContentController {
@@ -22,12 +23,29 @@ export class ContentController {
 
   @Get()
   @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadAll, subject: Project })
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(
     @AdminDecorator('id') adminId: number,
     @Headers('project') project: string,
     @Headers('model') model: number,
   ) {
     return this.contentService.findAll(adminId, project, model);
+  }
+
+  @Post()
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Body() createContentDto: CreateContentDto,
+  ) {
+    return this.contentService.create(
+      adminId,
+      project,
+      model,
+      createContentDto,
+    );
   }
 }
