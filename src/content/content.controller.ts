@@ -60,4 +60,16 @@ export class ContentController {
       createContentDto,
     );
   }
+
+  @Delete(':contentId')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  remove(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
+  ) {
+    return this.contentService.remove(adminId, project, model, contentId);
+  }
 }

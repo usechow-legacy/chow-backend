@@ -14,46 +14,6 @@ import { CreateContentDto } from './dto/index';
 export class ContentService {
   constructor(private databaseService: DatabaseService) {}
 
-  async findOne(
-    adminId: number,
-    projectPhysicalName: string,
-    modelId: number,
-    contentId: number,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    if (!modelId)
-      throw new BadRequestException(['model id must be present in the header']);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
-
-    if (!model) throw new NotFoundException(['model not found']);
-
-    const [contentRequested] = await projectDb(
-      `m_${model.physical_name}`,
-    ).where({
-      id: contentId,
-    });
-
-    if (!contentRequested) throw new NotFoundException(['content not found']);
-
-    return contentRequested;
-  }
-
   async findAll(adminId: number, projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
@@ -84,6 +44,46 @@ export class ContentService {
       console.log(error);
       throw new InternalServerErrorException();
     }
+  }
+
+  async findOne(
+    adminId: number,
+    projectPhysicalName: string,
+    modelId: number,
+    contentId: number,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    if (!modelId)
+      throw new BadRequestException(['model id must be present in the header']);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.models,
+    ).where({
+      id: modelId,
+    });
+
+    if (!model) throw new NotFoundException(['model not found']);
+
+    const [requestedContent] = await projectDb(
+      `m_${model.physical_name}`,
+    ).where({
+      id: contentId,
+    });
+
+    if (!requestedContent) throw new NotFoundException(['content not found']);
+
+    return requestedContent;
   }
 
   async create(
@@ -154,5 +154,46 @@ export class ContentService {
       console.log(error);
       throw new InternalServerErrorException();
     }
+  }
+
+  async remove(
+    adminId: number,
+    projectPhysicalName: string,
+    modelId: number,
+    contentId: number,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    if (!modelId)
+      throw new BadRequestException(['model id must be present in the header']);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.models,
+    ).where({
+      id: modelId,
+    });
+
+    if (!model) throw new NotFoundException(['model not found']);
+
+    const [deletedContent] = await projectDb(`m_${model.physical_name}`)
+      .del()
+      .where({
+        id: contentId,
+      })
+      .returning('*');
+
+    if (!deletedContent) throw new NotFoundException(['content not found']);
+
+    return deletedContent;
   }
 }
