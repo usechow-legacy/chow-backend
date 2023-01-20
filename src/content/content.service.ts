@@ -14,6 +14,46 @@ import { CreateContentDto } from './dto/index';
 export class ContentService {
   constructor(private databaseService: DatabaseService) {}
 
+  async findOne(
+    adminId: number,
+    projectPhysicalName: string,
+    modelId: number,
+    contentId: number,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    if (!modelId)
+      throw new BadRequestException(['model id must be present in the header']);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.models,
+    ).where({
+      id: modelId,
+    });
+
+    if (!model) throw new NotFoundException(['model not found']);
+
+    const [contentRequested] = await projectDb(
+      `m_${model.physical_name}`,
+    ).where({
+      id: contentId,
+    });
+
+    if (!contentRequested) throw new NotFoundException(['content not found']);
+
+    return contentRequested;
+  }
+
   async findAll(adminId: number, projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([

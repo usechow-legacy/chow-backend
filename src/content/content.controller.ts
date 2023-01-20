@@ -32,6 +32,18 @@ export class ContentController {
     return this.contentService.findAll(adminId, project, model);
   }
 
+  @Get(':contentId')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findOne(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
+  ) {
+    return this.contentService.findOne(adminId, project, model, contentId);
+  }
+
   @Post()
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
