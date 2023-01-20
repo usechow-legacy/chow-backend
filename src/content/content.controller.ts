@@ -15,7 +15,7 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { ContentService } from './content.service';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
-import { CreateContentDto } from './dto/index';
+import { CreateContentDto, UpdateContentDto } from './dto/index';
 
 @Controller('content')
 export class ContentController {
@@ -58,6 +58,25 @@ export class ContentController {
       project,
       model,
       createContentDto,
+    );
+  }
+
+  @Patch(':contentId')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  update(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
+    @Body() updateContentDto: UpdateContentDto,
+  ) {
+    return this.contentService.update(
+      adminId,
+      project,
+      model,
+      contentId,
+      updateContentDto,
     );
   }
 

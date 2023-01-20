@@ -8,7 +8,7 @@ import {
 import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { CreateContentDto } from './dto/index';
+import { CreateContentDto, UpdateContentDto } from './dto/index';
 
 @Injectable()
 export class ContentService {
@@ -144,8 +144,11 @@ export class ContentService {
       contentRow[fieldName] = createContentDto[fieldName];
     }
 
+    if (!Object.keys(contentRow).length)
+      throw new BadRequestException(['no valid fields provided']);
+
     try {
-      const insertedContent = await projectDb(`m_${model.physical_name}`)
+      const [insertedContent] = await projectDb(`m_${model.physical_name}`)
         .insert(contentRow)
         .returning('*');
 
@@ -154,6 +157,80 @@ export class ContentService {
       console.log(error);
       throw new InternalServerErrorException();
     }
+  }
+
+  async update(
+    adminId: number,
+    projectPhysicalName: string,
+    modelId: number,
+    contentId: number,
+    updateContentDto: UpdateContentDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    if (!modelId)
+      throw new BadRequestException(['model id must be present in the header']);
+
+    if (!contentId)
+      throw new BadRequestException([
+        'content id must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.models,
+    ).where({
+      id: modelId,
+    });
+
+    if (!model) throw new NotFoundException(['model not found']);
+
+    const modelFields = await projectDb(
+      constants.database.tables.tenant.model_fields,
+    ).where({
+      model_id: modelId,
+    });
+
+    const contentRow = {};
+
+    for (const field of modelFields) {
+      const fieldName = field.physical_name;
+
+      if (!(fieldName in updateContentDto)) continue;
+
+      const fieldType = getFieldTypeById(+field.type);
+
+      if (typeof updateContentDto[fieldName] !== fieldType.jsVarType)
+        throw new BadRequestException([
+          `${fieldName} data-type must be '${
+            fieldType.jsVarType
+          }', not '${typeof updateContentDto[fieldName]}'`,
+        ]);
+
+      contentRow[fieldName] = updateContentDto[fieldName];
+    }
+
+    if (!Object.keys(contentRow).length)
+      throw new BadRequestException(['no valid fields provided']);
+
+    const [updatedContent] = await projectDb(`m_${model.physical_name}`)
+      .update(contentRow)
+      .where({ id: contentId })
+      .returning('*');
+
+    if (!updatedContent)
+      throw new NotFoundException(['content to be updated not found']);
+
+    return updatedContent;
   }
 
   async remove(
