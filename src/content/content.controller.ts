@@ -6,92 +6,89 @@ import {
   Patch,
   Param,
   Delete,
+  Headers,
   UseGuards,
 } from '@nestjs/common';
 import { Action } from '../ability/ability.factory';
 import { Project } from '../projects/entities/project.entity';
 import { CheckAbilities } from '../ability/abilities.decorator';
-import { ProjectsAuthorizationGuard } from '../projects/guards';
 import { ContentService } from './content.service';
-import { CreateContentDto, UpdateContentDto } from './dto';
 import { AtGuard } from 'src/auth/guards';
+import { AdminDecorator } from 'src/utils/admin.decorator';
+import { CreateContentDto, UpdateContentDto } from './dto/index';
 
-@Controller('content/:projectId/:physicalName')
+@Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
+  @Get()
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findAll(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+  ) {
+    return this.contentService.findAll(adminId, project, model);
+  }
+
+  @Get(':contentId')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  findOne(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
+  ) {
+    return this.contentService.findOne(adminId, project, model, contentId);
+  }
+
   @Post()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   create(
-    @Param() params: { projectId: string; physicalName: string },
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
     @Body() createContentDto: CreateContentDto,
   ) {
-    const { projectId, physicalName } = params;
-
     return this.contentService.create(
-      Number.parseInt(projectId),
-      physicalName,
+      adminId,
+      project,
+      model,
       createContentDto,
     );
   }
 
-  @Get()
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @Patch(':contentId')
+  @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@Param() params: { projectId: string; physicalName: string }) {
-    const { projectId, physicalName } = params;
-
-    return this.contentService.findAll(
-      Number.parseInt(projectId),
-      physicalName,
-    );
-  }
-
-  @Get(':id')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(
-    @Param() params: { projectId: string; physicalName: string; id: string },
-  ) {
-    const { projectId, physicalName, id } = params;
-
-    return this.contentService.findOne(
-      Number.parseInt(projectId),
-      physicalName,
-      Number.parseInt(id),
-    );
-  }
-
-  @Patch(':id')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @Param() params: { projectId: string; physicalName: string; id: string },
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
     @Body() updateContentDto: UpdateContentDto,
   ) {
-    const { projectId, physicalName, id } = params;
-
     return this.contentService.update(
-      Number.parseInt(projectId),
-      physicalName,
-      Number.parseInt(id),
+      adminId,
+      project,
+      model,
+      contentId,
       updateContentDto,
     );
   }
 
-  @Delete(':id')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
+  @Delete(':contentId')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   remove(
-    @Param() params: { projectId: string; physicalName: string; id: string },
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Headers('model') model: number,
+    @Param('contentId') contentId: number,
   ) {
-    const { projectId, physicalName, id } = params;
-
-    return this.contentService.remove(
-      Number.parseInt(projectId),
-      physicalName,
-      Number.parseInt(id),
-    );
+    return this.contentService.remove(adminId, project, model, contentId);
   }
 }
