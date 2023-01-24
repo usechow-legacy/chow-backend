@@ -12,7 +12,6 @@ import {
 import { ModelsService } from './models.service';
 import { Model, ModelField } from './entities';
 import { CreateFieldDto, CreateModelDto, UpdateModelDto } from './dto';
-import { ProjectsAuthorizationGuard } from '../projects/guards';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
