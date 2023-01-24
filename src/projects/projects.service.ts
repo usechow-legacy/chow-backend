@@ -133,26 +133,20 @@ export class ProjectsService {
     return projects;
   }
 
-  /**
-   * Finds the project with the passed id.
-   *
-   * @param id The project id
-   * @returns The found project
-   */
-  async findOne(id: number) {
+  async findOne(projectPhysicalName: string) {
     const [projectQueryResult] = await this.databaseService
-      .connection<Project>('projects')
-      .where({ id });
+      .connection<Project>(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!projectQueryResult) {
+      throw new NotFoundException(['project not found']);
+    }
 
     const adminsList = await this.databaseService
       .connection<Admin>(constants.database.tables.main.admins)
       .select('admins.id', 'admins.firstname', 'admins.lastname')
       .join('project_admins', 'project_admins.admin_id', 'admins.id')
       .where('project_admins.project_id', projectQueryResult.id);
-
-    if (!projectQueryResult) {
-      throw new NotFoundException();
-    }
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
@@ -170,21 +164,14 @@ export class ProjectsService {
     return project;
   }
 
-  /**
-   * Updates a project by id, at least one property must be updated.
-   *
-   * @param id The project id
-   * @param updateProjectDto Update data
-   * @returns Updated project
-   */
   async update(
-    id: number,
+    projectPhysicalName: string,
     updateProjectDto: UpdateProjectDto,
     logo: Express.Multer.File,
   ) {
     const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
-      .where({ id })
+      .where({ physical_name: projectPhysicalName })
       .update(updateProjectDto)
       .returning('*');
 
@@ -230,13 +217,15 @@ export class ProjectsService {
     return project;
   }
 
-  /**
-   * Deletes a project.
-   *
-   * @param id The project id
-   * @returns No content
-   */
-  async remove(id: number) {
+  async remove(projectPhysicalName: string) {
+    const [projectFound] = await this.databaseService
+      .connection(constants.database.tables.main.project_admins)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!projectFound) throw new NotFoundException(['project not found']);
+
+    const id = projectFound.id;
+
     // drops projects database
     if (!this.databaseService.removeProjectDatabase(id)) {
       throw new InternalServerErrorException(
