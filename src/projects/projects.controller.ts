@@ -45,30 +45,34 @@ export class ProjectsController {
     return this.projectsService.findAll(adminId);
   }
 
-  @Get(':projectId')
+  @Get(':projectPhysicalName')
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(@Param('projectId') id: number) {
-    return this.projectsService.findOne(+id);
+  findOne(@Param('projectPhysicalName') projectPhysicalName: string) {
+    return this.projectsService.findOne(projectPhysicalName);
   }
 
-  @Patch(':projectId')
+  @Patch(':projectPhysicalName')
   @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
     @UploadedFile() logo: Express.Multer.File,
-    @Param('projectId') id: string,
+    @Param('projectPhysicalName') projectPhysicalName: string,
     @Body() updateProjectDto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(+id, updateProjectDto, logo);
+    return this.projectsService.update(
+      projectPhysicalName,
+      updateProjectDto,
+      logo,
+    );
   }
 
-  @Delete(':projectId')
+  @Delete(':projectPhysicalName')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
-  remove(@Param('projectId') id: string) {
-    return this.projectsService.remove(+id);
+  remove(@Param('projectPhysicalName') projectPhysicalName: string) {
+    return this.projectsService.remove(projectPhysicalName);
   }
 }
