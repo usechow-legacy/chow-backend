@@ -2,6 +2,7 @@ export type FieldType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
+  jsVarType?: string;
   createdAt?: string;
   updatedAt?: string;
 };

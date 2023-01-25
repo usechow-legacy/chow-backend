@@ -35,13 +35,17 @@ export class ProjectsAuthorizationGuard implements CanActivate {
     // admin with his projects
     const admin = new Admin({
       id: user.id,
-      projects: projectsQueryResult.map((element) => element.project_id),
+      projects: projectsQueryResult.map((element) => element.physical_name),
     });
 
     // project from params
     const project = new Project({
-      id: parseInt(context.switchToHttp().getRequest().params['projectId']),
+      physical_name: context.switchToHttp().getRequest().params[
+        'projectPhysicalName'
+      ],
     });
+
+    console.log(project);
 
     const ability = this.caslAbilityFactory.defineAbility({ admin });
 
