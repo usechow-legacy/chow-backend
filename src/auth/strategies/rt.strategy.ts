@@ -27,10 +27,11 @@ export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
     const refresh_token = req.headers['authorization'].split(' ')[1];
 
     const [result] = await this.database
-      .connection(constants.database.tables.main.admins)
+      .connection(constants.database.tables.main.tokens)
       .select('token')
       .where({
-        id: payload.sub,
+        admin_id: payload.sub,
+        client_id: payload.client_id,
       });
     if (!result) return null;
     const savedToken: string = result.token;
@@ -46,7 +47,7 @@ export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
     const admin = new Admin({
       id: payload.sub,
       email: payload.email,
-      token: refresh_token,
+      client_id: payload.client_id,
     });
 
     return admin;
