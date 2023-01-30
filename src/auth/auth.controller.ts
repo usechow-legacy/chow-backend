@@ -51,7 +51,7 @@ export class AuthController {
   @UseGuards(AtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   logout(@AdminDecorator() admin: Admin) {
-    return this.authService.logout(admin.id);
+    return this.authService.logout(admin.id, admin.client_id);
   }
 
   @Post('refresh')

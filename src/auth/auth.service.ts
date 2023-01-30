@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -20,6 +21,7 @@ import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { MailService } from 'src/mail/mail.service';
+import { v4 } from 'uuid';
 
 @Injectable()
 export class AuthService {
@@ -104,18 +106,19 @@ export class AuthService {
       throw new UnauthorizedException('WRONG_CREDENTIALS');
     }
 
-    const payload: Payload = { sub: admin.id, email: admin.email };
+    const client_id = v4();
+    const payload: Payload = { sub: admin.id, email: admin.email, client_id };
     const tokens = this.signTokens(payload);
-    this.updateRefreshToken(admin.id, tokens.refresh_token);
+    this.updateRefreshToken(admin.id, tokens.refresh_token, client_id, true);
 
-    return tokens;
+    return { ...tokens };
   }
 
-  async logout(id: number) {
+  async logout(admin_id: number, client_id: string) {
     await this.database
-      .connection(constants.database.tables.main.admins)
-      .update({ token: '' })
-      .where({ id });
+      .connection(constants.database.tables.main.tokens)
+      .del()
+      .where({ admin_id, client_id });
   }
 
   async sendVerifyEmail(email: string) {
@@ -207,9 +210,10 @@ export class AuthService {
       .select('*')
       .where({ email: selectResult.email });
 
-    const payload: Payload = { sub: admin.id, email: admin.email };
+    const client_id = v4();
+    const payload: Payload = { sub: admin.id, email: admin.email, client_id };
     const tokens = this.signTokens(payload);
-    this.updateRefreshToken(admin.id, tokens.refresh_token);
+    this.updateRefreshToken(admin.id, tokens.refresh_token, client_id, true);
 
     const message = `Your email account is now verified.`;
     this.mailService.sendMail(
@@ -218,13 +222,22 @@ export class AuthService {
       message,
     );
 
-    return tokens;
+    return { ...tokens };
   }
 
   // Renew the access and refresh tokens
   async refresh(admin: Admin) {
-    const tokens = this.signTokens({ sub: admin.id, email: admin.email });
-    this.updateRefreshToken(admin.id, tokens.refresh_token);
+    const tokens = this.signTokens({
+      sub: admin.id,
+      email: admin.email,
+      client_id: admin.client_id,
+    });
+    this.updateRefreshToken(
+      admin.id,
+      tokens.refresh_token,
+      admin.client_id,
+      false,
+    );
 
     return tokens;
   }
@@ -243,18 +256,62 @@ export class AuthService {
     return { access_token, refresh_token };
   }
 
-  async updateRefreshToken(id: number, token: string) {
+  /**
+   *
+   * @param id The admin id
+   * @param token The refresh token to save into the db
+   * @param client_id The unique device id
+   * @param insertIfNotFound Allows to insert the new record if it doesn't already exist
+   */
+  async updateRefreshToken(
+    id: number,
+    token: string,
+    client_id: string,
+    insertIfNotFound: boolean,
+  ) {
     const hashedToken = await bcrypt.hash(token.substring(37), 12);
 
     await this.database
-      .connection(constants.database.tables.main.admins)
+      .connection(constants.database.tables.main.tokens)
       .update({
         token: hashedToken,
       })
       .where({
         id,
       });
-    return;
+
+    const [clientFound] = await this.database
+      .connection(constants.database.tables.main.tokens)
+      .where({
+        client_id,
+        admin_id: id,
+      });
+
+    try {
+      if (clientFound) {
+        await this.database
+          .connection(constants.database.tables.main.tokens)
+          .update({
+            token: hashedToken,
+          })
+          .where({
+            client_id,
+            admin_id: id,
+          });
+      } else if (insertIfNotFound) {
+        await this.database
+          .connection(constants.database.tables.main.tokens)
+          .insert({
+            token: hashedToken,
+            admin_id: id,
+            client_id,
+          });
+      } else {
+        throw new UnauthorizedException(['invalid client id']);
+      }
+    } catch (error) {
+      throw new InternalServerErrorException();
+    }
   }
 
   async sendResetPasswordEmail(forgotPasswordDto: ForgotPasswordDto) {
