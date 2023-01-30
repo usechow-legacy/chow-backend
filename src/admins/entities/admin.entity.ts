@@ -7,7 +7,7 @@ export type AdminType = {
   username?: string;
   email?: string;
   hash?: string;
-  token?: string;
+  client_id?: string;
   projects?: Project[];
   created_at?: Date;
   updated_at?: Date;
@@ -20,7 +20,7 @@ export class Admin {
   readonly username: string;
   readonly email: string;
   readonly hash: string;
-  readonly token: string;
+  readonly client_id: string;
   readonly verified: boolean;
   readonly projects: Project[];
   readonly created_at: Date;
@@ -33,7 +33,7 @@ export class Admin {
     username,
     email,
     hash,
-    token,
+    client_id,
     projects,
   }: AdminType) {
     this.id = id;
@@ -42,7 +42,7 @@ export class Admin {
     this.username = username;
     this.email = email;
     this.hash = hash;
-    this.token = token;
+    this.client_id = client_id;
     this.projects = projects;
   }
 }

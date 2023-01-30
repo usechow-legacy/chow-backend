@@ -24,7 +24,7 @@ export class AtStrategy extends PassportStrategy(Strategy, 'jwt-at') {
       .connection(constants.database.tables.main.admins)
       .where({ id: payload.sub });
     if (!result) return null;
-    const admin = new Admin(result);
+    const admin = new Admin({ ...result, client_id: payload.client_id });
 
     return admin;
   }
