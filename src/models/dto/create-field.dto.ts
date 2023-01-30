@@ -7,6 +7,9 @@ export class CreateFieldDto {
   @Length(3, 63)
   physical_name: string;
 
+  @Length(1, 255)
+  description: string;
+
   @IsNumber()
   type_id: number;
 

@@ -293,6 +293,7 @@ export class ModelsService {
           .insert({
             logical_name: createFieldDto.logical_name,
             physical_name: createFieldDto.physical_name,
+            description: createFieldDto.description,
             type: +createFieldDto.type_id,
             model_id: createFieldDto.model_id,
             required: createFieldDto.required,
@@ -312,6 +313,7 @@ export class ModelsService {
 
       return createdField;
     } catch (error) {
+      console.log(error);
       throw new InternalServerErrorException(error);
     }
   }
