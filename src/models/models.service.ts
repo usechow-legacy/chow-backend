@@ -9,7 +9,7 @@ import {
 import constants from 'src/constants';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { CreateFieldDto, UpdateModelDto } from './dto';
+import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
@@ -314,6 +314,66 @@ export class ModelsService {
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException(error);
+    }
+  }
+
+  async updateField(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+    fieldPhysicalName: string,
+    updateFieldDto: UpdateFieldDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException(['Model not found']);
+
+    const [field] = await projectDb(
+      constants.database.tables.tenant.model_fields,
+    )
+      .select('*')
+      .where({ physical_name: fieldPhysicalName });
+
+    if (!field) throw new NotFoundException(['Field not found']);
+
+    const fieldChanges = {};
+
+    if (updateFieldDto.logical_name)
+      fieldChanges['logical_name'] = updateFieldDto.logical_name;
+
+    if (updateFieldDto.description)
+      fieldChanges['description'] = updateFieldDto.description;
+
+    if (!Object.keys(fieldChanges).length)
+      throw new BadRequestException([
+        'At least one valid property must be provided',
+      ]);
+
+    try {
+      const [updatedField] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      )
+        .where({ physical_name: fieldPhysicalName })
+        .update(fieldChanges)
+        .returning('*');
+
+      return updatedField;
+    } catch (error) {
+      throw new InternalServerErrorException([error]);
     }
   }
 

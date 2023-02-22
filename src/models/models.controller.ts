@@ -11,7 +11,12 @@ import {
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
 import { Model, ModelField } from './entities';
-import { CreateFieldDto, CreateModelDto, UpdateModelDto } from './dto';
+import {
+  CreateFieldDto,
+  CreateModelDto,
+  UpdateFieldDto,
+  UpdateModelDto,
+} from './dto';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
@@ -82,6 +87,25 @@ export class ModelsController {
     @Body() dto: UpdateModelDto,
   ) {
     return this.modelService.update(adminId, project, modelPhysicalName, dto);
+  }
+
+  @Patch(':physicalName/fields/:fieldPhysicalName')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  updateField(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
+    @Body() dto: UpdateFieldDto,
+  ) {
+    return this.modelService.updateField(
+      adminId,
+      project,
+      modelPhysicalName,
+      fieldPhysicalName,
+      dto,
+    );
   }
 
   @Delete(':physicalName')
