@@ -11,8 +11,38 @@ export const fieldTypes: FieldType[] = [
   },
   {
     id: 1,
+    physicalName: 'text',
+    logicalName: 'Testo formattato',
+    jsVarType: 'string',
+  },
+  {
+    id: 2,
+    physicalName: 'varchar(255)',
+    logicalName: 'Email',
+    jsVarType: 'string',
+  },
+  {
+    id: 3,
+    physicalName: 'varchar(255)',
+    logicalName: 'Password',
+    jsVarType: 'string',
+  },
+  {
+    id: 4,
     physicalName: 'integer',
     logicalName: 'Numero',
+    jsVarType: 'number',
+  },
+  {
+    id: 5,
+    physicalName: 'integer',
+    logicalName: 'Media',
+    jsVarType: 'number',
+  },
+  {
+    id: 6,
+    physicalName: 'integer',
+    logicalName: 'Relazione',
     jsVarType: 'number',
   },
 ];

@@ -10,12 +10,11 @@ import constants from 'src/constants';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
-import { FieldType, ModelField, Model, ModelType } from './entities';
+import { FieldType, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
   createModelTable,
   insertModel,
-  insertField,
 } from './models.utils';
 
 @Injectable()
