@@ -364,7 +364,9 @@ export class ModelsService {
       ]);
 
     try {
-      const [updatedField] = await projectDb('sddfsg')
+      const [updatedField] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      )
         .where({ physical_name: fieldPhysicalName })
         .update(fieldChanges)
         .returning('*');
