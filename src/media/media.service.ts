@@ -38,15 +38,35 @@ export class MediaService {
     });
   }
 
-  async findOne(adminId: number, mediaId: number) {
-    const [media] = await this.databaseService
-      .connection(constants.database.tables.main.media)
+  async findOne(adminId: number, projectPhysicalName: string, mediaId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    if (!mediaId)
+      throw new BadRequestException(['media id must be present in the param']);
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const [media] = await projectDb(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
       });
 
-    return media;
+    if (!media) throw new NotFoundException(['media not found']);
+
+    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+
+    return { media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
   async create(

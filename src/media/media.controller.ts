@@ -28,10 +28,13 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Media })
-  findOne(@AdminDecorator() adminId, @Param('id') mediaId: number) {
-    return this.mediaService.findOne(adminId, +mediaId);
+  @UseGuards(AtGuard)
+  findOne(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('id') mediaId: number,
+  ) {
+    return this.mediaService.findOne(adminId, project, +mediaId);
   }
 
   @Post()
