@@ -89,10 +89,7 @@ export class MediaService {
 
     if (!file) throw new BadRequestException(['file must be present']);
 
-    const [projectDetails] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .where({ physical_name: projectPhysicalName });
+    const projectKey = projectDb.client.config.connection.database;
 
     const ts = new Date().getTime().toString(16);
     const resourceName = `${ts}-${file.originalname.replace(
@@ -120,7 +117,7 @@ export class MediaService {
       throw new InternalServerErrorException('Database error');
     }
 
-    const resourcePath = `projects/${projectDetails.key}/${resourceName}`;
+    const resourcePath = `projects/${projectKey}/${resourceName}`;
 
     if (!this.uploadFile(file, resourcePath)) {
       await projectDb(constants.database.tables.tenant.media)
@@ -130,7 +127,10 @@ export class MediaService {
       throw new InternalServerErrorException('Error during file uploading');
     }
 
-    return { url: `https://cdn.usechow.com/${resourcePath}` };
+    return {
+      media: mediaInserted,
+      url: `https://cdn.usechow.com/${resourcePath}`,
+    };
   }
 
   update(adminId: number, mediaId: number, newMediaName: string) {
