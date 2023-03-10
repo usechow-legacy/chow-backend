@@ -3,7 +3,7 @@ exports.up = function (knex) {
     .createTable('media', (table) => {
       table.increments('id').primary();
       table.string('name', 255).notNullable();
-      table.string('path').notNullable().unique();
+      table.string('resource_name').notNullable().unique();
       table.string('description', 255).notNullable();
       table.integer('media_type_id').unsigned().notNullable().defaultTo(1);
       table.timestamps(false, true);
