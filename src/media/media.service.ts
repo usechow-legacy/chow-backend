@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateMediaDto } from './dto';
+import { CreateMediaDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
@@ -133,13 +133,55 @@ export class MediaService {
     };
   }
 
-  update(adminId: number, mediaId: number, newMediaName: string) {
-    return this.databaseService
-      .connection(constants.database.tables.main.media)
+  async update(
+    adminId: number,
+    projectPhysicalName: string,
+    mediaId: number,
+    updateMediaDto: UpdateMediaDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const [media] = await projectDb(constants.database.tables.tenant.media)
+      .select('*')
+      .where({
+        id: mediaId,
+      });
+
+    if (!media) throw new NotFoundException(['media to be updated not found']);
+
+    if (!updateMediaDto.name && !updateMediaDto.description)
+      throw new BadRequestException(['one field must be provided at least']);
+
+    const [mediaUpdated] = await projectDb(
+      constants.database.tables.tenant.media,
+    )
       .update({
-        name: newMediaName,
+        name: updateMediaDto.name ? updateMediaDto.name : undefined,
+        description: updateMediaDto.description
+          ? updateMediaDto.description
+          : undefined,
       })
-      .where({ id: mediaId });
+      .where({ id: mediaId })
+      .returning('*');
+
+    const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
+
+    return {
+      media: mediaUpdated,
+      url: `https://cdn.usechow.com/${resourcePath}`,
+    };
   }
 
   async remove(adminId: number, mediaId: number) {

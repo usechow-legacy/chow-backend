@@ -17,7 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
-import { CreateMediaDto, MediaDto } from 'src/media/dto';
+import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { Media } from './entities';
 import { MediaAuthorizationsGuard } from './guards';
@@ -50,14 +50,14 @@ export class MediaController {
   }
 
   @Patch(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.Update, subject: Media })
+  @UseGuards(AtGuard)
   update(
     @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
     @Param('id') mediaId: number,
-    @Body() mediaDto: MediaDto,
+    @Body() updateMediaDto: UpdateMediaDto,
   ) {
-    return this.mediaService.update(adminId, +mediaId, mediaDto.name);
+    return this.mediaService.update(adminId, project, +mediaId, updateMediaDto);
   }
 
   @Delete(':id')
