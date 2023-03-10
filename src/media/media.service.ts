@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -48,52 +49,68 @@ export class MediaService {
     return media;
   }
 
-  async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
+  async create(
+    adminId: number,
+    projectPhysicalName: string,
+    file: Express.Multer.File,
+    createMediaDto: CreateMediaDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
     if (!file) throw new BadRequestException(['file must be present']);
 
+    const [projectDetails] = await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('*')
+      .where({ physical_name: projectPhysicalName });
+
     const ts = new Date().getTime().toString(16);
-    const key = `test/${ts}-${file.originalname}`;
+    const resourceName = `${ts}-${file.originalname.replace(
+      /[^a-zA-Z0-9_.]/g,
+      '',
+    )}`;
 
-    let type: FileType = FileType.FILE;
-
-    if (file.mimetype.includes(FileType.IMAGE)) {
-      type = FileType.IMAGE;
-    } else if (file.mimetype.includes(FileType.VIDEO)) {
-      type = FileType.VIDEO;
-    } else if (file.mimetype.includes(FileType.PDF)) {
-      type = FileType.PDF;
-    }
-
+    let mediaInserted;
     try {
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
+      const [mediaTypeMatched] = await this.databaseService
+        .connection(constants.database.tables.main.media_types)
+        .select('*')
+        .where({ mimetype: file.mimetype });
+
+      [mediaInserted] = await projectDb(constants.database.tables.tenant.media)
         .insert({
           name: createMediaDto.name,
-          path: key,
-          project_id: createMediaDto.projectId,
-          type,
-        });
-    } catch (err) {
-      console.log(err);
+          resource_name: resourceName,
+          description: createMediaDto.description,
+          media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
+        })
+        .returning('*');
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Database error');
+    }
 
-      // Delete db record
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
+    const resourcePath = `projects/${projectDetails.key}/${resourceName}`;
+
+    if (!this.uploadFile(file, resourcePath)) {
+      await projectDb(constants.database.tables.tenant.media)
         .del()
-        .where({
-          path: key,
-        });
+        .where({ id: mediaInserted.id });
 
-      throw new NotFoundException(
-        `Project with id ${createMediaDto.projectId} not found!`,
-      );
+      throw new InternalServerErrorException('Error during file uploading');
     }
 
-    if (!this.uploadFile(file, key)) {
-      throw new InternalServerErrorException('Unknow error!');
-    }
-
-    return { url: `https://cdn.usechow.com/${key}` };
+    return { url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
   update(adminId: number, mediaId: number, newMediaName: string) {

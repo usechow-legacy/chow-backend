@@ -5,6 +5,7 @@ import {
   Patch,
   Body,
   Param,
+  Headers,
   UseInterceptors,
   UploadedFile,
   Delete,
@@ -33,15 +34,16 @@ export class MediaController {
     return this.mediaService.findOne(adminId, +mediaId);
   }
 
-  // Need to check if admin have access to project
   @Post()
-  @UseInterceptors(FileInterceptor('file'))
   @UseGuards(AtGuard)
+  @UseInterceptors(FileInterceptor('file'))
   create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
     @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(file, mediaDto);
+    return this.mediaService.create(adminId, project, file, mediaDto);
   }
 
   @Patch(':id')
