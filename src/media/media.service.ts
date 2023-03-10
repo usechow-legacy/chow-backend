@@ -119,7 +119,7 @@ export class MediaService {
 
     const resourcePath = `projects/${projectKey}/${resourceName}`;
 
-    if (!this.uploadFile(file, resourcePath)) {
+    if (!(await this.uploadFile(file, resourcePath))) {
       await projectDb(constants.database.tables.tenant.media)
         .del()
         .where({ id: mediaInserted.id });
