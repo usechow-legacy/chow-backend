@@ -61,10 +61,13 @@ export class MediaController {
   }
 
   @Delete(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.Delete, subject: Media })
+  @UseGuards(AtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
-    return this.mediaService.remove(adminId, +mediaId);
+  remove(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('id') mediaId: number,
+  ) {
+    return this.mediaService.remove(adminId, project, +mediaId);
   }
 }

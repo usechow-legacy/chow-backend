@@ -184,28 +184,45 @@ export class MediaService {
     };
   }
 
-  async remove(adminId: number, mediaId: number) {
-    const [media] = await this.databaseService
-      .connection(constants.database.tables.main.media)
-      .select('*')
-      .where({
-        id: mediaId,
-      });
+  async remove(adminId: number, projectPhysicalName: string, mediaId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-    if (!this.removeFile(media.path)) {
-      throw new InternalServerErrorException('Unknow error!');
-    }
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
 
+    if (!projectDb) throw new ForbiddenException();
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    let deletedMedia;
     try {
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
+      [deletedMedia] = await projectDb(constants.database.tables.tenant.media)
         .del()
         .where({
           id: mediaId,
-        });
-    } catch (err) {
-      console.log(err);
+        })
+        .returning('*');
+    } catch (error) {
+      console.log(error);
       throw new InternalServerErrorException();
+    }
+
+    if (!deletedMedia)
+      throw new NotFoundException(['media to be deleted not found']);
+
+    const resourcePath = `projects/${projectKey}/${deletedMedia.resource_name}`;
+
+    if (!(await this.removeFile(resourcePath))) {
+      await projectDb(constants.database.tables.tenant.media).insert(
+        deletedMedia,
+      );
+
+      throw new InternalServerErrorException('Unknow error!');
     }
   }
 
