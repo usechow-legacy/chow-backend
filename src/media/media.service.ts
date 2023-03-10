@@ -197,33 +197,24 @@ export class MediaService {
 
     if (!projectDb) throw new ForbiddenException();
 
+    const [media] = await projectDb(
+      constants.database.tables.tenant.media,
+    ).where({
+          id: mediaId,
+    });
+
+    if (!media) throw new NotFoundException(['media to be deleted not found']);
+
     const projectKey = projectDb.client.config.connection.database;
 
-    let deletedMedia;
-    try {
-      [deletedMedia] = await projectDb(constants.database.tables.tenant.media)
-        .del()
-        .where({
-          id: mediaId,
-        })
-        .returning('*');
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException();
-    }
+    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
 
-    if (!deletedMedia)
-      throw new NotFoundException(['media to be deleted not found']);
+    if (!(await this.removeFile(resourcePath)))
+      throw new InternalServerErrorException('Error during file removing');
 
-    const resourcePath = `projects/${projectKey}/${deletedMedia.resource_name}`;
-
-    if (!(await this.removeFile(resourcePath))) {
-      await projectDb(constants.database.tables.tenant.media).insert(
-        deletedMedia,
-      );
-
-      throw new InternalServerErrorException('Unknow error!');
-    }
+    await projectDb(constants.database.tables.tenant.media).del().where({
+      id: mediaId,
+    });
   }
 
   /**
