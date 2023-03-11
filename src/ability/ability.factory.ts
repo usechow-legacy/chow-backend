@@ -8,7 +8,6 @@ import {
 } from '@casl/ability';
 import { Admin } from '../admins/entities';
 import { Project } from '../projects/entities/project.entity';
-import { Media } from 'src/media/entities';
 import { Model } from 'src/models/entities';
 
 export enum Action {
@@ -20,9 +19,7 @@ export enum Action {
   Delete = 'delete',
 }
 
-export type Subjects = InferSubjects<
-  typeof Admin | typeof Project | typeof Media | 'all'
->;
+export type Subjects = InferSubjects<typeof Admin | typeof Project | 'all'>;
 export type AppAbility = Ability<[Action, Subjects]>;
 
 type AbilityFactoryParams = {
@@ -44,12 +41,6 @@ export class AbilityFactory {
     can(Action.ReadOne, Project, { id: { $in: admin.projects } });
     can(Action.Update, Project, { id: { $in: admin.projects } });
     can(Action.Delete, Project, { id: { $in: admin.projects } });
-
-    // MEDIA
-    can(Action.Create, Media, { project: { $in: admin.projects } });
-    can(Action.ReadOne, Media, { project: { $in: admin.projects } });
-    can(Action.Update, Media, { project: { $in: admin.projects } });
-    can(Action.Delete, Media, { project: { $in: admin.projects } });
 
     return build({
       detectSubjectType: (item) =>

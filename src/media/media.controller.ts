@@ -14,13 +14,10 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CheckAbilities } from 'src/ability/abilities.decorator';
-import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
 import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { Media } from './entities';
-import { MediaAuthorizationsGuard } from './guards';
 import { MediaService } from './media.service';
 
 @Controller('media')
