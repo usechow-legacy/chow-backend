@@ -11,7 +11,10 @@ import { CreateMediaDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
+  DeleteObjectsCommand,
+  DeleteObjectsCommandInput,
   ListObjectsCommand,
+  ObjectIdentifier,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
@@ -275,6 +278,32 @@ export class MediaService {
       return data;
     } catch (error) {
       console.log(error);
+      throw new InternalServerErrorException();
+    }
+  }
+
+  async removeProjectDirectory(projectKey: string) {
+    const res = await this.listFiles(`projects/${projectKey}`);
+
+    if (!res.Contents) return;
+
+    const objects: ObjectIdentifier[] = [];
+    res.Contents.forEach((content) => {
+      const obj: ObjectIdentifier = { Key: content.Key };
+      objects.push(obj);
+    });
+
+    console.log(objects);
+
+    const params: DeleteObjectsCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Delete: { Objects: objects },
+    };
+
+    try {
+      await this.s3.send(new DeleteObjectsCommand(params));
+    } catch (error) {
+      console.log(`AWS S3 remove file exception: ${error}`);
       throw new InternalServerErrorException();
     }
   }
