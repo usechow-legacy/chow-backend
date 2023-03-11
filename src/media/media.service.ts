@@ -123,12 +123,14 @@ export class MediaService {
 
     const resourcePath = `projects/${projectKey}/${resourceName}`;
 
-    if (!(await this.uploadFile(file, resourcePath))) {
+    try {
+      await this.uploadFile(file, resourcePath);
+    } catch (error) {
       await projectDb(constants.database.tables.tenant.media)
         .del()
         .where({ id: mediaInserted.id });
 
-      throw new InternalServerErrorException('Error during file uploading');
+      throw error;
     }
 
     return {
@@ -168,9 +170,9 @@ export class MediaService {
     if (!updateMediaDto.name && !updateMediaDto.description)
       throw new BadRequestException(['one field must be provided at least']);
 
-    const [mediaUpdated] = await projectDb(
-      constants.database.tables.tenant.media,
-    )
+    let mediaUpdated;
+    try {
+      [mediaUpdated] = await projectDb(constants.database.tables.tenant.media)
       .update({
         name: updateMediaDto.name ? updateMediaDto.name : undefined,
         description: updateMediaDto.description
@@ -179,6 +181,10 @@ export class MediaService {
       })
       .where({ id: mediaId })
       .returning('*');
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException();
+    }
 
     const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
 
@@ -213,8 +219,12 @@ export class MediaService {
 
     const resourcePath = `projects/${projectKey}/${media.resource_name}`;
 
-    if (!(await this.removeFile(resourcePath)))
-      throw new InternalServerErrorException('Error during file removing');
+    try {
+    await this.removeFile(resourcePath);
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
 
     await projectDb(constants.database.tables.tenant.media).del().where({
       id: mediaId,
@@ -228,7 +238,7 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async uploadFile(file: Express.Multer.File, path: string): Promise<boolean> {
+  async uploadFile(file: Express.Multer.File, path: string) {
     const params: PutObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Body: file.buffer,
@@ -239,10 +249,9 @@ export class MediaService {
     try {
       await this.s3.send(new PutObjectCommand(params));
     } catch (error) {
-      return false;
+      console.log(`AWS S3 upload file exception: ${error}`);
+      throw new InternalServerErrorException('Error during file uploading');
     }
-
-    return true;
   }
 
   /**
@@ -251,7 +260,7 @@ export class MediaService {
    * @param path File path
    * @example `removeFile('test/file.txt')`
    */
-  async removeFile(path: string): Promise<boolean> {
+  async removeFile(path: string) {
     const params: DeleteObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Key: path,
@@ -260,10 +269,9 @@ export class MediaService {
     try {
       await this.s3.send(new DeleteObjectCommand(params));
     } catch (error) {
-      return false;
+      console.log(`AWS S3 remove file exception: ${error}`);
+      throw new InternalServerErrorException('Error during file removing');
     }
-
-    return true;
   }
 
   private async listFiles(directoryPath?: string) {
