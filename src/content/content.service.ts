@@ -122,6 +122,7 @@ export class ContentService {
     });
 
     const contentRow = {};
+    const relationFields = [];
 
     for (const field of modelFields) {
       const fieldName = field.physical_name;
@@ -142,18 +143,68 @@ export class ContentService {
         ]);
 
       contentRow[fieldName] = createContentDto[fieldName];
+
+      if (fieldType.id === 6)
+        relationFields.push({ id: field.id, name: fieldName });
     }
 
     if (!Object.keys(contentRow).length)
       throw new BadRequestException(['no valid fields provided']);
 
     try {
-      const [insertedContent] = await projectDb(`m_${model.physical_name}`)
-        .insert(contentRow)
-        .returning('*');
+      let insertedContent;
+      await projectDb.transaction(async (trx) => {
+        [insertedContent] = await trx(`m_${model.physical_name}`)
+          .insert(contentRow)
+          .returning('*');
+
+        for (const rf of relationFields) {
+          const id_1 = insertedContent.id;
+          const id_2 = contentRow[rf.name];
+
+          const [rel_def] = await trx(
+            constants.database.tables.tenant.relation_definitions,
+          )
+            .select('id', 'model_2')
+            .where({
+              model_field_id: rf.id,
+            });
+
+          const relation_definition_id = rel_def.id;
+          const model_2 = rel_def.model_2;
+
+          // Check if id_2 exists
+          const [target_model_name] = await trx(
+            constants.database.tables.tenant.models,
+          )
+            .select('physical_name')
+            .where({
+              id: model_2,
+            });
+
+          const [val] = await trx(`m_${target_model_name.physical_name}`)
+            .select('*')
+            .where({
+              id: id_2,
+            });
+
+          if (!val) {
+            throw new NotFoundException([
+              `Content reference not found! (models='${target_model_name.physical_name}, id=${id_2}')`,
+            ]);
+          }
+
+          await trx(constants.database.tables.tenant.relations).insert({
+            id_1,
+            id_2,
+            relation_definition_id,
+          });
+        }
+      });
 
       return insertedContent;
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       console.log(error);
       throw new InternalServerErrorException();
     }
