@@ -42,6 +42,35 @@ export class MediaService {
     });
   }
 
+  async findAll(adminId: number, projectPhysicalName: string) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const mediaCollection = await projectDb(
+      constants.database.tables.tenant.media,
+    );
+
+    const foundMedia = [];
+    mediaCollection.forEach((media) => {
+      const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+      const url = `https://cdn.usechow.com/${resourcePath}`;
+      foundMedia.push({ media, url });
+    });
+
+    return foundMedia;
+  }
+
   async findOne(adminId: number, projectPhysicalName: string, mediaId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([

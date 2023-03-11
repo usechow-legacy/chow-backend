@@ -27,6 +27,15 @@ import { MediaService } from './media.service';
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
+  @Get()
+  @UseGuards(AtGuard)
+  findAll(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+  ) {
+    return this.mediaService.findAll(adminId, project);
+  }
+
   @Get(':id')
   @UseGuards(AtGuard)
   findOne(
