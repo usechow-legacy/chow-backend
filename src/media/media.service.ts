@@ -11,6 +11,7 @@ import { CreateMediaDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
+  ListObjectsCommand,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
@@ -200,7 +201,7 @@ export class MediaService {
     const [media] = await projectDb(
       constants.database.tables.tenant.media,
     ).where({
-          id: mediaId,
+      id: mediaId,
     });
 
     if (!media) throw new NotFoundException(['media to be deleted not found']);
@@ -260,5 +261,21 @@ export class MediaService {
     }
 
     return true;
+  }
+
+  private async listFiles(directoryPath?: string) {
+    const params = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Delimiter: directoryPath ? '/' : undefined,
+      Prefix: directoryPath ? directoryPath + '/' : undefined,
+    };
+
+    try {
+      const data = await this.s3.send(new ListObjectsCommand(params));
+      return data;
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException();
+    }
   }
 }
