@@ -380,6 +380,10 @@ export class ContentService {
 
     if (!deletedContent) throw new NotFoundException(['content not found']);
 
+    await projectDb(constants.database.tables.tenant.relations).del().where({
+      id_1: deletedContent.id,
+    });
+
     return deletedContent;
   }
 }
