@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import { Model, ModelField } from './entities';
+import { Model } from './entities';
 import {
   CreateFieldDto,
   CreateModelDto,

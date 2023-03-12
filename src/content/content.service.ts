@@ -38,8 +38,44 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
+    const modelFields = await projectDb(
+      constants.database.tables.tenant.model_fields,
+    ).where({
+      model_id: modelId,
+    });
+
+    const contents = await projectDb(`m_${model.physical_name}`);
+    for (const field of modelFields) {
+      if (field.type === 6) {
+        for (const c of contents) {
+          const [relation_info] = await projectDb(
+            constants.database.tables.tenant.relations,
+          )
+            .where('relations.id', c[field.physical_name])
+            .join(
+              constants.database.tables.tenant.relation_definitions,
+              'relations.relation_definition_id',
+              'relation_definitions.id',
+            )
+            .join(
+              constants.database.tables.tenant.models,
+              'relation_definitions.model_2',
+              'models.id',
+            );
+
+          const target_model = relation_info.physical_name;
+          const target_content_id = relation_info.id_2;
+          const [target_content] = await projectDb(`m_${target_model}`).where({
+            id: target_content_id,
+          });
+
+          c[field.physical_name] = target_content;
+        }
+      }
+    }
+
     try {
-      return await projectDb(`m_${model.physical_name}`);
+      return contents;
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
@@ -82,6 +118,39 @@ export class ContentService {
     });
 
     if (!requestedContent) throw new NotFoundException(['content not found']);
+
+    const modelFields = await projectDb(
+      constants.database.tables.tenant.model_fields,
+    ).where({
+      model_id: modelId,
+    });
+
+    for (const field of modelFields) {
+      if (field.type === 6) {
+        const [relation_info] = await projectDb(
+          constants.database.tables.tenant.relations,
+        )
+          .where('relations.id', requestedContent[field.physical_name])
+          .join(
+            constants.database.tables.tenant.relation_definitions,
+            'relations.relation_definition_id',
+            'relation_definitions.id',
+          )
+          .join(
+            constants.database.tables.tenant.models,
+            'relation_definitions.model_2',
+            'models.id',
+          );
+
+        const target_model = relation_info.physical_name;
+        const target_content_id = relation_info.id_2;
+        const [target_content] = await projectDb(`m_${target_model}`).where({
+          id: target_content_id,
+        });
+
+        requestedContent[field.physical_name] = target_content;
+      }
+    }
 
     return requestedContent;
   }
