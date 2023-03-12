@@ -38,16 +38,21 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
+    // Get all fields of this model
     const modelFields = await projectDb(
       constants.database.tables.tenant.model_fields,
     ).where({
       model_id: modelId,
     });
+    ////////////////////////////////
 
+    // Get all contents of the model and do changes if needed
     const contents = await projectDb(`m_${model.physical_name}`);
     for (const field of modelFields) {
+      // If this field contains a relation (type 6) get the content linked
       if (field.type === 6) {
         for (const c of contents) {
+          // Get info of the relation
           const [relation_info] = await projectDb(
             constants.database.tables.tenant.relations,
           )
@@ -62,17 +67,29 @@ export class ContentService {
               'relation_definitions.model_2',
               'models.id',
             );
+          ////////////////////////////
 
+          // If a new relation field is inserted and try
+          // to fetch contents, relation_info will be null
+          if (!relation_info) {
+            c[field.physical_name] = null;
+            continue;
+          }
+
+          // Fetch the content
           const target_model = relation_info.physical_name;
           const target_content_id = relation_info.id_2;
           const [target_content] = await projectDb(`m_${target_model}`).where({
             id: target_content_id,
           });
+          ////////////////////
 
+          // Chanche the field content with the respective value
           c[field.physical_name] = target_content;
         }
       }
     }
+    /////////////////////////////////////////////
 
     try {
       return contents;
@@ -141,6 +158,11 @@ export class ContentService {
             'relation_definitions.model_2',
             'models.id',
           );
+
+        if (!relation_info) {
+          requestedContent[field.physical_name] = null;
+          continue;
+        }
 
         const target_model = relation_info.physical_name;
         const target_content_id = relation_info.id_2;
@@ -275,6 +297,8 @@ export class ContentService {
             .update(rf.name, rel.id)
             .where({ id: insertedContent.id })
             .returning('*');
+
+          insertedContent[rf.name] = val;
         }
       });
 
