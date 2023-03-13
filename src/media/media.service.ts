@@ -20,7 +20,6 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import constants from 'src/constants';
-import { FileType } from 'src/utils/file-type.enum';
 
 @Injectable()
 export class MediaService {
@@ -153,7 +152,7 @@ export class MediaService {
     const resourcePath = `projects/${projectKey}/${resourceName}`;
 
     try {
-      await this.uploadFile(file, resourcePath);
+      await this.CDNuploadFile(file, resourcePath);
     } catch (error) {
       await projectDb(constants.database.tables.tenant.media)
         .del()
@@ -202,14 +201,14 @@ export class MediaService {
     let mediaUpdated;
     try {
       [mediaUpdated] = await projectDb(constants.database.tables.tenant.media)
-      .update({
-        name: updateMediaDto.name ? updateMediaDto.name : undefined,
-        description: updateMediaDto.description
-          ? updateMediaDto.description
-          : undefined,
-      })
-      .where({ id: mediaId })
-      .returning('*');
+        .update({
+          name: updateMediaDto.name ? updateMediaDto.name : undefined,
+          description: updateMediaDto.description
+            ? updateMediaDto.description
+            : undefined,
+        })
+        .where({ id: mediaId })
+        .returning('*');
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
@@ -249,7 +248,7 @@ export class MediaService {
     const resourcePath = `projects/${projectKey}/${media.resource_name}`;
 
     try {
-    await this.removeFile(resourcePath);
+      await this.CDNremoveFile(resourcePath);
     } catch (error) {
       console.log(error);
       throw error;
@@ -267,7 +266,7 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async uploadFile(file: Express.Multer.File, path: string) {
+  async CDNuploadFile(file: Express.Multer.File, path: string) {
     const params: PutObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Body: file.buffer,
@@ -289,7 +288,7 @@ export class MediaService {
    * @param path File path
    * @example `removeFile('test/file.txt')`
    */
-  async removeFile(path: string) {
+  async CDNremoveFile(path: string) {
     const params: DeleteObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Key: path,
@@ -303,7 +302,7 @@ export class MediaService {
     }
   }
 
-  private async listFiles(directoryPath?: string) {
+  private async CDNlistFiles(directoryPath?: string) {
     const params = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Delimiter: directoryPath ? '/' : undefined,
@@ -319,8 +318,8 @@ export class MediaService {
     }
   }
 
-  async removeProjectDirectory(projectKey: string) {
-    const res = await this.listFiles(`projects/${projectKey}`);
+  async CDNremoveProjectDir(projectKey: string) {
+    const res = await this.CDNlistFiles(`projects/${projectKey}`);
 
     if (!res.Contents) return;
 

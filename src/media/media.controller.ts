@@ -17,7 +17,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { AtGuard } from 'src/auth/guards';
 import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { AdminDecorator } from 'src/utils/admin.decorator';
-import { Media } from './entities';
 import { MediaService } from './media.service';
 
 @Controller('media')
