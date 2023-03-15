@@ -72,11 +72,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connection: this._getTenantConfig(databaseName),
     });
 
-    tenant.migrate.latest({
-      extension: 'ts',
-      loadExtensions: ['.ts'],
+    await tenant.migrate.latest({
+      extension: 'js',
+      loadExtensions: ['.js'],
       directory: './migrations_projects',
     });
+
     this._tenants.set(id, tenant);
   }
 
