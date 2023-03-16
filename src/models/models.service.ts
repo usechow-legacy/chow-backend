@@ -331,6 +331,12 @@ export class ModelsService {
         }
       });
 
+      if (createFieldDto.type_id === 6)
+        return {
+          ...createdField,
+          relation_model_id: createFieldDto.relation_model_id,
+        };
+
       return createdField;
     } catch (error) {
       console.log(error);
