@@ -64,7 +64,7 @@ export class MediaService {
     mediaCollection.forEach((media) => {
       const resourcePath = `projects/${projectKey}/${media.resource_name}`;
       const url = `https://cdn.usechow.com/${resourcePath}`;
-      foundMedia.push({ media, url });
+      foundMedia.push({ ...media, url });
     });
 
     return foundMedia;
@@ -98,7 +98,7 @@ export class MediaService {
 
     const resourcePath = `projects/${projectKey}/${media.resource_name}`;
 
-    return { media, url: `https://cdn.usechow.com/${resourcePath}` };
+    return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
   async create(
@@ -162,7 +162,7 @@ export class MediaService {
     }
 
     return {
-      media: mediaInserted,
+      ...mediaInserted,
       url: `https://cdn.usechow.com/${resourcePath}`,
     };
   }
@@ -217,7 +217,7 @@ export class MediaService {
     const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
 
     return {
-      media: mediaUpdated,
+      ...mediaUpdated,
       url: `https://cdn.usechow.com/${resourcePath}`,
     };
   }
