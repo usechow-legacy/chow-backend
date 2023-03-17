@@ -10,8 +10,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import { Model, ModelField } from './entities';
-import { CreateFieldDto, CreateModelDto, UpdateModelDto } from './dto';
+import { Model } from './entities';
+import {
+  CreateFieldDto,
+  CreateModelDto,
+  UpdateFieldDto,
+  UpdateModelDto,
+} from './dto';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
@@ -61,6 +66,30 @@ export class ModelsController {
     return this.modelService.create(adminId, project, model);
   }
 
+  /*
+    Default request body:
+    {
+      "logical_name": "Titolo",
+      "physical_name": "titolo",
+      "description": "Titolo dell'articolo",
+      "type_id": 1,
+      "required": true,
+      "model_id": 1
+    }
+
+    Relation (type 6) request body:
+    {
+      "logical_name": "Autore",
+      "physical_name": "autore",
+      "description": "Autore dell'articolo",
+      "type_id": 6,
+      "relation_model_id": 2,
+      "required": true,
+      "model_id": 1
+    }
+
+    'relation_model_id': reference of the target model
+  */
   @Post('fields')
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
@@ -82,6 +111,25 @@ export class ModelsController {
     @Body() dto: UpdateModelDto,
   ) {
     return this.modelService.update(adminId, project, modelPhysicalName, dto);
+  }
+
+  @Patch(':physicalName/fields/:fieldPhysicalName')
+  @UseGuards(AtGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  updateField(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('physicalName') modelPhysicalName: string,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
+    @Body() dto: UpdateFieldDto,
+  ) {
+    return this.modelService.updateField(
+      adminId,
+      project,
+      modelPhysicalName,
+      fieldPhysicalName,
+      dto,
+    );
   }
 
   @Delete(':physicalName')

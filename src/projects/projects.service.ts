@@ -53,6 +53,8 @@ export class ProjectsService {
       const filename = `${ts}-${logo.originalname}`;
       const path = `logos/${filename}`;
 
+      await this.mediaService.CDNuploadFile(logo, path);
+
       const [createdLogo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
         .insert({
@@ -82,10 +84,6 @@ export class ProjectsService {
         createdProject.id,
         databaseName,
       );
-
-      if (!this.mediaService.uploadFile(logo, path)) {
-        throw new InternalServerErrorException('Unknow error!');
-      }
 
       return createdProject;
     } catch (error) {
@@ -186,9 +184,10 @@ export class ProjectsService {
       const filename = `${ts}-${logo.originalname}`;
       path = `logos/${filename}`;
 
-      this.mediaService.uploadFile(logo, path);
+      await this.mediaService.CDNuploadFile(logo, path);
+
       if (oldLogo) {
-        this.mediaService.removeFile(oldLogo.path);
+        await this.mediaService.CDNremoveFile(oldLogo.path);
 
         await this.databaseService
           .connection(constants.database.tables.main.logos)
@@ -219,7 +218,7 @@ export class ProjectsService {
 
   async remove(projectPhysicalName: string) {
     const [projectFound] = await this.databaseService
-      .connection(constants.database.tables.main.project_admins)
+      .connection(constants.database.tables.main.projects)
       .where({ physical_name: projectPhysicalName });
 
     if (!projectFound) throw new NotFoundException(['project not found']);
@@ -253,6 +252,6 @@ export class ProjectsService {
       .where({ id: project.logo_id })
       .returning('*');
 
-    this.mediaService.removeFile(logo.path);
+    await this.mediaService.CDNremoveFile(logo.path);
   }
 }

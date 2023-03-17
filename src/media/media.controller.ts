@@ -5,6 +5,7 @@ import {
   Patch,
   Body,
   Param,
+  Headers,
   UseInterceptors,
   UploadedFile,
   Delete,
@@ -13,53 +14,65 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CheckAbilities } from 'src/ability/abilities.decorator';
-import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
-import { CreateMediaDto, MediaDto } from 'src/media/dto';
+import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { AdminDecorator } from 'src/utils/admin.decorator';
-import { Media } from './entities';
-import { MediaAuthorizationsGuard } from './guards';
 import { MediaService } from './media.service';
 
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
-  @Get(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Media })
-  findOne(@AdminDecorator() adminId, @Param('id') mediaId: number) {
-    return this.mediaService.findOne(adminId, +mediaId);
+  @Get()
+  @UseGuards(AtGuard)
+  findAll(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+  ) {
+    return this.mediaService.findAll(adminId, project);
   }
 
-  // Need to check if admin have access to project
-  @Post()
-  @UseInterceptors(FileInterceptor('file'))
+  @Get(':id')
   @UseGuards(AtGuard)
+  findOne(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('id') mediaId: number,
+  ) {
+    return this.mediaService.findOne(adminId, project, +mediaId);
+  }
+
+  @Post()
+  @UseGuards(AtGuard)
+  @UseInterceptors(FileInterceptor('file'))
   create(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
     @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(file, mediaDto);
+    return this.mediaService.create(adminId, project, file, mediaDto);
   }
 
   @Patch(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.Update, subject: Media })
+  @UseGuards(AtGuard)
   update(
     @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
     @Param('id') mediaId: number,
-    @Body() mediaDto: MediaDto,
+    @Body() updateMediaDto: UpdateMediaDto,
   ) {
-    return this.mediaService.update(adminId, +mediaId, mediaDto.name);
+    return this.mediaService.update(adminId, project, +mediaId, updateMediaDto);
   }
 
   @Delete(':id')
-  @UseGuards(AtGuard, MediaAuthorizationsGuard)
-  @CheckAbilities({ action: Action.Delete, subject: Media })
+  @UseGuards(AtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@AdminDecorator('id') adminId: number, @Param('id') mediaId: number) {
-    return this.mediaService.remove(adminId, +mediaId);
+  remove(
+    @AdminDecorator('id') adminId: number,
+    @Headers('project') project: string,
+    @Param('id') mediaId: number,
+  ) {
+    return this.mediaService.remove(adminId, project, +mediaId);
   }
 }

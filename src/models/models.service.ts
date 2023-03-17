@@ -9,13 +9,12 @@ import {
 import constants from 'src/constants';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
-import { CreateFieldDto, UpdateModelDto } from './dto';
-import { FieldType, ModelField, Model, ModelType } from './entities';
+import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
+import { FieldType, Model, ModelType } from './entities';
 import {
   checkIfModelExists,
   createModelTable,
   insertModel,
-  insertField,
 } from './models.utils';
 
 @Injectable()
@@ -273,6 +272,17 @@ export class ModelsService {
       throw new NotFoundException(['Model not found']);
     }
 
+    // If fieldType id is 6 (relation), check if there is a valid target_model_id
+    if (fieldType.id === 6) {
+      const [target_model] = await projectDb('models').where({
+        id: createFieldDto.relation_model_id,
+      });
+
+      if (!target_model) {
+        throw new NotFoundException(['Relation model not found']);
+      }
+    }
+
     const [alreadyExistFieldPhysicalName] = await projectDb('model_fields')
       .select('*')
       .where({
@@ -309,12 +319,88 @@ export class ModelsService {
               : 'NULL'
           };`,
         );
+
+        if (fieldType.id === 6) {
+          await trx(
+            constants.database.tables.tenant.relation_definitions,
+          ).insert({
+            model_1: createFieldDto.model_id,
+            model_2: createFieldDto.relation_model_id,
+            model_field_id: createdField.id,
+          });
+        }
       });
+
+      if (createFieldDto.type_id === 6)
+        return {
+          ...createdField,
+          relation_model_id: createFieldDto.relation_model_id,
+        };
 
       return createdField;
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException(error);
+    }
+  }
+
+  async updateField(
+    adminId: number,
+    projectPhysicalName: string,
+    modelPhysicalName: string,
+    fieldPhysicalName: string,
+    updateFieldDto: UpdateFieldDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(constants.database.tables.tenant.models)
+      .select('*')
+      .where({ physical_name: modelPhysicalName });
+
+    if (!model) throw new NotFoundException(['Model not found']);
+
+    const [field] = await projectDb(
+      constants.database.tables.tenant.model_fields,
+    )
+      .select('*')
+      .where({ physical_name: fieldPhysicalName });
+
+    if (!field) throw new NotFoundException(['Field not found']);
+
+    const fieldChanges = {};
+
+    if (updateFieldDto.logical_name)
+      fieldChanges['logical_name'] = updateFieldDto.logical_name;
+
+    if (updateFieldDto.description)
+      fieldChanges['description'] = updateFieldDto.description;
+
+    if (!Object.keys(fieldChanges).length)
+      throw new BadRequestException([
+        'At least one valid property must be provided',
+      ]);
+
+    try {
+      const [updatedField] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      )
+        .where({ physical_name: fieldPhysicalName })
+        .update(fieldChanges)
+        .returning('*');
+
+      return updatedField;
+    } catch (error) {
+      throw new InternalServerErrorException([error]);
     }
   }
 

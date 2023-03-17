@@ -1,21 +1,25 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateMediaDto } from './dto';
+import { CreateMediaDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
+  DeleteObjectsCommand,
+  DeleteObjectsCommandInput,
+  ListObjectsCommand,
+  ObjectIdentifier,
   PutObjectCommand,
   PutObjectCommandInput,
   S3Client,
 } from '@aws-sdk/client-s3';
 import constants from 'src/constants';
-import { FileType } from 'src/utils/file-type.enum';
 
 @Injectable()
 export class MediaService {
@@ -37,97 +41,222 @@ export class MediaService {
     });
   }
 
-  async findOne(adminId: number, mediaId: number) {
-    const [media] = await this.databaseService
-      .connection(constants.database.tables.main.media)
+  async findAll(adminId: number, projectPhysicalName: string) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const mediaCollection = await projectDb(
+      constants.database.tables.tenant.media,
+    );
+
+    const foundMedia = [];
+    mediaCollection.forEach((media) => {
+      const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+      const url = `https://cdn.usechow.com/${resourcePath}`;
+      foundMedia.push({ ...media, url });
+    });
+
+    return foundMedia;
+  }
+
+  async findOne(adminId: number, projectPhysicalName: string, mediaId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    if (!mediaId)
+      throw new BadRequestException(['media id must be present in the param']);
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const [media] = await projectDb(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
       });
 
-    return media;
+    if (!media) throw new NotFoundException(['media not found']);
+
+    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+
+    return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
-  async create(file: Express.Multer.File, createMediaDto: CreateMediaDto) {
+  async create(
+    adminId: number,
+    projectPhysicalName: string,
+    file: Express.Multer.File,
+    createMediaDto: CreateMediaDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
     if (!file) throw new BadRequestException(['file must be present']);
 
+    const projectKey = projectDb.client.config.connection.database;
+
     const ts = new Date().getTime().toString(16);
-    const key = `test/${ts}-${file.originalname}`;
+    const resourceName = `${ts}-${file.originalname.replace(
+      /[^a-zA-Z0-9_.]/g,
+      '',
+    )}`;
 
-    let type: FileType = FileType.FILE;
-
-    if (file.mimetype.includes(FileType.IMAGE)) {
-      type = FileType.IMAGE;
-    } else if (file.mimetype.includes(FileType.VIDEO)) {
-      type = FileType.VIDEO;
-    } else if (file.mimetype.includes(FileType.PDF)) {
-      type = FileType.PDF;
-    }
-
+    let mediaInserted;
     try {
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
+      const [mediaTypeMatched] = await this.databaseService
+        .connection(constants.database.tables.main.media_types)
+        .select('*')
+        .where({ mimetype: file.mimetype });
+
+      [mediaInserted] = await projectDb(constants.database.tables.tenant.media)
         .insert({
           name: createMediaDto.name,
-          path: key,
-          project_id: createMediaDto.projectId,
-          type,
-        });
-    } catch (err) {
-      console.log(err);
+          resource_name: resourceName,
+          description: createMediaDto.description,
+          media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
+        })
+        .returning('*');
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Database error');
+    }
 
-      // Delete db record
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
+    const resourcePath = `projects/${projectKey}/${resourceName}`;
+
+    try {
+      await this.CDNuploadFile(file, resourcePath);
+    } catch (error) {
+      await projectDb(constants.database.tables.tenant.media)
         .del()
-        .where({
-          path: key,
-        });
+        .where({ id: mediaInserted.id });
 
-      throw new NotFoundException(
-        `Project with id ${createMediaDto.projectId} not found!`,
-      );
+      throw error;
     }
 
-    if (!this.uploadFile(file, key)) {
-      throw new InternalServerErrorException('Unknow error!');
-    }
-
-    return { url: `https://cdn.usechow.com/${key}` };
+    return {
+      ...mediaInserted,
+      url: `https://cdn.usechow.com/${resourcePath}`,
+    };
   }
 
-  update(adminId: number, mediaId: number, newMediaName: string) {
-    return this.databaseService
-      .connection(constants.database.tables.main.media)
-      .update({
-        name: newMediaName,
-      })
-      .where({ id: mediaId });
-  }
+  async update(
+    adminId: number,
+    projectPhysicalName: string,
+    mediaId: number,
+    updateMediaDto: UpdateMediaDto,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
 
-  async remove(adminId: number, mediaId: number) {
-    const [media] = await this.databaseService
-      .connection(constants.database.tables.main.media)
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const [media] = await projectDb(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
       });
 
-    if (!this.removeFile(media.path)) {
-      throw new InternalServerErrorException('Unknow error!');
-    }
+    if (!media) throw new NotFoundException(['media to be updated not found']);
 
+    if (!updateMediaDto.name && !updateMediaDto.description)
+      throw new BadRequestException(['one field must be provided at least']);
+
+    let mediaUpdated;
     try {
-      await this.databaseService
-        .connection(constants.database.tables.main.media)
-        .del()
-        .where({
-          id: mediaId,
-        });
-    } catch (err) {
-      console.log(err);
+      [mediaUpdated] = await projectDb(constants.database.tables.tenant.media)
+        .update({
+          name: updateMediaDto.name ? updateMediaDto.name : undefined,
+          description: updateMediaDto.description
+            ? updateMediaDto.description
+            : undefined,
+        })
+        .where({ id: mediaId })
+        .returning('*');
+    } catch (error) {
+      console.log(error);
       throw new InternalServerErrorException();
     }
+
+    const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
+
+    return {
+      ...mediaUpdated,
+      url: `https://cdn.usechow.com/${resourcePath}`,
+    };
+  }
+
+  async remove(adminId: number, projectPhysicalName: string, mediaId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [media] = await projectDb(
+      constants.database.tables.tenant.media,
+    ).where({
+      id: mediaId,
+    });
+
+    if (!media) throw new NotFoundException(['media to be deleted not found']);
+
+    const projectKey = projectDb.client.config.connection.database;
+
+    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+
+    try {
+      await this.CDNremoveFile(resourcePath);
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+
+    await projectDb(constants.database.tables.tenant.media).del().where({
+      id: mediaId,
+    });
   }
 
   /**
@@ -137,7 +266,7 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async uploadFile(file: Express.Multer.File, path: string): Promise<boolean> {
+  async CDNuploadFile(file: Express.Multer.File, path: string) {
     const params: PutObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Body: file.buffer,
@@ -148,10 +277,9 @@ export class MediaService {
     try {
       await this.s3.send(new PutObjectCommand(params));
     } catch (error) {
-      return false;
+      console.log(`AWS S3 upload file exception: ${error}`);
+      throw new InternalServerErrorException('Error during file uploading');
     }
-
-    return true;
   }
 
   /**
@@ -160,7 +288,7 @@ export class MediaService {
    * @param path File path
    * @example `removeFile('test/file.txt')`
    */
-  async removeFile(path: string): Promise<boolean> {
+  async CDNremoveFile(path: string) {
     const params: DeleteObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Key: path,
@@ -169,9 +297,50 @@ export class MediaService {
     try {
       await this.s3.send(new DeleteObjectCommand(params));
     } catch (error) {
-      return false;
+      console.log(`AWS S3 remove file exception: ${error}`);
+      throw new InternalServerErrorException('Error during file removing');
     }
+  }
 
-    return true;
+  private async CDNlistFiles(directoryPath?: string) {
+    const params = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Delimiter: directoryPath ? '/' : undefined,
+      Prefix: directoryPath ? directoryPath + '/' : undefined,
+    };
+
+    try {
+      const data = await this.s3.send(new ListObjectsCommand(params));
+      return data;
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException();
+    }
+  }
+
+  async CDNremoveProjectDir(projectKey: string) {
+    const res = await this.CDNlistFiles(`projects/${projectKey}`);
+
+    if (!res.Contents) return;
+
+    const objects: ObjectIdentifier[] = [];
+    res.Contents.forEach((content) => {
+      const obj: ObjectIdentifier = { Key: content.Key };
+      objects.push(obj);
+    });
+
+    console.log(objects);
+
+    const params: DeleteObjectsCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Delete: { Objects: objects },
+    };
+
+    try {
+      await this.s3.send(new DeleteObjectsCommand(params));
+    } catch (error) {
+      console.log(`AWS S3 remove file exception: ${error}`);
+      throw new InternalServerErrorException();
+    }
   }
 }
