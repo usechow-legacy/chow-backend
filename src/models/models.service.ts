@@ -272,6 +272,17 @@ export class ModelsService {
       throw new NotFoundException(['Model not found']);
     }
 
+    // If fieldType id is 6 (relation), check if there is a valid target_model_id
+    if (fieldType.id === 6) {
+      const [target_model] = await projectDb('models').where({
+        id: createFieldDto.relation_model_id,
+      });
+
+      if (!target_model) {
+        throw new NotFoundException(['Relation model not found']);
+      }
+    }
+
     const [alreadyExistFieldPhysicalName] = await projectDb('model_fields')
       .select('*')
       .where({
@@ -308,7 +319,23 @@ export class ModelsService {
               : 'NULL'
           };`,
         );
+
+        if (fieldType.id === 6) {
+          await trx(
+            constants.database.tables.tenant.relation_definitions,
+          ).insert({
+            model_1: createFieldDto.model_id,
+            model_2: createFieldDto.relation_model_id,
+            model_field_id: createdField.id,
+          });
+        }
       });
+
+      if (createFieldDto.type_id === 6)
+        return {
+          ...createdField,
+          relation_model_id: createFieldDto.relation_model_id,
+        };
 
       return createdField;
     } catch (error) {

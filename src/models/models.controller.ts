@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ModelsService } from './models.service';
-import { Model, ModelField } from './entities';
+import { Model } from './entities';
 import {
   CreateFieldDto,
   CreateModelDto,
@@ -66,6 +66,30 @@ export class ModelsController {
     return this.modelService.create(adminId, project, model);
   }
 
+  /*
+    Default request body:
+    {
+      "logical_name": "Titolo",
+      "physical_name": "titolo",
+      "description": "Titolo dell'articolo",
+      "type_id": 1,
+      "required": true,
+      "model_id": 1
+    }
+
+    Relation (type 6) request body:
+    {
+      "logical_name": "Autore",
+      "physical_name": "autore",
+      "description": "Autore dell'articolo",
+      "type_id": 6,
+      "relation_model_id": 2,
+      "required": true,
+      "model_id": 1
+    }
+
+    'relation_model_id': reference of the target model
+  */
   @Post('fields')
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
