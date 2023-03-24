@@ -44,7 +44,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       await connection.migrate.latest({
         extension: 'js',
         loadExtensions: ['.js'],
-        directory: './migrations_projects',
+        directory: './dist/migrations_projects',
       });
 
       this._tenants.set(project.id, connection);
