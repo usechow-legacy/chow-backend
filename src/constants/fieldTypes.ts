@@ -41,6 +41,12 @@ export const fieldTypes: FieldType[] = [
   },
   {
     id: 6,
+    physicalName: 'varchar(255)',
+    logicalName: 'Data',
+    jsVarType: 'string',
+  },
+  {
+    id: 6,
     physicalName: 'integer',
     logicalName: 'Relazione',
     jsVarType: 'number',
