@@ -13,8 +13,9 @@ export class CreateFieldDto {
   @IsNumber()
   type_id: number;
 
+  @IsOptional()
   @IsNumber()
-  relation_model_id: number;
+  relation_model_id?: number;
 
   @IsNumber()
   model_id: number;
