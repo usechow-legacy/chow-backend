@@ -41,10 +41,15 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         connection: this._getTenantConfig(project.key),
       });
 
+      console.log('ENV: ', process.env.NODE_ENV);
+
       await connection.migrate.latest({
         extension: 'js',
         loadExtensions: ['.js'],
-        directory: './dist/migrations_projects',
+        directory:
+          process.env.NODE_ENV === 'development'
+            ? './migrations_projects'
+            : './dist/migrations_projects',
       });
 
       this._tenants.set(project.id, connection);
@@ -75,7 +80,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     await tenant.migrate.latest({
       extension: 'js',
       loadExtensions: ['.js'],
-      directory: './migrations_projects',
+      directory:
+        process.env.NODE_ENV === 'development'
+          ? './migrations_projects'
+          : './dist/migrations_projects',
     });
 
     this._tenants.set(id, tenant);
