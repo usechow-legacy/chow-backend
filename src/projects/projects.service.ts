@@ -96,11 +96,9 @@ export class ProjectsService {
   async findAll(adminId: number) {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
-      .select('projects.*')
       .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .select('projects.*')
       .where('project_admins.admin_id', adminId);
-
-    // TODO: Add project logo url
 
     const projects: object[] = [];
 
@@ -113,15 +111,16 @@ export class ProjectsService {
 
       const [logo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
-        .select('logos.path')
-        .join('projects', 'projects.logo_id', 'logos.id');
+        .select('logos.*')
+        .join('projects', 'projects.logo_id', 'logos.id')
+        .where('projects.id', p.id);
 
       // TODO add admin propic url
       const project = {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
-        logo: `https://cdn.usechow.com/${logo.path}`,
+        logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
         admins: adminsList,
       };
 
@@ -148,14 +147,15 @@ export class ProjectsService {
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
-      .select('logos.path')
-      .join('projects', 'projects.logo_id', 'logos.id');
+      .select('logos.*')
+      .join('projects', 'projects.logo_id', 'logos.id')
+      .where('projects.id', projectQueryResult.id);
 
     const project = {
       id: projectQueryResult.id,
       logical_name: projectQueryResult.logical_name,
       physical_name: projectQueryResult.physical_name,
-      logo: `https://cdn.usechow.com/${logo.path}`,
+      logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
       admins: adminsList,
     };
 

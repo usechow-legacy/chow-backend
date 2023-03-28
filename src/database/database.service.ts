@@ -41,8 +41,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         connection: this._getTenantConfig(project.key),
       });
 
-      console.log('ENV: ', process.env.NODE_ENV);
-
       await connection.migrate.latest({
         extension: 'js',
         loadExtensions: ['.js'],
