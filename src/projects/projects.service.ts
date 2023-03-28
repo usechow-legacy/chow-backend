@@ -147,14 +147,15 @@ export class ProjectsService {
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
-      .select('logos.path')
-      .join('projects', 'projects.logo_id', 'logos.id');
+      .select('logos.*')
+      .join('projects', 'projects.logo_id', 'logos.id')
+      .where('projects.id', projectQueryResult.id);
 
     const project = {
       id: projectQueryResult.id,
       logical_name: projectQueryResult.logical_name,
       physical_name: projectQueryResult.physical_name,
-      logo: `https://cdn.usechow.com/${logo.path}`,
+      logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
       admins: adminsList,
     };
 
