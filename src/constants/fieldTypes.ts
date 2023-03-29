@@ -35,9 +35,9 @@ export const fieldTypes: FieldType[] = [
   },
   {
     id: 5,
-    physicalName: 'integer',
+    physicalName: 'integer[]',
     logicalName: 'Media',
-    jsVarType: 'number',
+    jsVarType: 'object',
   },
   {
     id: 6,
