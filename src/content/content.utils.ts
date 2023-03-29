@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { BadRequestException } from '@nestjs/common/exceptions/bad-request.exception';
 import { Knex } from 'knex';
 import constants from 'src/constants';
+import { getFieldTypeById } from 'src/constants/fieldTypes';
 
 export const validateMediaFieldIds = async (
   projectDatabase: Knex,
@@ -31,5 +32,15 @@ export const validateMediaFieldIds = async (
   if (existingMedia.length !== mediaIds.length)
     throw new NotFoundException([
       `field '${fieldPhysicalName}' must contain only existing media ids`,
+    ]);
+};
+
+export const validateContentDtoField = (modelField, fieldValue) => {
+  const fieldType = getFieldTypeById(+modelField.type);
+  if (typeof fieldValue !== fieldType.jsVarType)
+    throw new BadRequestException([
+      `${modelField.physical_name} data-type must be '${
+        fieldType.jsVarType
+      }', not '${typeof fieldValue}'`,
     ]);
 };
