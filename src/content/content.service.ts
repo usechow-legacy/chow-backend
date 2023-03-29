@@ -8,6 +8,10 @@ import {
 import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
+import {
+  validateContentDtoField,
+  validateMediaFieldIds,
+} from './content.utils';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 
 @Injectable()
@@ -212,46 +216,47 @@ export class ContentService {
       model_id: modelId,
     });
 
-    const contentRow = {};
-    const relationFields = [];
+    const contentRecord = {};
+    const relationsList = [];
 
-    for (const field of modelFields) {
-      const fieldName = field.physical_name;
+    for (const mf of modelFields) {
+      if (!(mf.physical_name in createContentDto)) {
+        if (mf.required)
+          throw new BadRequestException([
+            `${mf.physical_name} is a required field`,
+          ]);
 
-      if (!(fieldName in createContentDto)) {
-        if (!field.required) continue;
-
-        throw new BadRequestException([`${fieldName} is a required field`]);
+        continue;
       }
 
-      const fieldType = getFieldTypeById(+field.type);
+      const currentDtoField = createContentDto[mf.physical_name];
 
-      if (typeof createContentDto[fieldName] !== fieldType.jsVarType)
-        throw new BadRequestException([
-          `${fieldName} data-type must be '${
-            fieldType.jsVarType
-          }', not '${typeof createContentDto[fieldName]}'`,
-        ]);
+      if (mf.type === 5) {
+        await validateMediaFieldIds(
+          projectDb,
+          mf.physical_name,
+          currentDtoField,
+        );
+      }
 
-      contentRow[fieldName] = createContentDto[fieldName];
+      validateContentDtoField(mf, currentDtoField);
 
-      if (fieldType.id === 6)
-        relationFields.push({ id: field.id, name: fieldName });
+      contentRecord[mf.physical_name] = currentDtoField;
+
+      if (mf.type === 6)
+        relationsList.push({ id: mf.id, name: mf.physical_name });
     }
-
-    if (!Object.keys(contentRow).length)
-      throw new BadRequestException(['no valid fields provided']);
 
     try {
       let insertedContent;
       await projectDb.transaction(async (trx) => {
         [insertedContent] = await trx(`m_${model.physical_name}`)
-          .insert(contentRow)
+          .insert(contentRecord)
           .returning('*');
 
-        for (const rf of relationFields) {
+        for (const rf of relationsList) {
           const id_1 = insertedContent.id;
-          const id_2 = contentRow[rf.name];
+          const id_2 = contentRecord[rf.name];
 
           const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
