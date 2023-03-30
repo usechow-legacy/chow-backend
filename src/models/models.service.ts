@@ -74,6 +74,20 @@ export class ModelsService {
       constants.database.tables.tenant.model_fields,
     ).where({ model_id: model.id });
 
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+
+      if (field.type === 6) {
+        const [relation_def] = await projectDb(
+          constants.database.tables.tenant.relation_definitions,
+        )
+          .select('*')
+          .where({ model_field_id: field.id });
+
+        fields[i].relation_definition = relation_def;
+      }
+    }
+
     return { ...model, fields };
   }
 
@@ -269,17 +283,44 @@ export class ModelsService {
     });
 
     if (!model) {
-      throw new NotFoundException(['Model not found']);
+      throw new NotFoundException(['model not found']);
     }
 
     // If fieldType id is 6 (relation), check if there is a valid target_model_id
     if (fieldType.id === 6) {
+      if (createFieldDto.default_value !== undefined) {
+        throw new BadRequestException([
+          'default could not be set in relation type field',
+        ]);
+      }
+
+      if (!createFieldDto.relation_model_id) {
+        throw new BadRequestException([
+          'relation_model_id must be a number conforming to the specified constraints',
+        ]);
+      }
+
+      if (
+        !createFieldDto.relation_type ||
+        (!createFieldDto.relation_type.toLowerCase().includes('1x1') &&
+          !createFieldDto.relation_type.toLowerCase().includes('1xn') &&
+          !createFieldDto.relation_type.toLowerCase().includes('nxn'))
+      ) {
+        throw new BadRequestException([
+          "relation_type must be '1x1', '1xN' or 'NxN'",
+        ]);
+      }
+      createFieldDto.relation_type =
+        createFieldDto.relation_type[0].toUpperCase() +
+        'x' +
+        createFieldDto.relation_type[2].toUpperCase();
+
       const [target_model] = await projectDb('models').where({
         id: createFieldDto.relation_model_id,
       });
 
       if (!target_model) {
-        throw new NotFoundException(['Relation model not found']);
+        throw new NotFoundException(['relation model not found']);
       }
     }
 
@@ -327,6 +368,7 @@ export class ModelsService {
             model_1: createFieldDto.model_id,
             model_2: createFieldDto.relation_model_id,
             model_field_id: createdField.id,
+            relation_type: createFieldDto.relation_type,
           });
         }
       });
@@ -335,6 +377,7 @@ export class ModelsService {
         return {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
+          relation_type: createFieldDto.relation_type,
         };
 
       return createdField;

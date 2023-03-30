@@ -1,3 +1,7 @@
+/**
+ * @param { import("knex").Knex } knex
+ * @returns { Promise<void> }
+ */
 exports.up = function (knex) {
   return knex.schema
     .createTable('relation_definitions', (table) => {
@@ -36,6 +40,10 @@ exports.up = function (knex) {
     });
 };
 
+/**
+ * @param { import("knex").Knex } knex
+ * @returns { Promise<void> }
+ */
 exports.down = function (knex) {
   return knex.schema.dropTable('relations').dropTable('relation_definitions');
 };
