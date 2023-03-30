@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
-import { getFieldTypeById } from 'src/constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import {
   validateContentDtoField,
@@ -356,43 +355,45 @@ export class ContentService {
       model_id: modelId,
     });
 
-    const contentRow = {};
-    const relationFields = [];
+    const contentRecord = {};
+    const relationsList = [];
 
-    for (const field of modelFields) {
-      const fieldName = field.physical_name;
+    for (const mf of modelFields) {
+      if (!(mf.physical_name in updateContentDto)) continue;
 
-      if (!(fieldName in updateContentDto)) continue;
+      const currentDtoField = updateContentDto[mf.physical_name];
 
-      const fieldType = getFieldTypeById(+field.type);
+      if (mf.type === 5) {
+        await validateMediaFieldIds(
+          projectDb,
+          mf.physical_name,
+          currentDtoField,
+        );
+      }
 
-      if (typeof updateContentDto[fieldName] !== fieldType.jsVarType)
-        throw new BadRequestException([
-          `${fieldName} data-type must be '${
-            fieldType.jsVarType
-          }', not '${typeof updateContentDto[fieldName]}'`,
-        ]);
+      validateContentDtoField(mf, currentDtoField);
 
-      contentRow[fieldName] = updateContentDto[fieldName];
+      contentRecord[mf.physical_name] = currentDtoField;
 
-      if (fieldType.id === 6)
-        relationFields.push({ id: field.id, name: fieldName });
+      if (mf.type === 6)
+        relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
-    if (!Object.keys(contentRow).length)
+    if (!Object.keys(contentRecord).length)
       throw new BadRequestException(['no valid fields provided']);
 
     let updatedContent;
     await projectDb.transaction(async (trx) => {
       [updatedContent] = await trx(`m_${model.physical_name}`)
-        .update(contentRow)
+        .update(contentRecord)
         .where({ id: contentId })
         .returning('*');
+
       if (!updatedContent)
         throw new NotFoundException(['content to be updated not found']);
 
-      for (const rf of relationFields) {
-        const id_2 = contentRow[rf.name];
+      for (const rf of relationsList) {
+        const id_2 = contentRecord[rf.name];
 
         const [rel_def] = await trx(
           constants.database.tables.tenant.relation_definitions,
