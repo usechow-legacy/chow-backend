@@ -6,7 +6,7 @@ import { getFieldTypeById } from 'src/constants/fieldTypes';
 
 export const validateMediaFieldIds = async (
   projectDatabase: Knex,
-  fieldPhysicalName,
+  modelFieldDetails,
   mediaIds,
 ) => {
   if (
@@ -17,12 +17,17 @@ export const validateMediaFieldIds = async (
     })
   )
     throw new BadRequestException([
-      `field '${fieldPhysicalName}' must contain a numeric array`,
+      `field '${modelFieldDetails.physical_name}' must contain a numeric array`,
     ]);
 
   if (mediaIds.length !== new Set(mediaIds).size)
     throw new BadRequestException([
-      `field '${fieldPhysicalName}' must contain an array with unique numbers`,
+      `field '${modelFieldDetails.physical_name}' must contain an array with unique numbers`,
+    ]);
+
+  if (!modelFieldDetails.multiple_values && mediaIds.length > 1)
+    throw new BadRequestException([
+      `field '${modelFieldDetails.physical_name}' does not accept multiple values`,
     ]);
 
   const existingMedia = await projectDatabase(
@@ -31,7 +36,7 @@ export const validateMediaFieldIds = async (
 
   if (existingMedia.length !== mediaIds.length)
     throw new NotFoundException([
-      `field '${fieldPhysicalName}' must contain only existing media ids`,
+      `field '${modelFieldDetails.physical_name}' must contain only existing media ids`,
     ]);
 };
 

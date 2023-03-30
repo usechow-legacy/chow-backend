@@ -231,11 +231,7 @@ export class ContentService {
       const currentDtoField = createContentDto[mf.physical_name];
 
       if (mf.type === 5) {
-        await validateMediaFieldIds(
-          projectDb,
-          mf.physical_name,
-          currentDtoField,
-        );
+        await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
       validateContentDtoField(mf, currentDtoField);
@@ -364,11 +360,7 @@ export class ContentService {
       const currentDtoField = updateContentDto[mf.physical_name];
 
       if (mf.type === 5) {
-        await validateMediaFieldIds(
-          projectDb,
-          mf.physical_name,
-          currentDtoField,
-        );
+        await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
       validateContentDtoField(mf, currentDtoField);
