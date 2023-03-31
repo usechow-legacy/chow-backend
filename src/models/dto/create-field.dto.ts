@@ -17,11 +17,19 @@ export class CreateFieldDto {
   @IsNumber()
   relation_model_id?: number;
 
+  @IsOptional()
+  @Length(3, 3)
+  relation_type?: string;
+
   @IsNumber()
   model_id: number;
 
   @IsBoolean()
   required: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  multiple_values?: boolean;
 
   @IsOptional()
   default_value?: any;
