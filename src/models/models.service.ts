@@ -324,6 +324,24 @@ export class ModelsService {
       }
     }
 
+    const modelFieldRecord = {
+      logical_name: createFieldDto.logical_name,
+      physical_name: createFieldDto.physical_name,
+      description: createFieldDto.description,
+      type: +createFieldDto.type_id,
+      model_id: createFieldDto.model_id,
+      required: createFieldDto.required,
+    };
+
+    if (fieldType.id === 5) {
+      if (createFieldDto.multiple_values === undefined)
+        throw new BadRequestException([
+          `field 'multiple_values' must be provided in case of field type 'media'`,
+        ]);
+
+      modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
+    }
+
     const [alreadyExistFieldPhysicalName] = await projectDb('model_fields')
       .select('*')
       .where({
@@ -341,14 +359,7 @@ export class ModelsService {
         [createdField] = await trx(
           constants.database.tables.tenant.model_fields,
         )
-          .insert({
-            logical_name: createFieldDto.logical_name,
-            physical_name: createFieldDto.physical_name,
-            description: createFieldDto.description,
-            type: +createFieldDto.type_id,
-            model_id: createFieldDto.model_id,
-            required: createFieldDto.required,
-          })
+          .insert(modelFieldRecord)
           .returning('*');
 
         await trx.raw(

@@ -28,5 +28,9 @@ export class CreateFieldDto {
   required: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  multiple_values?: boolean;
+
+  @IsOptional()
   default_value?: any;
 }
