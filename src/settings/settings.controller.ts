@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Post,
 } from '@nestjs/common';
 import { SettingsService } from './settings.service';
 
@@ -18,6 +19,11 @@ export class SettingsController {
   @Get('apikeys/:projectPhysicalName')
   apikeys_findAll(@Param('projectPhysicalName') projectPhysicalName: string) {
     return this.settingsService.apikeys_findAll(projectPhysicalName);
+  }
+
+  @Post('apikeys/:projectPhysicalName')
+  apikeys_create(@Param('projectPhysicalName') projectPhysicalName: string) {
+    return this.settingsService.apikeys_create(projectPhysicalName);
   }
 
   @Delete('apikeys/:id')
