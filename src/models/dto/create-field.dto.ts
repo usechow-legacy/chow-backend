@@ -32,5 +32,9 @@ export class CreateFieldDto {
   multiple_values?: boolean;
 
   @IsOptional()
+  @Length(1, 40)
+  placeholder?: string;
+
+  @IsOptional()
   default_value?: any;
 }
