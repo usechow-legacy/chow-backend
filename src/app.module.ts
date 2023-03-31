@@ -15,6 +15,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { MailModule } from './mail/mail.module';
 import { MediaModule } from './media/media.module';
 import { SectionsModule } from './sections/sections.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SectionsModule } from './sections/sections.module';
     MailModule,
     MediaModule,
     SectionsModule,
+    SettingsModule,
   ],
   providers: [
     {
