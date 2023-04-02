@@ -97,7 +97,11 @@ export class ProjectsService {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .select('projects.*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .join(
+        constants.database.tables.main.project_admins,
+        'project_admins.project_id',
+        'projects.id',
+      )
       .where('project_admins.admin_id', adminId);
 
     // TODO: Add project logo url
@@ -108,13 +112,21 @@ export class ProjectsService {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
         .select('admins.id', 'admins.firstname', 'admins.lastname')
-        .join('project_admins', 'project_admins.admin_id', 'admins.id')
+        .join(
+          constants.database.tables.main.project_admins,
+          'project_admins.admin_id',
+          'admins.id',
+        )
         .where('project_admins.project_id', p.id);
 
       const [logo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
         .select('logos.path')
-        .join('projects', 'projects.logo_id', 'logos.id');
+        .join(
+          constants.database.tables.main.projects,
+          'projects.logo_id',
+          'logos.id',
+        );
 
       // TODO add admin propic url
       const project = {
@@ -143,13 +155,21 @@ export class ProjectsService {
     const adminsList = await this.databaseService
       .connection<Admin>(constants.database.tables.main.admins)
       .select('admins.id', 'admins.firstname', 'admins.lastname')
-      .join('project_admins', 'project_admins.admin_id', 'admins.id')
+      .join(
+        constants.database.tables.main.project_admins,
+        'project_admins.admin_id',
+        'admins.id',
+      )
       .where('project_admins.project_id', projectQueryResult.id);
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
       .select('logos.path')
-      .join('projects', 'projects.logo_id', 'logos.id');
+      .join(
+        constants.database.tables.main.projects,
+        'projects.logo_id',
+        'logos.id',
+      );
 
     const project = {
       id: projectQueryResult.id,

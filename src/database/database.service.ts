@@ -171,7 +171,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       constants.database.tables.main.projects,
     )
       .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
+      .join(
+        constants.database.tables.main.project_admins,
+        'project_admins.project_id',
+        'projects.id',
+      )
       .where('project_admins.admin_id', adminId)
       .where('projects.physical_name', projectPhysicalName);
 
