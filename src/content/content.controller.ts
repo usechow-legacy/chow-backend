@@ -13,16 +13,16 @@ import { Action } from '../ability/ability.factory';
 import { Project } from '../projects/entities/project.entity';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { ContentService } from './content.service';
-import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { ApiKeyGuard } from 'src/settings/guards';
 
 @Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
   @Get()
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(
     @AdminDecorator('id') adminId: number,
@@ -33,7 +33,7 @@ export class ContentController {
   }
 
   @Get(':contentId')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(
     @AdminDecorator('id') adminId: number,
@@ -45,7 +45,7 @@ export class ContentController {
   }
 
   @Post()
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   create(
     @AdminDecorator('id') adminId: number,
@@ -62,7 +62,7 @@ export class ContentController {
   }
 
   @Patch(':contentId')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   update(
     @AdminDecorator('id') adminId: number,
@@ -81,7 +81,7 @@ export class ContentController {
   }
 
   @Delete(':contentId')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   remove(
     @AdminDecorator('id') adminId: number,
