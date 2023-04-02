@@ -17,7 +17,7 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 export class ContentService {
   constructor(private databaseService: DatabaseService) {}
 
-  async findAll(adminId: number, projectPhysicalName: string, modelId: number) {
+  async findAll(projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -28,7 +28,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -103,7 +103,6 @@ export class ContentService {
   }
 
   async findOne(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -118,7 +117,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -181,7 +180,6 @@ export class ContentService {
   }
 
   async create(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     createContentDto: CreateContentDto,
@@ -196,7 +194,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -311,7 +309,6 @@ export class ContentService {
   }
 
   async update(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -332,7 +329,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -434,7 +431,6 @@ export class ContentService {
   }
 
   async remove(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -449,7 +445,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
