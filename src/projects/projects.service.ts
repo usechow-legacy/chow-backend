@@ -13,6 +13,7 @@ import { Project } from './entities/project.entity';
 import constants from '../constants';
 import { Admin } from 'src/admins/entities';
 import { MediaService } from 'src/media/media.service';
+import { APIKey, ApiKeyType } from 'src/settings/entities';
 
 @Injectable()
 export class ProjectsService {
@@ -85,7 +86,23 @@ export class ProjectsService {
         databaseName,
       );
 
-      return createdProject;
+      const payload: any = {
+        project_id: createdProject.id,
+        project_name: createdProject.physical_name,
+      };
+
+      const api_key_obj = APIKey.create(payload);
+      const api_key = APIKey.encode(api_key_obj);
+
+      await this.databaseService
+        .connection(constants.database.tables.main.api_keys)
+        .insert({
+          api_key,
+          project_id: createdProject.id,
+          type: ApiKeyType.SYSTEM,
+        });
+
+      return { ...createdProject, api_key };
     } catch (error) {
       console.log({ error });
 
@@ -169,7 +186,14 @@ export class ProjectsService {
       admins: adminsList,
     };
 
-    return project;
+    const [system_api_key] = await this.databaseService
+      .connection(constants.database.tables.main.api_keys)
+      .where({
+        project_id: project.id,
+        type: ApiKeyType.SYSTEM,
+      });
+
+    return { ...project, api_key: system_api_key.api_key };
   }
 
   async update(

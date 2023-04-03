@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from 'src/database/database.service';
-import { APIKey } from './entities';
+import { APIKey, ApiKeyType } from './entities';
 
 @Injectable()
 export class SettingsService {
@@ -28,6 +28,7 @@ export class SettingsService {
       .connection(constants.database.tables.main.api_keys)
       .where({
         project_id: project.id,
+        type: ApiKeyType.USER,
       });
 
     return api_keys;
@@ -63,6 +64,7 @@ export class SettingsService {
       .insert({
         api_key,
         project_id: project.id,
+        type: ApiKeyType.USER,
       });
 
     return { api_key };
