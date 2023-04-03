@@ -96,8 +96,12 @@ export class ProjectsService {
   async findAll(adminId: number) {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
       .select('projects.*')
+      .join(
+        constants.database.tables.main.project_admins,
+        'project_admins.project_id',
+        'projects.id',
+      )
       .where('project_admins.admin_id', adminId);
 
     const projects: object[] = [];
@@ -106,14 +110,17 @@ export class ProjectsService {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
         .select('admins.id', 'admins.firstname', 'admins.lastname')
-        .join('project_admins', 'project_admins.admin_id', 'admins.id')
+        .join(
+          constants.database.tables.main.project_admins,
+          'project_admins.admin_id',
+          'admins.id',
+        )
         .where('project_admins.project_id', p.id);
 
       const [logo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
-        .select('logos.*')
-        .join('projects', 'projects.logo_id', 'logos.id')
-        .where('projects.id', p.id);
+        .select('logos.path')
+        .join('projects', 'projects.logo_id', 'logos.id');
 
       // TODO add admin propic url
       const project = {
@@ -142,14 +149,17 @@ export class ProjectsService {
     const adminsList = await this.databaseService
       .connection<Admin>(constants.database.tables.main.admins)
       .select('admins.id', 'admins.firstname', 'admins.lastname')
-      .join('project_admins', 'project_admins.admin_id', 'admins.id')
+      .join(
+        constants.database.tables.main.project_admins,
+        'project_admins.admin_id',
+        'admins.id',
+      )
       .where('project_admins.project_id', projectQueryResult.id);
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
-      .select('logos.*')
-      .join('projects', 'projects.logo_id', 'logos.id')
-      .where('projects.id', projectQueryResult.id);
+      .select('logos.path')
+      .join('projects', 'projects.logo_id', 'logos.id');
 
     const project = {
       id: projectQueryResult.id,
