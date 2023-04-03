@@ -1,1 +1,1 @@
-export * from './APIKey.entity';
+export * from './api-key.entity';

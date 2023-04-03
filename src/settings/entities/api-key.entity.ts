@@ -3,6 +3,11 @@ const b64decode = (str: string): string =>
 const b64encode = (str: string): string =>
   Buffer.from(str, 'binary').toString('base64');
 
+export enum ApiKeyType {
+  SYSTEM = 'system',
+  USER = 'user',
+}
+
 export class APIKey {
   constructor(
     readonly randomNumber: number,
