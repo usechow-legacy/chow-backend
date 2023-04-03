@@ -331,6 +331,7 @@ export class ModelsService {
       type: +createFieldDto.type_id,
       model_id: createFieldDto.model_id,
       required: createFieldDto.required,
+      placeholder: createFieldDto.placeholder,
     };
 
     if (fieldType.id === 5) {
@@ -438,6 +439,9 @@ export class ModelsService {
 
     if (updateFieldDto.description)
       fieldChanges['description'] = updateFieldDto.description;
+
+    if (updateFieldDto.placeholder !== undefined)
+      fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
     if (!Object.keys(fieldChanges).length)
       throw new BadRequestException([
