@@ -286,8 +286,8 @@ export class ModelsService {
       throw new NotFoundException(['model not found']);
     }
 
-    // If fieldType id is 6 (relation), check if there is a valid target_model_id
-    if (fieldType.id === 6) {
+    // If fieldType id is 7 (relation), check if there is a valid target_model_id
+    if (fieldType.id === 7) {
       if (createFieldDto.default_value !== undefined) {
         throw new BadRequestException([
           'default could not be set in relation type field',
@@ -334,7 +334,7 @@ export class ModelsService {
       placeholder: createFieldDto.placeholder,
     };
 
-    if (fieldType.id === 5) {
+    if (fieldType.id === 6) {
       if (createFieldDto.multiple_values === undefined)
         throw new BadRequestException([
           `field 'multiple_values' must be provided in case of field type 'media'`,
@@ -373,7 +373,7 @@ export class ModelsService {
           };`,
         );
 
-        if (fieldType.id === 6) {
+        if (fieldType.id === 7) {
           await trx(
             constants.database.tables.tenant.relation_definitions,
           ).insert({
@@ -385,7 +385,7 @@ export class ModelsService {
         }
       });
 
-      if (createFieldDto.type_id === 6)
+      if (createFieldDto.type_id === 7)
         return {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
