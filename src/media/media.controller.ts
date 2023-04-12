@@ -5,7 +5,6 @@ import {
   Patch,
   Body,
   Param,
-  Headers,
   UseInterceptors,
   UploadedFile,
   Delete,
@@ -16,63 +15,57 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AtGuard } from 'src/auth/guards';
 import { CreateMediaDto, UpdateMediaDto } from './dto/index';
-import { AdminDecorator } from 'src/utils/admin.decorator';
 import { MediaService } from './media.service';
+import { ApiKeyGuard } from 'src/settings/guards';
+import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
 
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get()
-  @UseGuards(AtGuard)
-  findAll(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
-  ) {
-    return this.mediaService.findAll(adminId, project);
+  @UseGuards(ApiKeyGuard)
+  findAll(@ApiKeyPayloadDecorator('project_name') project) {
+    return this.mediaService.findAll(project);
   }
 
   @Get(':id')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   findOne(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.findOne(adminId, project, +mediaId);
+    return this.mediaService.findOne(project, +mediaId);
   }
 
   @Post()
   @UseGuards(AtGuard)
   @UseInterceptors(FileInterceptor('file'))
   create(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(adminId, project, file, mediaDto);
+    return this.mediaService.create(project, file, mediaDto);
   }
 
   @Patch(':id')
   @UseGuards(AtGuard)
   update(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Param('id') mediaId: number,
     @Body() updateMediaDto: UpdateMediaDto,
   ) {
-    return this.mediaService.update(adminId, project, +mediaId, updateMediaDto);
+    return this.mediaService.update(project, +mediaId, updateMediaDto);
   }
 
   @Delete(':id')
   @UseGuards(AtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.remove(adminId, project, +mediaId);
+    return this.mediaService.remove(project, +mediaId);
   }
 }
