@@ -41,7 +41,7 @@ export class MediaService {
     });
   }
 
-  async findAll(adminId: number, projectPhysicalName: string) {
+  async findAll(projectPhysicalName: string) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -49,7 +49,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -70,7 +70,7 @@ export class MediaService {
     return foundMedia;
   }
 
-  async findOne(adminId: number, projectPhysicalName: string, mediaId: number) {
+  async findOne(projectPhysicalName: string, mediaId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -78,7 +78,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -102,7 +102,6 @@ export class MediaService {
   }
 
   async create(
-    adminId: number,
     projectPhysicalName: string,
     file: Express.Multer.File,
     createMediaDto: CreateMediaDto,
@@ -114,7 +113,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -168,7 +167,6 @@ export class MediaService {
   }
 
   async update(
-    adminId: number,
     projectPhysicalName: string,
     mediaId: number,
     updateMediaDto: UpdateMediaDto,
@@ -180,7 +178,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -222,7 +220,7 @@ export class MediaService {
     };
   }
 
-  async remove(adminId: number, projectPhysicalName: string, mediaId: number) {
+  async remove(projectPhysicalName: string, mediaId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -230,7 +228,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
