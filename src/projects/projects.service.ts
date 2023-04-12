@@ -136,8 +136,13 @@ export class ProjectsService {
 
       const [logo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
-        .select('logos.path')
-        .join('projects', 'projects.logo_id', 'logos.id');
+        .select('logos.*')
+        .join(
+          constants.database.tables.main.projects,
+          'projects.logo_id',
+          'logos.id',
+        )
+        .where('projects.id', p.id);
 
       // TODO add admin propic url
       const project = {
@@ -175,8 +180,13 @@ export class ProjectsService {
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
-      .select('logos.path')
-      .join('projects', 'projects.logo_id', 'logos.id');
+      .select('logos.*')
+      .join(
+        constants.database.tables.main.projects,
+        'projects.logo_id',
+        'logos.id',
+      )
+      .where('projects.id', projectQueryResult.id);
 
     const project = {
       id: projectQueryResult.id,
