@@ -17,8 +17,30 @@ exports.up = function (knex) {
         .onDelete('CASCADE');
       table.timestamps(false, true);
     })
+    .createTable('page_fields', (table) => {
+      table.increments('id').primary();
+      table.string('logical_name', 255).notNullable();
+      table.string('physical_name', 255).notNullable();
+      table.string('description', 255).notNullable();
+      table.integer('type').unsigned().notNullable();
+      table.integer('page_id').unsigned().notNullable();
+      table
+        .foreign('page_id')
+        .references('id')
+        .inTable('pages')
+        .onDelete('CASCADE');
+      table.boolean('required').notNullable().defaultTo(false);
+      table.timestamps(false, true);
+      table.unique(['page_id', 'physical_name']);
+      table.string('placeholder', 255);
+    })
     .alterTable('sections', (table) => {
-      table.string('section_type');
+      table.string('section_for');
+    })
+    .alterTable('relation_definitions', (table) => {
+      table.renameColumn('model_1', 'source');
+      table.renameColumn('model_2', 'model');
+      table.string('relation_for');
     });
 };
 
@@ -27,7 +49,15 @@ exports.up = function (knex) {
  * @returns { Promise<void> }
  */
 exports.down = function (knex) {
-  return knex.schema.dropTable('pages').alterTable('sections', (table) => {
-    table.dropColumn('section_type');
-  });
+  return knex.schema
+    .dropTable('pages')
+    .dropTable('page_fields')
+    .alterTable('sections', (table) => {
+      table.dropColumn('section_for');
+    })
+    .alterTable('relation_definitions', (table) => {
+      table.renameColumn('source', 'model_1');
+      table.renameColumn('model', 'model_2');
+      table.dropColumn('relation_for');
+    });
 };
