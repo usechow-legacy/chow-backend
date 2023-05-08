@@ -16,6 +16,7 @@ import { MailModule } from './mail/mail.module';
 import { MediaModule } from './media/media.module';
 import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
+import { PagesModule } from './pages/pages.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { SettingsModule } from './settings/settings.module';
     MediaModule,
     SectionsModule,
     SettingsModule,
+    PagesModule,
   ],
   providers: [
     {
