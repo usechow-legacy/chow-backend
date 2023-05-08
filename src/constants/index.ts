@@ -15,7 +15,9 @@ export default {
       },
       tenant: {
         models: 'models',
+        pages: 'pages',
         model_fields: 'model_fields',
+        page_fields: 'page_fields',
         sections: 'sections',
         relation_definitions: 'relation_definitions',
         relations: 'relations',
