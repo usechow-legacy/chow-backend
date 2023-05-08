@@ -39,7 +39,7 @@ export class MediaController {
   }
 
   @Post()
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   @UseInterceptors(FileInterceptor('file'))
   create(
     @ApiKeyPayloadDecorator('project_name') project,
