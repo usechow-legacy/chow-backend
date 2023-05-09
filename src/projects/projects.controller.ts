@@ -13,8 +13,7 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
+import { CreateProjectDto, UpdateProjectDto, InviteDto } from './dto/index';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
@@ -22,6 +21,7 @@ import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Admin } from 'src/admins/entities';
 
 @Controller('projects')
 export class ProjectsController {
@@ -74,5 +74,16 @@ export class ProjectsController {
   @CheckAbilities({ action: Action.Delete, subject: Project })
   remove(@Param('projectPhysicalName') projectPhysicalName: string) {
     return this.projectsService.remove(projectPhysicalName);
+  }
+
+  @Post(':projectPhysicalName/invite')
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  invite(
+    @Param('projectPhysicalName') projectPhysicalName: string,
+    @Body() inviteDto: InviteDto,
+    @AdminDecorator() admin: Admin,
+  ) {
+    return this.projectsService.invite(projectPhysicalName, inviteDto, admin);
   }
 }
