@@ -67,7 +67,7 @@ export class ContentService {
             )
             .join(
               constants.database.tables.tenant.models,
-              'relation_definitions.model_2',
+              'relation_definitions.model',
               'models.id',
             );
           ////////////////////////////
@@ -157,7 +157,7 @@ export class ContentService {
           )
           .join(
             constants.database.tables.tenant.models,
-            'relation_definitions.model_2',
+            'relation_definitions.model',
             'models.id',
           );
 
@@ -254,13 +254,13 @@ export class ContentService {
           const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
           )
-            .select('id', 'model_2')
+            .select('id', 'model')
             .where({
               model_field_id: rf.id,
             });
 
           const relation_definition_id = rel_def.id;
-          const model_2 = rel_def.model_2;
+          const model_target = rel_def.model;
 
           // Check if id_2 exists
           const [target_model_name] = await trx(
@@ -268,7 +268,7 @@ export class ContentService {
           )
             .select('physical_name')
             .where({
-              id: model_2,
+              id: model_target,
             });
 
           const [val] = await trx(`m_${target_model_name.physical_name}`)
@@ -387,13 +387,13 @@ export class ContentService {
         const [rel_def] = await trx(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('id', 'model_2')
+          .select('id', 'model')
           .where({
             model_field_id: rf.id,
           });
 
         const relation_definition_id = rel_def.id;
-        const model_2 = rel_def.model_2;
+        const model_target = rel_def.model;
 
         // Check if id_2 exists
         const [target_model_name] = await trx(
@@ -401,7 +401,7 @@ export class ContentService {
         )
           .select('physical_name')
           .where({
-            id: model_2,
+            id: model_target,
           });
 
         const [val] = await trx(`m_${target_model_name.physical_name}`)

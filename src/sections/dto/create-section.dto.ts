@@ -1,4 +1,4 @@
-import { Length } from 'class-validator';
+import { IsNotEmpty, IsString, Length } from 'class-validator';
 
 export class CreateSectionDto {
   @Length(3, 63)
@@ -6,4 +6,8 @@ export class CreateSectionDto {
 
   @Length(3, 63)
   physical_name: string;
+
+  @IsNotEmpty()
+  @IsString()
+  section_for: string;
 }

@@ -116,6 +116,9 @@ export class ModelsService {
     if (!sectionExists)
       throw new NotFoundException(['Section with provided id not found']);
 
+    if (sectionExists.section_for !== 'model')
+      throw new BadRequestException(["This section wasn't mean for model!"]);
+
     try {
       let insertedModel;
 
@@ -377,10 +380,11 @@ export class ModelsService {
           await trx(
             constants.database.tables.tenant.relation_definitions,
           ).insert({
-            model_1: createFieldDto.model_id,
-            model_2: createFieldDto.relation_model_id,
+            source: createFieldDto.model_id,
+            model: createFieldDto.relation_model_id,
             model_field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
+            relation_for: 'model',
           });
         }
       });

@@ -15,6 +15,7 @@ exports.up = function (knex) {
         .references('id')
         .inTable('sections')
         .onDelete('CASCADE');
+      table.string('path', 255).notNullable();
       table.timestamps(false, true);
     })
     .createTable('page_fields', (table) => {
@@ -50,8 +51,8 @@ exports.up = function (knex) {
  */
 exports.down = function (knex) {
   return knex.schema
-    .dropTable('pages')
     .dropTable('page_fields')
+    .dropTable('pages')
     .alterTable('sections', (table) => {
       table.dropColumn('section_for');
     })

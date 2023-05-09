@@ -10,7 +10,7 @@ import constants from 'src/constants';
 import { getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
-import { FieldType, Page, PageType } from './entities';
+import { Page, PageType } from './entities';
 import { checkIfPageExists, createPageTable, insertPage } from './pages.utils';
 
 @Injectable()
@@ -105,6 +105,9 @@ export class PagesService {
 
     if (!sectionExists)
       throw new NotFoundException(['Section with provided id not found']);
+
+    if (sectionExists.section_for !== 'page')
+      throw new BadRequestException(["This section wasn't mean for page!"]);
 
     try {
       let insertedPage;
@@ -310,7 +313,7 @@ export class PagesService {
         createFieldDto.relation_type[2].toUpperCase();
 
       const [target_model] = await projectDb(
-        constants.database.tables.tenant.pages,
+        constants.database.tables.tenant.models,
       ).where({
         id: createFieldDto.relation_model_id,
       });
@@ -373,11 +376,11 @@ export class PagesService {
           await trx(
             constants.database.tables.tenant.relation_definitions,
           ).insert({
-            // TODO: Change model_1 to source
-            model_1: createFieldDto.page_id,
-            model_2: createFieldDto.relation_model_id,
+            source: createFieldDto.page_id,
+            model: createFieldDto.relation_model_id,
             model_field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
+            relation_for: 'page',
           });
         }
       });
