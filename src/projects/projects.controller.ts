@@ -13,7 +13,12 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
-import { CreateProjectDto, UpdateProjectDto, InviteDto } from './dto/index';
+import {
+  CreateProjectDto,
+  UpdateProjectDto,
+  InviteDto,
+  AcceptInviteDto,
+} from './dto/index';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
@@ -27,6 +32,15 @@ import { Admin } from 'src/admins/entities';
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  @Post('accept-invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AtGuard)
+  acceptInvite(
+    @Body() acceptInviteDto: AcceptInviteDto,
+    @AdminDecorator() admin: Admin,
+  ) {
+    return this.projectsService.acceptInvite(acceptInviteDto, admin);
+  }
   @Post()
   @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -14,7 +15,7 @@ import constants from '../constants';
 import { Admin } from 'src/admins/entities';
 import { MediaService } from 'src/media/media.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
-import { InviteDto } from './dto';
+import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
@@ -365,6 +366,46 @@ export class ProjectsService {
     this.mailService.sendMail(
       inviteDto.receiver_email,
       'ChowCMS - Join a project',
+      message,
+    );
+  }
+
+  async acceptInvite(acceptInviteDto: AcceptInviteDto, admin: Admin) {
+    const { token } = acceptInviteDto;
+
+    const [invite] = await this.databaseService
+      .connection(constants.database.tables.main.invites)
+      .where({ token, receiver_email: admin.email });
+
+    if (!invite) throw new ForbiddenException('invalid token or account');
+
+    try {
+      await this.databaseService.connection.transaction(async (trx) => {
+        await trx(constants.database.tables.main.project_admins).insert({
+          admin_id: +admin.id,
+          project_id: +invite.project_id,
+        });
+
+        await trx(constants.database.tables.main.invites)
+          .del()
+          .where({ id: +invite.id });
+      });
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException();
+    }
+
+    // formatta la stringa in minuscolo mettendo le maiuscole solo all'iniziale di ogni parola (es: "maRio roSsI" -> "Mario Rossi")
+    const adminFullName = `${admin.firstname} ${admin.lastname}`.replace(
+      /(^\w|\s\w)(\S*)/g,
+      (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
+    );
+
+    const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
+
+    this.mailService.sendMail(
+      admin.email,
+      'ChowCMS - Invitation accepted',
       message,
     );
   }
