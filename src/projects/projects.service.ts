@@ -316,8 +316,10 @@ export class ProjectsService {
 
     const [isAlreadyInvited] = await this.databaseService
       .connection(constants.database.tables.main.invites)
-      .where({ receiver_email: inviteDto.receiver_email })
-      .where({ project_id: +project.id });
+      .where({
+        receiver_email: inviteDto.receiver_email,
+        project_id: +project.id,
+      });
 
     if (isAlreadyInvited)
       throw new ConflictException('The user has already been invited');

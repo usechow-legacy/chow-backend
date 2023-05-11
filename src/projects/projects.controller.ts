@@ -41,6 +41,19 @@ export class ProjectsController {
   ) {
     return this.projectsService.acceptInvite(acceptInviteDto, admin);
   }
+
+  @Post(':projectPhysicalName/invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  invite(
+    @Param('projectPhysicalName') projectPhysicalName: string,
+    @Body() inviteDto: InviteDto,
+    @AdminDecorator() admin: Admin,
+  ) {
+    return this.projectsService.invite(projectPhysicalName, inviteDto, admin);
+  }
+
   @Post()
   @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
@@ -88,16 +101,5 @@ export class ProjectsController {
   @CheckAbilities({ action: Action.Delete, subject: Project })
   remove(@Param('projectPhysicalName') projectPhysicalName: string) {
     return this.projectsService.remove(projectPhysicalName);
-  }
-
-  @Post(':projectPhysicalName/invite')
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  invite(
-    @Param('projectPhysicalName') projectPhysicalName: string,
-    @Body() inviteDto: InviteDto,
-    @AdminDecorator() admin: Admin,
-  ) {
-    return this.projectsService.invite(projectPhysicalName, inviteDto, admin);
   }
 }
