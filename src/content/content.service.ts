@@ -17,6 +17,35 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 export class ContentService {
   constructor(private databaseService: DatabaseService) {}
 
+  async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      -1,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [modelId] = await projectDb(
+      constants.database.tables.tenant.relation_definitions,
+    )
+      .select('models.physical_name')
+      .where({
+        model_field_id: modelFieldId,
+      })
+      .join(
+        constants.database.tables.tenant.models,
+        'relation_definitions.model',
+        'models.id',
+      );
+
+    return this.findAll(projectPhysicalName, modelId);
+  }
+
   async findAll(projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
