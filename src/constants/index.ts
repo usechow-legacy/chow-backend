@@ -12,6 +12,7 @@ export default {
         media_types: 'media_types',
         tokens: 'tokens',
         api_keys: 'api_keys',
+        invites: 'invites',
       },
       tenant: {
         models: 'models',
