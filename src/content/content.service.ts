@@ -30,10 +30,10 @@ export class ContentService {
 
     if (!projectDb) throw new ForbiddenException();
 
-    const [modelId] = await projectDb(
+    const [model] = await projectDb(
       constants.database.tables.tenant.relation_definitions,
     )
-      .select('models.physical_name')
+      .select('models.id')
       .where({
         model_field_id: modelFieldId,
       })
@@ -43,7 +43,7 @@ export class ContentService {
         'models.id',
       );
 
-    return this.findAll(projectPhysicalName, modelId);
+    return this.findAll(projectPhysicalName, model.id);
   }
 
   async findAll(projectPhysicalName: string, modelId: number) {
