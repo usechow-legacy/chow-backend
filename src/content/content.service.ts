@@ -257,7 +257,7 @@ export class ContentService {
 
       const currentDtoField = createContentDto[mf.physical_name];
 
-      if (mf.type === 5) {
+      if (mf.type === 6) {
         await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
@@ -265,7 +265,7 @@ export class ContentService {
 
       contentRecord[mf.physical_name] = currentDtoField;
 
-      if (mf.type === 6)
+      if (mf.type === 7)
         relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
