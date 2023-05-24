@@ -194,7 +194,22 @@ export class ContentService {
     });
 
     for (const field of modelFields) {
+      // If this field contains media (type 6) get the media linked
       if (field.type === 6) {
+        // If field is null, skip
+        if (requestedContent[field.physical_name] === null) {
+          return;
+        }
+
+        // Loop through the array of media ids and get the media
+        requestedContent[field.physical_name] = await Promise.all(
+          requestedContent[field.physical_name].map(async (id: number) => {
+            return this.mediaService.findOne(projectPhysicalName, id);
+          }),
+        );
+      }
+
+      if (field.type === 7) {
         const [relation_info] = await projectDb(
           constants.database.tables.tenant.relations,
         )
