@@ -12,10 +12,14 @@ import {
   validateMediaFieldIds,
 } from './content.utils';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class ContentService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
 
   async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
     if (!projectPhysicalName)
@@ -81,7 +85,24 @@ export class ContentService {
     // Get all contents of the model and do changes if needed
     const contents = await projectDb(`m_${model.physical_name}`);
     for (const field of modelFields) {
-      // If this field contains a relation (type 6) get the content linked
+      // If this field contains media (type 6) get the media linked
+      if (field.type === 6) {
+        contents.forEach(async (contentRow) => {
+          // If field is null, skip
+          if (contentRow[field.physical_name] === null) {
+            return;
+          }
+
+          // Loop through the array of media ids and get the media
+          contentRow[field.physical_name] = await Promise.all(
+            contentRow[field.physical_name].map(async (id: number) => {
+              return this.mediaService.findOne(projectPhysicalName, id);
+            }),
+          );
+        });
+      }
+
+      // If this field contains a relation (type 7) get the content linked
       if (field.type === 7) {
         for (const c of contents) {
           // Get info of the relation
