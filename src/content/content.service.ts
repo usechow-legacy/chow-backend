@@ -82,7 +82,7 @@ export class ContentService {
     const contents = await projectDb(`m_${model.physical_name}`);
     for (const field of modelFields) {
       // If this field contains a relation (type 6) get the content linked
-      if (field.type === 6) {
+      if (field.type === 7) {
         for (const c of contents) {
           // Get info of the relation
           const [relation_info] = await projectDb(
@@ -122,7 +122,6 @@ export class ContentService {
       }
     }
     /////////////////////////////////////////////
-
     try {
       return contents;
     } catch (error) {
