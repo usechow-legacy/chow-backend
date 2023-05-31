@@ -12,10 +12,43 @@ import {
   validateMediaFieldIds,
 } from './content.utils';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class ContentService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
+
+  async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      -1,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.relation_definitions,
+    )
+      .select('models.id')
+      .where({
+        model_field_id: modelFieldId,
+      })
+      .join(
+        constants.database.tables.tenant.models,
+        'relation_definitions.model',
+        'models.id',
+      );
+
+    return this.findAll(projectPhysicalName, model.id);
+  }
 
   async findAll(projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
@@ -52,8 +85,25 @@ export class ContentService {
     // Get all contents of the model and do changes if needed
     const contents = await projectDb(`m_${model.physical_name}`);
     for (const field of modelFields) {
-      // If this field contains a relation (type 6) get the content linked
+      // If this field contains media (type 6) get the media linked
       if (field.type === 6) {
+        contents.forEach(async (contentRow) => {
+          // If field is null, skip
+          if (contentRow[field.physical_name] === null) {
+            return;
+          }
+
+          // Loop through the array of media ids and get the media
+          contentRow[field.physical_name] = await Promise.all(
+            contentRow[field.physical_name].map(async (id: number) => {
+              return this.mediaService.findOne(projectPhysicalName, id);
+            }),
+          );
+        });
+      }
+
+      // If this field contains a relation (type 7) get the content linked
+      if (field.type === 7) {
         for (const c of contents) {
           // Get info of the relation
           const [relation_info] = await projectDb(
@@ -67,7 +117,7 @@ export class ContentService {
             )
             .join(
               constants.database.tables.tenant.models,
-              'relation_definitions.model_2',
+              'relation_definitions.model',
               'models.id',
             );
           ////////////////////////////
@@ -93,7 +143,6 @@ export class ContentService {
       }
     }
     /////////////////////////////////////////////
-
     try {
       return contents;
     } catch (error) {
@@ -145,7 +194,22 @@ export class ContentService {
     });
 
     for (const field of modelFields) {
+      // If this field contains media (type 6) get the media linked
       if (field.type === 6) {
+        // If field is null, skip
+        if (requestedContent[field.physical_name] === null) {
+          return;
+        }
+
+        // Loop through the array of media ids and get the media
+        requestedContent[field.physical_name] = await Promise.all(
+          requestedContent[field.physical_name].map(async (id: number) => {
+            return this.mediaService.findOne(projectPhysicalName, id);
+          }),
+        );
+      }
+
+      if (field.type === 7) {
         const [relation_info] = await projectDb(
           constants.database.tables.tenant.relations,
         )
@@ -157,7 +221,7 @@ export class ContentService {
           )
           .join(
             constants.database.tables.tenant.models,
-            'relation_definitions.model_2',
+            'relation_definitions.model',
             'models.id',
           );
 
@@ -228,7 +292,7 @@ export class ContentService {
 
       const currentDtoField = createContentDto[mf.physical_name];
 
-      if (mf.type === 5) {
+      if (mf.type === 6) {
         await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
@@ -236,7 +300,7 @@ export class ContentService {
 
       contentRecord[mf.physical_name] = currentDtoField;
 
-      if (mf.type === 6)
+      if (mf.type === 7)
         relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
@@ -254,13 +318,13 @@ export class ContentService {
           const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
           )
-            .select('id', 'model_2')
+            .select('id', 'model')
             .where({
               model_field_id: rf.id,
             });
 
           const relation_definition_id = rel_def.id;
-          const model_2 = rel_def.model_2;
+          const model_target = rel_def.model;
 
           // Check if id_2 exists
           const [target_model_name] = await trx(
@@ -268,7 +332,7 @@ export class ContentService {
           )
             .select('physical_name')
             .where({
-              id: model_2,
+              id: model_target,
             });
 
           const [val] = await trx(`m_${target_model_name.physical_name}`)
@@ -387,13 +451,13 @@ export class ContentService {
         const [rel_def] = await trx(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('id', 'model_2')
+          .select('id', 'model')
           .where({
             model_field_id: rf.id,
           });
 
         const relation_definition_id = rel_def.id;
-        const model_2 = rel_def.model_2;
+        const model_target = rel_def.model;
 
         // Check if id_2 exists
         const [target_model_name] = await trx(
@@ -401,7 +465,7 @@ export class ContentService {
         )
           .select('physical_name')
           .where({
-            id: model_2,
+            id: model_target,
           });
 
         const [val] = await trx(`m_${target_model_name.physical_name}`)

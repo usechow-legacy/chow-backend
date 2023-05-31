@@ -18,6 +18,15 @@ import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
+  @Get('relation/:modelFieldId')
+  @UseGuards(ApiKeyGuard)
+  findAllByRelationId(
+    @ApiKeyPayloadDecorator('project_name') project,
+    @Param('modelFieldId') modelFieldId: number,
+  ) {
+    return this.contentService.findAllByRelationId(project, +modelFieldId);
+  }
+
   @Get()
   @UseGuards(ApiKeyGuard)
   findAll(

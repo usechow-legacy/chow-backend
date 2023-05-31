@@ -51,7 +51,7 @@ export class SectionsService {
 
       const result = sections.map((section) => ({
         ...section,
-        models: map[section.id],
+        content: map[section.id],
       }));
 
       return result;
@@ -70,6 +70,12 @@ export class SectionsService {
       throw new BadRequestException([
         'project physical name must be present in the header',
       ]);
+
+    if (
+      createSectionDto.section_for !== 'model' &&
+      createSectionDto.section_for !== 'page'
+    )
+      throw new BadRequestException(["section_for must be 'model' or 'page'"]);
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
