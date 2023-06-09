@@ -185,11 +185,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     if (adminId == -1) {
       [project] = await this.connection(constants.database.tables.main.projects)
-        .select('*')
+        .select('projects.*')
         .where('physical_name', projectPhysicalName);
     } else {
       [project] = await this.connection(constants.database.tables.main.projects)
-        .select('*')
+        .select('projects.*')
         .join(
           constants.database.tables.main.project_admins,
           'project_admins.project_id',
