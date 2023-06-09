@@ -289,7 +289,7 @@ export class ModelsService {
       throw new NotFoundException(['model not found']);
     }
 
-    // If fieldType id is 7 (relation), check if there is a valid target_model_id
+    // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
     if (fieldType.id === 7) {
       if (createFieldDto.default_value !== undefined) {
         throw new BadRequestException([
@@ -318,6 +318,12 @@ export class ModelsService {
         'x' +
         createFieldDto.relation_type[2].toUpperCase();
 
+      if (!createFieldDto.relation_label_field_id) {
+        throw new BadRequestException([
+          'relation_label_field_id must be a number conforming to the specified constraints',
+        ]);
+      }
+
       const [target_model] = await projectDb('models').where({
         id: createFieldDto.relation_model_id,
       });
@@ -325,6 +331,25 @@ export class ModelsService {
       if (!target_model) {
         throw new NotFoundException(['relation model not found']);
       }
+
+      const [labelMf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: +createFieldDto.relation_label_field_id });
+
+      if (!labelMf)
+        throw new NotFoundException([
+          `relation_label_field_id provided is invalid`,
+        ]);
+
+      if (labelMf.model_id != createFieldDto.relation_model_id)
+        throw new BadRequestException([
+          'relation_label_field_id must belong to the relation target model',
+        ]);
+
+      if (labelMf.type != 0 && labelMf.type != 1)
+        throw new BadRequestException([
+          `relation_label_field_id field-type can only be 'Testo semplice' or 'Email'`,
+        ]);
     }
 
     const modelFieldRecord = {
@@ -385,6 +410,7 @@ export class ModelsService {
             model_field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
             relation_for: 'model',
+            relation_label_field_id: createFieldDto.relation_label_field_id,
           });
         }
       });
@@ -394,6 +420,7 @@ export class ModelsService {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
           relation_type: createFieldDto.relation_type,
+          relation_label_field_id: createFieldDto.relation_label_field_id,
         };
 
       return createdField;
