@@ -137,8 +137,19 @@ export class ContentService {
           });
           ////////////////////
 
+          // Gets relation label corrisponding model_field record
+          const [label_mf] = await projectDb(
+            constants.database.tables.tenant.model_fields,
+          ).where({ id: relation_info.relation_label_field_id });
+
+          // Gets label value from target content based on label field physicalname
+          const label = target_content[label_mf.physical_name];
+
           // Chanche the field content with the respective value
-          c[field.physical_name] = target_content;
+          c[field.physical_name] = {
+            ...target_content,
+            label,
+          };
         }
       }
     }
