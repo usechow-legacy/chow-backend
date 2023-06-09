@@ -130,7 +130,12 @@ export class ProjectsService {
     for (const p of projectsList) {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
-        .select('admins.id', 'admins.firstname', 'admins.lastname')
+        .select(
+          'admins.id',
+          'admins.firstname',
+          'admins.lastname',
+          'admins.email',
+        )
         .join(
           constants.database.tables.main.project_admins,
           'project_admins.admin_id',
