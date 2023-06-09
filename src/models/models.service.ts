@@ -346,9 +346,9 @@ export class ModelsService {
           'relation_label_field_id must belong to the relation target model',
         ]);
 
-      if (labelMf.type != 0 && labelMf.type != 1)
+      if (labelMf.type != 0 && labelMf.type != 2)
         throw new BadRequestException([
-          `relation_label_field_id field-type can only be 'Testo semplice' or 'Email'`,
+          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
         ]);
     }
 
