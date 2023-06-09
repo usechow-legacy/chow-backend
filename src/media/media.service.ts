@@ -62,7 +62,7 @@ export class MediaService {
 
     const foundMedia = [];
     mediaCollection.forEach((media) => {
-      const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+      const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
       const url = `https://cdn.usechow.com/${resourcePath}`;
       foundMedia.push({ ...media, url });
     });
@@ -96,7 +96,7 @@ export class MediaService {
 
     if (!media) throw new NotFoundException(['media not found']);
 
-    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
 
     return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
@@ -148,7 +148,7 @@ export class MediaService {
       throw new InternalServerErrorException('Database error');
     }
 
-    const resourcePath = `projects/${projectKey}/${resourceName}`;
+    const resourcePath = `projects/${projectKey}/media/${resourceName}`;
 
     try {
       await this.CDNuploadFile(file, resourcePath);
@@ -212,7 +212,7 @@ export class MediaService {
       throw new InternalServerErrorException();
     }
 
-    const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${mediaUpdated.resource_name}`;
 
     return {
       ...mediaUpdated,
@@ -243,7 +243,7 @@ export class MediaService {
 
     const projectKey = projectDb.client.config.connection.database;
 
-    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
 
     try {
       await this.CDNremoveFile(resourcePath);
