@@ -78,13 +78,23 @@ export class ModelsService {
       const field = fields[i];
 
       if (field.type === 7) {
-        const [relation_def] = await projectDb(
+        const [relation_field] = await projectDb(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('*')
+          .join(
+            constants.database.tables.tenant.model_fields,
+            'relation_definitions.relation_label_field_id',
+            'model_fields.id',
+          )
+          .select('model_fields.*')
           .where({ model_field_id: field.id });
 
-        fields[i].relation_definition = relation_def;
+        console.log({ relation_field });
+
+        fields[i].relation = {
+          id: relation_field.id,
+          physical_name: relation_field.physical_name,
+        };
       }
     }
 
