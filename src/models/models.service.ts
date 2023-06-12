@@ -77,7 +77,7 @@ export class ModelsService {
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
-      if (field.type === 6) {
+      if (field.type === 7) {
         const [relation_def] = await projectDb(
           constants.database.tables.tenant.relation_definitions,
         )
