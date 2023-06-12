@@ -89,8 +89,6 @@ export class ModelsService {
           .select('model_fields.*')
           .where({ model_field_id: field.id });
 
-        console.log({ relation_field });
-
         fields[i].relation = {
           id: relation_field.id,
           physical_name: relation_field.physical_name,
