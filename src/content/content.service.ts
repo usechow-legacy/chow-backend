@@ -141,8 +141,6 @@ export class ContentService {
       }
     }
 
-    this.logger.log(contents);
-
     contents = contents.map(async (row) => {
       let newRow = { ...row };
       await Promise.all(
