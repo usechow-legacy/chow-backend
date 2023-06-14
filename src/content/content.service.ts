@@ -141,8 +141,10 @@ export class ContentService {
       }
     }
 
+    this.logger.log(contents);
+
     contents = contents.map(async (row) => {
-      let newRow = {};
+      let newRow = { ...row };
       await Promise.all(
         modelFields.map(async (field) => {
           if (field.type === 6) {
@@ -161,11 +163,6 @@ export class ContentService {
                 })),
               };
             }
-          } else {
-            newRow = {
-              ...newRow,
-              [field.physical_name]: row[field.physical_name],
-            };
           }
         }),
       );
