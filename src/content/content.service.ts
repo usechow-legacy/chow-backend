@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
@@ -16,6 +17,8 @@ import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class ContentService {
+  private readonly logger = new Logger(ContentService.name);
+
   constructor(
     private databaseService: DatabaseService,
     private mediaService: MediaService,
@@ -83,25 +86,9 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    const contents = await projectDb(`m_${model.physical_name}`);
+    let contents = await projectDb(`m_${model.physical_name}`);
+
     for (const field of modelFields) {
-      // If this field contains media (type 6) get the media linked
-      if (field.type === 6) {
-        contents.forEach(async (contentRow) => {
-          // If field is null, skip
-          if (contentRow[field.physical_name] === null) {
-            return;
-          }
-
-          // Loop through the array of media ids and get the media
-          contentRow[field.physical_name] = await Promise.all(
-            contentRow[field.physical_name].map(async (id: number) => {
-              return this.mediaService.findOne(projectPhysicalName, id);
-            }),
-          );
-        });
-      }
-
       // If this field contains a relation (type 7) get the content linked
       if (field.type === 7) {
         for (const c of contents) {
@@ -153,9 +140,41 @@ export class ContentService {
         }
       }
     }
-    /////////////////////////////////////////////
+
+    contents = contents.map(async (row) => {
+      let newRow = {};
+      await Promise.all(
+        modelFields.map(async (field) => {
+          if (field.type === 6) {
+            if (row[field.physical_name] === null) {
+              newRow = { ...newRow, [field.physical_name]: [] };
+            } else {
+              const medias = await projectDb('media')
+                .select('*')
+                .whereIn('media.id', row[field.physical_name]);
+
+              newRow = {
+                ...newRow,
+                [field.physical_name]: medias.map((media) => ({
+                  ...media,
+                  url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+                })),
+              };
+            }
+          } else {
+            newRow = {
+              ...newRow,
+              [field.physical_name]: row[field.physical_name],
+            };
+          }
+        }),
+      );
+
+      return newRow;
+    });
+
     try {
-      return contents;
+      return Promise.all(contents);
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
