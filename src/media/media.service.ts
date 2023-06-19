@@ -41,7 +41,7 @@ export class MediaService {
     });
   }
 
-  async findAll(adminId: number, projectPhysicalName: string) {
+  async findAll(projectPhysicalName: string) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -49,7 +49,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -62,7 +62,7 @@ export class MediaService {
 
     const foundMedia = [];
     mediaCollection.forEach((media) => {
-      const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+      const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
       const url = `https://cdn.usechow.com/${resourcePath}`;
       foundMedia.push({ ...media, url });
     });
@@ -70,7 +70,7 @@ export class MediaService {
     return foundMedia;
   }
 
-  async findOne(adminId: number, projectPhysicalName: string, mediaId: number) {
+  async findOne(projectPhysicalName: string, mediaId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -78,7 +78,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -96,13 +96,12 @@ export class MediaService {
 
     if (!media) throw new NotFoundException(['media not found']);
 
-    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
 
     return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
   async create(
-    adminId: number,
     projectPhysicalName: string,
     file: Express.Multer.File,
     createMediaDto: CreateMediaDto,
@@ -114,7 +113,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -149,7 +148,7 @@ export class MediaService {
       throw new InternalServerErrorException('Database error');
     }
 
-    const resourcePath = `projects/${projectKey}/${resourceName}`;
+    const resourcePath = `projects/${projectKey}/media/${resourceName}`;
 
     try {
       await this.CDNuploadFile(file, resourcePath);
@@ -168,7 +167,6 @@ export class MediaService {
   }
 
   async update(
-    adminId: number,
     projectPhysicalName: string,
     mediaId: number,
     updateMediaDto: UpdateMediaDto,
@@ -180,7 +178,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -214,7 +212,7 @@ export class MediaService {
       throw new InternalServerErrorException();
     }
 
-    const resourcePath = `projects/${projectKey}/${mediaUpdated.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${mediaUpdated.resource_name}`;
 
     return {
       ...mediaUpdated,
@@ -222,7 +220,7 @@ export class MediaService {
     };
   }
 
-  async remove(adminId: number, projectPhysicalName: string, mediaId: number) {
+  async remove(projectPhysicalName: string, mediaId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -230,7 +228,7 @@ export class MediaService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -245,7 +243,7 @@ export class MediaService {
 
     const projectKey = projectDb.client.config.connection.database;
 
-    const resourcePath = `projects/${projectKey}/${media.resource_name}`;
+    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
 
     try {
       await this.CDNremoveFile(resourcePath);

@@ -13,8 +13,12 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
+import {
+  CreateProjectDto,
+  UpdateProjectDto,
+  InviteDto,
+  AcceptInviteDto,
+} from './dto/index';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
@@ -22,10 +26,33 @@ import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Admin } from 'src/admins/entities';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
+
+  @Post('accept-invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AtGuard)
+  acceptInvite(
+    @Body() acceptInviteDto: AcceptInviteDto,
+    @AdminDecorator() admin: Admin,
+  ) {
+    return this.projectsService.acceptInvite(acceptInviteDto, admin);
+  }
+
+  @Post(':projectPhysicalName/invite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  invite(
+    @Param('projectPhysicalName') projectPhysicalName: string,
+    @Body() inviteDto: InviteDto,
+    @AdminDecorator() admin: Admin,
+  ) {
+    return this.projectsService.invite(projectPhysicalName, inviteDto, admin);
+  }
 
   @Post()
   @UseInterceptors(FileInterceptor('logo'))
