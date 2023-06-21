@@ -13,8 +13,9 @@ async function bootstrap() {
   const config = new DocumentBuilder()
     .setTitle('Chow')
     .setDescription('Chow API')
-    .setVersion('1.0')
+    .setVersion('v1')
     .addTag('API')
+    .addServer('/v1')
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);
