@@ -51,6 +51,12 @@ export const fieldTypes: FieldType[] = [
     logicalName: 'Relazione',
     jsVarType: 'number',
   },
+  {
+    id: 8,
+    physicalName: 'DECIMAL(128, 64)',
+    logicalName: 'Numero Decimale',
+    jsVarType: 'number',
+  },
 ];
 
 export const getFieldTypeById = (id: number) => {
