@@ -14,6 +14,7 @@ import {
 } from './content.utils';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { MediaService } from 'src/media/media.service';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class ContentService {
@@ -330,6 +331,18 @@ export class ContentService {
       }
 
       validateContentDtoField(mf, currentDtoField);
+
+      if (mf.type === 3) {
+        try {
+          const hash = await bcrypt.hash(currentDtoField, 12);
+          contentRecord[mf.physical_name] = hash;
+
+          continue;
+        } catch (error) {
+          console.log(error);
+          throw new InternalServerErrorException('Error during text hashing');
+        }
+      }
 
       contentRecord[mf.physical_name] = currentDtoField;
 
