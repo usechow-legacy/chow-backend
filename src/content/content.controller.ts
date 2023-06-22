@@ -13,7 +13,10 @@ import { ContentService } from './content.service';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { ApiKeyGuard } from 'src/settings/guards';
 import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('content')
+@ApiSecurity('x-api-key')
 @Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
