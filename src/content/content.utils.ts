@@ -3,6 +3,8 @@ import { BadRequestException } from '@nestjs/common/exceptions/bad-request.excep
 import { Knex } from 'knex';
 import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
+import * as EmailValidator from 'email-validator';
+import * as moment from 'moment';
 
 export const validateMediaFieldIds = async (
   projectDatabase: Knex,
@@ -42,10 +44,49 @@ export const validateMediaFieldIds = async (
 
 export const validateContentDtoField = (modelField, fieldValue) => {
   const fieldType = getFieldTypeById(+modelField.type);
+
   if (typeof fieldValue !== fieldType.jsVarType)
     throw new BadRequestException([
       `${modelField.physical_name} data-type must be '${
         fieldType.jsVarType
       }', not '${typeof fieldValue}'`,
     ]);
+
+  switch (fieldType.id) {
+    case 1:
+      try {
+        JSON.parse(fieldValue);
+      } catch (e) {
+        console.log(e);
+
+        throw new BadRequestException([
+          `'${modelField.physical_name}' value must be a JSON string`,
+        ]);
+      }
+      break;
+
+    case 2:
+      if (!EmailValidator.validate(fieldValue))
+        throw new BadRequestException([
+          `'${modelField.physical_name}' value must be a email string`,
+        ]);
+      break;
+
+    case 4:
+      if (!Number.isInteger(fieldValue))
+        throw new BadRequestException([
+          `'${modelField.physical_name}' value must be a INTEGER number`,
+        ]);
+      break;
+
+    case 5:
+      if (!moment(fieldValue, 'YYYY-MM-DD', true).isValid())
+        throw new BadRequestException([
+          `'${modelField.physical_name}' value must be a valid YYYY-MM-DD date.`,
+        ]);
+      break;
+
+    default:
+      break;
+  }
 };
