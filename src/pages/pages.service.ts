@@ -11,11 +11,15 @@ import { getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
 import { Page, PageType } from './entities';
-import { checkIfPageExists, createPageTable, insertPage } from './pages.utils';
+import { checkIfPageExists, insertPage } from './pages.utils';
+import { MediaService } from 'src/media/media.service';
 
 @Injectable()
 export class PagesService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
 
   async findAll(adminId: number, projectPhysicalName: string) {
     if (!projectPhysicalName)
@@ -77,7 +81,7 @@ export class PagesService {
             'page_fields.id',
           )
           .select('model_fields.*')
-          .where({ model_field_id: field.id });
+          .where({ field_id: field.id });
 
         fields[i].relation = {
           id: relation_field.id,
@@ -386,16 +390,40 @@ export class PagesService {
           .returning('*');
 
         if (fieldType.id === 7) {
-          await trx(
+          const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
-          ).insert({
-            source: createFieldDto.page_id,
-            model: createFieldDto.relation_model_id,
-            model_field_id: createdField.id,
-            relation_type: createFieldDto.relation_type,
-            relation_for: 'page',
-            relation_label_field_id: createFieldDto.relation_label_field_id,
-          });
+          )
+            .insert({
+              source: createFieldDto.page_id,
+              model: createFieldDto.relation_model_id,
+              field_id: createdField.id,
+              relation_type: createFieldDto.relation_type,
+              relation_for: 'page',
+              relation_label_field_id: createFieldDto.relation_label_field_id,
+            })
+            .returning('*');
+
+          const id_1 = createdField.id;
+          const id_2 = 0;
+
+          const relation_definition_id = rel_def.id;
+
+          const [relation] = await trx(
+            constants.database.tables.tenant.relations,
+          )
+            .insert({
+              id_1,
+              id_2,
+              relation_definition_id,
+            })
+            .returning('*');
+
+          await trx(constants.database.tables.tenant.page_fields)
+            .update({
+              content: relation.id,
+            })
+            .where({ id: createdField.id })
+            .returning('*');
         }
       });
 
@@ -412,6 +440,91 @@ export class PagesService {
       console.log(error);
       throw new InternalServerErrorException(error);
     }
+  }
+
+  async getFieldContent(
+    adminId: number,
+    projectPhysicalName: string,
+    pagePhysicalName: string,
+    fieldPhysicalName: string,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [page] = await projectDb(constants.database.tables.tenant.pages)
+      .select('*')
+      .where({ physical_name: pagePhysicalName });
+
+    if (!page) throw new NotFoundException(['Page not found']);
+
+    const [field] = await projectDb(
+      constants.database.tables.tenant.page_fields,
+    )
+      .select('*')
+      .where({ physical_name: fieldPhysicalName });
+
+    if (!field) throw new NotFoundException(['Field not found']);
+
+    let requestedContent = field.content;
+
+    if (field.type === 6) {
+      // TODO: Rielaborare i media
+    }
+
+    if (field.type === 7) {
+      if (requestedContent === '') return { content: {} };
+
+      const [relation_info] = await projectDb(
+        constants.database.tables.tenant.relations,
+      )
+        .where('relations.id', requestedContent)
+        .join(
+          constants.database.tables.tenant.relation_definitions,
+          'relations.relation_definition_id',
+          'relation_definitions.id',
+        )
+        .join(
+          constants.database.tables.tenant.models,
+          'relation_definitions.model',
+          'models.id',
+        )
+        .select(
+          'relations.id_2',
+          'models.physical_name',
+          'relation_definitions.relation_label_field_id',
+        );
+
+      if (!relation_info || relation_info.id_2 === 0) {
+        return { content: {} };
+      }
+
+      const target_model = relation_info.physical_name;
+      const target_content_id = relation_info.id_2;
+      const [target_content] = await projectDb(`m_${target_model}`).where({
+        id: target_content_id,
+      });
+
+      // Gets relation label corrisponding model_field record
+      const [label_mf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: relation_info.relation_label_field_id });
+
+      // Gets label value from target content based on label field physicalname
+      const label = target_content[label_mf.physical_name];
+
+      requestedContent = { ...target_content, label };
+    }
+
+    return { content: requestedContent };
   }
 
   async updateField(
@@ -448,6 +561,7 @@ export class PagesService {
     if (!field) throw new NotFoundException(['Field not found']);
 
     const fieldChanges = {};
+    let updateContent = null;
 
     if (updateFieldDto.logical_name)
       fieldChanges['logical_name'] = updateFieldDto.logical_name;
@@ -459,12 +573,69 @@ export class PagesService {
       fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
     if (updateFieldDto.content !== undefined)
-      fieldChanges['content'] = updateFieldDto.content;
+      updateContent = updateFieldDto.content;
 
-    if (!Object.keys(fieldChanges).length)
+    if (!Object.keys(fieldChanges).length && !updateContent)
       throw new BadRequestException([
         'At least one valid property must be provided',
       ]);
+
+    if (updateContent) {
+      // TODO: Controllare se il media esiste
+
+      if (field.type === 7) {
+        const [rel_def] = await projectDb(
+          constants.database.tables.tenant.relation_definitions,
+        )
+          .select('id', 'model')
+          .where({
+            field_id: field.id,
+          });
+
+        const relation_definition_id = rel_def.id;
+        const model_target = rel_def.model;
+
+        // Check if id_2 exists
+        const [target_model_name] = await projectDb(
+          constants.database.tables.tenant.models,
+        )
+          .select('physical_name')
+          .where({
+            id: model_target,
+          });
+
+        const [val] = await projectDb(`m_${target_model_name.physical_name}`)
+          .select('*')
+          .where({
+            id: updateContent,
+          });
+
+        if (!val) {
+          throw new NotFoundException([
+            `Content reference not found! (models='${target_model_name.physical_name}', id='${fieldChanges['content']}')`,
+          ]);
+        }
+
+        await projectDb(constants.database.tables.tenant.relations)
+          .update({
+            id_2: updateContent,
+          })
+          .where({
+            relation_definition_id,
+          })
+          .returning('*');
+        delete fieldChanges['content'];
+      }
+    }
+
+    if (!Object.keys(fieldChanges).length) {
+      const [updatedField] = await projectDb(
+        constants.database.tables.tenant.page_fields,
+      )
+        .select('*')
+        .where({ physical_name: fieldPhysicalName });
+      return updatedField;
+    }
 
     try {
       const [updatedField] = await projectDb(
@@ -513,6 +684,18 @@ export class PagesService {
           .returning('*');
 
         if (!deletedField) throw new NotFoundException(['Field not found']);
+
+        if (deletedField.type === 7) {
+          const [rel] = await trx(constants.database.tables.tenant.relations)
+            .where({ id: +deletedField.content })
+            .del()
+            .returning('*');
+
+          await trx(constants.database.tables.tenant.relation_definitions)
+            .where({ id: +rel.relation_definition_id })
+            .del()
+            .returning('*');
+        }
       });
 
       return deletedField;

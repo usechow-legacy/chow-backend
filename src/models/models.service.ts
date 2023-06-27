@@ -87,7 +87,7 @@ export class ModelsService {
             'model_fields.id',
           )
           .select('model_fields.*')
-          .where({ model_field_id: field.id });
+          .where({ field_id: field.id });
 
         fields[i].relation = {
           id: relation_field.id,
@@ -417,7 +417,7 @@ export class ModelsService {
           ).insert({
             source: createFieldDto.model_id,
             model: createFieldDto.relation_model_id,
-            model_field_id: createdField.id,
+            field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
             relation_for: 'model',
             relation_label_field_id: createFieldDto.relation_label_field_id,

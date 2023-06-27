@@ -108,6 +108,22 @@ export class PagesController {
     return this.pageService.update(adminId, project, modelPhysicalName, dto);
   }
 
+  @Get(':physicalName/fields/:fieldPhysicalName')
+  @UseGuards(AtGuard)
+  getFieldContent(
+    @AdminDecorator('id') admin: number,
+    @Headers('project') project: string,
+    @Param('physicalName') pagePhysicalName: string,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
+  ) {
+    return this.pageService.getFieldContent(
+      admin,
+      project,
+      pagePhysicalName,
+      fieldPhysicalName,
+    );
+  }
+
   @Patch(':physicalName/fields/:fieldPhysicalName')
   @UseGuards(AtGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
