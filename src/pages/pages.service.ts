@@ -13,6 +13,7 @@ import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
 import { Page, PageType } from './entities';
 import { checkIfPageExists, insertPage } from './pages.utils';
 import { MediaService } from 'src/media/media.service';
+import { validateMediaFieldIds } from 'src/content/content.utils';
 
 @Injectable()
 export class PagesService {
@@ -477,7 +478,20 @@ export class PagesService {
     let requestedContent = field.content;
 
     if (field.type === 6) {
-      // TODO: Rielaborare i media
+      if (requestedContent === '') return { content: {} };
+
+      requestedContent = requestedContent
+        .split(',')
+        .map((item) => Number.parseInt(item));
+
+      const medias = await projectDb('media')
+        .select('*')
+        .whereIn('media.id', requestedContent);
+
+      requestedContent = medias.map((media) => ({
+        ...media,
+        url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+      }));
     }
 
     if (field.type === 7) {
@@ -561,7 +575,6 @@ export class PagesService {
     if (!field) throw new NotFoundException(['Field not found']);
 
     const fieldChanges = {};
-    let updateContent = null;
 
     if (updateFieldDto.logical_name)
       fieldChanges['logical_name'] = updateFieldDto.logical_name;
@@ -573,15 +586,19 @@ export class PagesService {
       fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
     if (updateFieldDto.content !== undefined)
-      updateContent = updateFieldDto.content;
+      fieldChanges['content'] = updateFieldDto.content;
 
-    if (!Object.keys(fieldChanges).length && !updateContent)
+    if (!Object.keys(fieldChanges).length)
       throw new BadRequestException([
         'At least one valid property must be provided',
       ]);
 
-    if (updateContent) {
-      // TODO: Controllare se il media esiste
+    if (fieldChanges['content']) {
+      if (field.type === 6) {
+        await validateMediaFieldIds(projectDb, field, fieldChanges['content']);
+
+        fieldChanges['content'] = fieldChanges['content'].join(',');
+      }
 
       if (field.type === 7) {
         const [rel_def] = await projectDb(
@@ -607,7 +624,7 @@ export class PagesService {
         const [val] = await projectDb(`m_${target_model_name.physical_name}`)
           .select('*')
           .where({
-            id: updateContent,
+            id: fieldChanges['content'],
           });
 
         if (!val) {
@@ -618,7 +635,7 @@ export class PagesService {
 
         await projectDb(constants.database.tables.tenant.relations)
           .update({
-            id_2: updateContent,
+            id_2: fieldChanges['content'],
           })
           .where({
             relation_definition_id,
