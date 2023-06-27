@@ -21,7 +21,7 @@ export class SectionsService {
    * @param adminId Admin id
    * @returns Array of sections with their models
    */
-  async findAll(projectPhysicalName: string, adminId: number) {
+  async findAll(projectPhysicalName: string, adminId: number, type?: string) {
     if (!projectPhysicalName) {
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -36,18 +36,35 @@ export class SectionsService {
     if (!projectDb) throw new ForbiddenException();
 
     try {
-      const models = await projectDb(constants.database.tables.tenant.models);
-      const map = new Map();
-      models.forEach(
-        (model) =>
-          (map[model.section_id] = map[model.section_id]
-            ? [...map[model.section_id], model]
-            : [model]),
-      );
-
       const sections = await projectDb(
         constants.database.tables.tenant.sections,
-      );
+      ).modify((queryBuilder) => {
+        if (type) {
+          queryBuilder.where({ section_for: type });
+        }
+      });
+
+      const map = new Map();
+
+      if (!type || type === 'model') {
+        const models = await projectDb(constants.database.tables.tenant.models);
+        models.forEach(
+          (model) =>
+            (map[model.section_id] = map[model.section_id]
+              ? [...map[model.section_id], model]
+              : [model]),
+        );
+      }
+
+      if (!type || type === 'page') {
+        const pages = await projectDb(constants.database.tables.tenant.pages);
+        pages.forEach(
+          (page) =>
+            (map[page.section_id] = map[page.section_id]
+              ? [...map[page.section_id], page]
+              : [page]),
+        );
+      }
 
       const result = sections.map((section) => ({
         ...section,
