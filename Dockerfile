@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:18.2.0-alpine3.14 as builder
+FROM node:18.16.1-alpine3.18 as builder
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ RUN yarn install --frozen-lockfile
 
 RUN yarn build
 
-FROM node:18.2.0-alpine3.14
+FROM node:18.16.1-alpine3.18
 
 ENV NODE_ENV=production
 
