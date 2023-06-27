@@ -67,14 +67,22 @@ export class PagesService {
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
-      if (field.type === 6) {
-        const [relation_def] = await projectDb(
+      if (field.type === 7) {
+        const [relation_field] = await projectDb(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('*')
-          .where({ page_field_id: field.id });
+          .join(
+            constants.database.tables.tenant.page_fields,
+            'relation_definitions.relation_label_field_id',
+            'page_fields.id',
+          )
+          .select('model_fields.*')
+          .where({ model_field_id: field.id });
 
-        fields[i].relation_definition = relation_def;
+        fields[i].relation = {
+          id: relation_field.id,
+          physical_name: relation_field.physical_name,
+        };
       }
     }
 
@@ -113,7 +121,6 @@ export class PagesService {
       let insertedPage;
 
       await projectDb.transaction(async (trx) => {
-        await createPageTable(trx, page);
         insertedPage = await insertPage(trx, page);
       });
 
@@ -190,13 +197,6 @@ export class PagesService {
       let pageUpdated;
 
       await projectDb.transaction(async (trx) => {
-        if (pageChanges['physical_name']) {
-          await trx.schema.renameTable(
-            `p_${pagePhysicalName}`,
-            `p_${pageChanges['physical_name']}`,
-          );
-        }
-
         [pageUpdated] = await trx(constants.database.tables.tenant.pages)
           .where({ physical_name: pagePhysicalName })
           .update({ ...pageChanges })
@@ -236,8 +236,6 @@ export class PagesService {
       let deletedPage;
 
       await projectDb.transaction(async (trx) => {
-        await trx.schema.dropTable(`p_${pagePhysicalName}`);
-
         await trx(constants.database.tables.tenant.page_fields)
           .del()
           .where({ page_id: page.id });
@@ -312,6 +310,11 @@ export class PagesService {
         'x' +
         createFieldDto.relation_type[2].toUpperCase();
 
+      if (!createFieldDto.relation_label_field_id) {
+        throw new BadRequestException([
+          'relation_label_field_id must be a number conforming to the specified constraints',
+        ]);
+      }
       const [target_model] = await projectDb(
         constants.database.tables.tenant.models,
       ).where({
@@ -321,6 +324,25 @@ export class PagesService {
       if (!target_model) {
         throw new NotFoundException(['relation model not found']);
       }
+
+      const [labelMf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: +createFieldDto.relation_label_field_id });
+
+      if (!labelMf)
+        throw new NotFoundException([
+          `relation_label_field_id provided is invalid`,
+        ]);
+
+      if (labelMf.model_id != createFieldDto.relation_model_id)
+        throw new BadRequestException([
+          'relation_label_field_id must belong to the relation target model',
+        ]);
+
+      if (labelMf.type != 0 && labelMf.type != 2)
+        throw new BadRequestException([
+          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
+        ]);
     }
 
     const pageFieldRecord = {
@@ -331,6 +353,7 @@ export class PagesService {
       page_id: createFieldDto.page_id,
       required: createFieldDto.required,
       placeholder: createFieldDto.placeholder,
+      content: '',
     };
 
     if (fieldType.id === 6) {
@@ -362,16 +385,6 @@ export class PagesService {
           .insert(pageFieldRecord)
           .returning('*');
 
-        await trx.raw(
-          `ALTER TABLE "p_${page.physical_name}" ADD ${
-            createFieldDto.physical_name
-          } ${fieldType.physicalName} DEFAULT ${
-            createFieldDto.default_value
-              ? `'${createFieldDto.default_value}'`
-              : 'NULL'
-          };`,
-        );
-
         if (fieldType.id === 7) {
           await trx(
             constants.database.tables.tenant.relation_definitions,
@@ -381,6 +394,7 @@ export class PagesService {
             model_field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
             relation_for: 'page',
+            relation_label_field_id: createFieldDto.relation_label_field_id,
           });
         }
       });
@@ -390,6 +404,7 @@ export class PagesService {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
           relation_type: createFieldDto.relation_type,
+          relation_label_field_id: createFieldDto.relation_label_field_id,
         };
 
       return createdField;
@@ -443,6 +458,9 @@ export class PagesService {
     if (updateFieldDto.placeholder !== undefined)
       fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
+    if (updateFieldDto.content !== undefined)
+      fieldChanges['content'] = updateFieldDto.content;
+
     if (!Object.keys(fieldChanges).length)
       throw new BadRequestException([
         'At least one valid property must be provided',
@@ -495,10 +513,6 @@ export class PagesService {
           .returning('*');
 
         if (!deletedField) throw new NotFoundException(['Field not found']);
-
-        await trx.schema.alterTable(`p_${page.physical_name}`, (table) => {
-          table.dropColumn(fieldPhysicalName);
-        });
       });
 
       return deletedField;

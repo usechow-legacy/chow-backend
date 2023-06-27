@@ -332,7 +332,9 @@ export class ModelsService {
         ]);
       }
 
-      const [target_model] = await projectDb('models').where({
+      const [target_model] = await projectDb(
+        constants.database.tables.tenant.models,
+      ).where({
         id: createFieldDto.relation_model_id,
       });
 
