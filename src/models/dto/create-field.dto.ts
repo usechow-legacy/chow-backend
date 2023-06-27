@@ -21,6 +21,10 @@ export class CreateFieldDto {
   @Length(3, 3)
   relation_type?: string;
 
+  @IsOptional()
+  @IsNumber()
+  relation_label_field_id?: number;
+
   @IsNumber()
   model_id: number;
 
@@ -30,6 +34,10 @@ export class CreateFieldDto {
   @IsOptional()
   @IsBoolean()
   multiple_values?: boolean;
+
+  @IsOptional()
+  @Length(1, 40)
+  placeholder?: string;
 
   @IsOptional()
   default_value?: any;

@@ -9,70 +9,65 @@ import {
   Headers,
   UseGuards,
 } from '@nestjs/common';
-import { Action } from '../ability/ability.factory';
-import { Project } from '../projects/entities/project.entity';
-import { CheckAbilities } from '../ability/abilities.decorator';
 import { ContentService } from './content.service';
-import { AtGuard } from 'src/auth/guards';
-import { AdminDecorator } from 'src/utils/admin.decorator';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { ApiKeyGuard } from 'src/settings/guards';
+import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('content')
+@ApiSecurity('x-api-key')
 @Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
+  @Get('relation/:modelFieldId')
+  @UseGuards(ApiKeyGuard)
+  findAllByRelationId(
+    @ApiKeyPayloadDecorator('project_name') project,
+    @Param('modelFieldId') modelFieldId: number,
+  ) {
+    return this.contentService.findAllByRelationId(project, +modelFieldId);
+  }
+
   @Get()
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(ApiKeyGuard)
   findAll(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
   ) {
-    return this.contentService.findAll(adminId, project, model);
+    return this.contentService.findAll(project, model);
   }
 
   @Get(':contentId')
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(ApiKeyGuard)
   findOne(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.findOne(adminId, project, model, contentId);
+    return this.contentService.findOne(project, model, contentId);
   }
 
   @Post()
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(ApiKeyGuard)
   create(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
     @Body() createContentDto: CreateContentDto,
   ) {
-    return this.contentService.create(
-      adminId,
-      project,
-      model,
-      createContentDto,
-    );
+    return this.contentService.create(project, model, createContentDto);
   }
 
   @Patch(':contentId')
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(ApiKeyGuard)
   update(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
     @Body() updateContentDto: UpdateContentDto,
   ) {
     return this.contentService.update(
-      adminId,
       project,
       model,
       contentId,
@@ -81,14 +76,12 @@ export class ContentController {
   }
 
   @Delete(':contentId')
-  @UseGuards(AtGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(ApiKeyGuard)
   remove(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.remove(adminId, project, model, contentId);
+    return this.contentService.remove(project, model, contentId);
   }
 }

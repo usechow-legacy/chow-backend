@@ -77,14 +77,22 @@ export class ModelsService {
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
-      if (field.type === 6) {
-        const [relation_def] = await projectDb(
+      if (field.type === 7) {
+        const [relation_field] = await projectDb(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('*')
+          .join(
+            constants.database.tables.tenant.model_fields,
+            'relation_definitions.relation_label_field_id',
+            'model_fields.id',
+          )
+          .select('model_fields.*')
           .where({ model_field_id: field.id });
 
-        fields[i].relation_definition = relation_def;
+        fields[i].relation = {
+          id: relation_field.id,
+          physical_name: relation_field.physical_name,
+        };
       }
     }
 
@@ -115,6 +123,9 @@ export class ModelsService {
 
     if (!sectionExists)
       throw new NotFoundException(['Section with provided id not found']);
+
+    if (sectionExists.section_for !== 'model')
+      throw new BadRequestException(["This section wasn't mean for model!"]);
 
     try {
       let insertedModel;
@@ -286,8 +297,8 @@ export class ModelsService {
       throw new NotFoundException(['model not found']);
     }
 
-    // If fieldType id is 6 (relation), check if there is a valid target_model_id
-    if (fieldType.id === 6) {
+    // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
+    if (fieldType.id === 7) {
       if (createFieldDto.default_value !== undefined) {
         throw new BadRequestException([
           'default could not be set in relation type field',
@@ -315,6 +326,12 @@ export class ModelsService {
         'x' +
         createFieldDto.relation_type[2].toUpperCase();
 
+      if (!createFieldDto.relation_label_field_id) {
+        throw new BadRequestException([
+          'relation_label_field_id must be a number conforming to the specified constraints',
+        ]);
+      }
+
       const [target_model] = await projectDb('models').where({
         id: createFieldDto.relation_model_id,
       });
@@ -322,6 +339,25 @@ export class ModelsService {
       if (!target_model) {
         throw new NotFoundException(['relation model not found']);
       }
+
+      const [labelMf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: +createFieldDto.relation_label_field_id });
+
+      if (!labelMf)
+        throw new NotFoundException([
+          `relation_label_field_id provided is invalid`,
+        ]);
+
+      if (labelMf.model_id != createFieldDto.relation_model_id)
+        throw new BadRequestException([
+          'relation_label_field_id must belong to the relation target model',
+        ]);
+
+      if (labelMf.type != 0 && labelMf.type != 2)
+        throw new BadRequestException([
+          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
+        ]);
     }
 
     const modelFieldRecord = {
@@ -331,9 +367,10 @@ export class ModelsService {
       type: +createFieldDto.type_id,
       model_id: createFieldDto.model_id,
       required: createFieldDto.required,
+      placeholder: createFieldDto.placeholder,
     };
 
-    if (fieldType.id === 5) {
+    if (fieldType.id === 6) {
       if (createFieldDto.multiple_values === undefined)
         throw new BadRequestException([
           `field 'multiple_values' must be provided in case of field type 'media'`,
@@ -372,23 +409,26 @@ export class ModelsService {
           };`,
         );
 
-        if (fieldType.id === 6) {
+        if (fieldType.id === 7) {
           await trx(
             constants.database.tables.tenant.relation_definitions,
           ).insert({
-            model_1: createFieldDto.model_id,
-            model_2: createFieldDto.relation_model_id,
+            source: createFieldDto.model_id,
+            model: createFieldDto.relation_model_id,
             model_field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
+            relation_for: 'model',
+            relation_label_field_id: createFieldDto.relation_label_field_id,
           });
         }
       });
 
-      if (createFieldDto.type_id === 6)
+      if (createFieldDto.type_id === 7)
         return {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
           relation_type: createFieldDto.relation_type,
+          relation_label_field_id: createFieldDto.relation_label_field_id,
         };
 
       return createdField;
@@ -438,6 +478,9 @@ export class ModelsService {
 
     if (updateFieldDto.description)
       fieldChanges['description'] = updateFieldDto.description;
+
+    if (updateFieldDto.placeholder !== undefined)
+      fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
     if (!Object.keys(fieldChanges).length)
       throw new BadRequestException([

@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
@@ -12,12 +13,48 @@ import {
   validateMediaFieldIds,
 } from './content.utils';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { MediaService } from 'src/media/media.service';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class ContentService {
-  constructor(private databaseService: DatabaseService) {}
+  private readonly logger = new Logger(ContentService.name);
 
-  async findAll(adminId: number, projectPhysicalName: string, modelId: number) {
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
+
+  async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      -1,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [model] = await projectDb(
+      constants.database.tables.tenant.relation_definitions,
+    )
+      .select('models.id')
+      .where({
+        model_field_id: modelFieldId,
+      })
+      .join(
+        constants.database.tables.tenant.models,
+        'relation_definitions.model',
+        'models.id',
+      );
+
+    return this.findAll(projectPhysicalName, model.id);
+  }
+
+  async findAll(projectPhysicalName: string, modelId: number) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -28,7 +65,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -50,10 +87,11 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    const contents = await projectDb(`m_${model.physical_name}`);
+    let contents = await projectDb(`m_${model.physical_name}`);
+
     for (const field of modelFields) {
-      // If this field contains a relation (type 6) get the content linked
-      if (field.type === 6) {
+      // If this field contains a relation (type 7) get the content linked
+      if (field.type === 7) {
         for (const c of contents) {
           // Get info of the relation
           const [relation_info] = await projectDb(
@@ -67,7 +105,7 @@ export class ContentService {
             )
             .join(
               constants.database.tables.tenant.models,
-              'relation_definitions.model_2',
+              'relation_definitions.model',
               'models.id',
             );
           ////////////////////////////
@@ -87,15 +125,52 @@ export class ContentService {
           });
           ////////////////////
 
+          // Gets relation label corrisponding model_field record
+          const [label_mf] = await projectDb(
+            constants.database.tables.tenant.model_fields,
+          ).where({ id: relation_info.relation_label_field_id });
+
+          // Gets label value from target content based on label field physicalname
+          const label = target_content[label_mf.physical_name];
+
           // Chanche the field content with the respective value
-          c[field.physical_name] = target_content;
+          c[field.physical_name] = {
+            ...target_content,
+            label,
+          };
         }
       }
     }
-    /////////////////////////////////////////////
+
+    contents = contents.map(async (row) => {
+      let newRow = { ...row };
+      await Promise.all(
+        modelFields.map(async (field) => {
+          if (field.type === 6) {
+            if (row[field.physical_name] === null) {
+              newRow = { ...newRow, [field.physical_name]: [] };
+            } else {
+              const medias = await projectDb('media')
+                .select('*')
+                .whereIn('media.id', row[field.physical_name]);
+
+              newRow = {
+                ...newRow,
+                [field.physical_name]: medias.map((media) => ({
+                  ...media,
+                  url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+                })),
+              };
+            }
+          }
+        }),
+      );
+
+      return newRow;
+    });
 
     try {
-      return contents;
+      return Promise.all(contents);
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
@@ -103,7 +178,6 @@ export class ContentService {
   }
 
   async findOne(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -118,7 +192,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -146,7 +220,22 @@ export class ContentService {
     });
 
     for (const field of modelFields) {
+      // If this field contains media (type 6) get the media linked
       if (field.type === 6) {
+        // If field is null, skip
+        if (requestedContent[field.physical_name] === null) {
+          return;
+        }
+
+        // Loop through the array of media ids and get the media
+        requestedContent[field.physical_name] = await Promise.all(
+          requestedContent[field.physical_name].map(async (id: number) => {
+            return this.mediaService.findOne(projectPhysicalName, id);
+          }),
+        );
+      }
+
+      if (field.type === 7) {
         const [relation_info] = await projectDb(
           constants.database.tables.tenant.relations,
         )
@@ -158,7 +247,7 @@ export class ContentService {
           )
           .join(
             constants.database.tables.tenant.models,
-            'relation_definitions.model_2',
+            'relation_definitions.model',
             'models.id',
           );
 
@@ -173,7 +262,15 @@ export class ContentService {
           id: target_content_id,
         });
 
-        requestedContent[field.physical_name] = target_content;
+        // Gets relation label corrisponding model_field record
+        const [label_mf] = await projectDb(
+          constants.database.tables.tenant.model_fields,
+        ).where({ id: relation_info.relation_label_field_id });
+
+        // Gets label value from target content based on label field physicalname
+        const label = target_content[label_mf.physical_name];
+
+        requestedContent[field.physical_name] = { ...target_content, label };
       }
     }
 
@@ -181,7 +278,6 @@ export class ContentService {
   }
 
   async create(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     createContentDto: CreateContentDto,
@@ -196,7 +292,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -230,15 +326,27 @@ export class ContentService {
 
       const currentDtoField = createContentDto[mf.physical_name];
 
-      if (mf.type === 5) {
+      if (mf.type === 6) {
         await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
       validateContentDtoField(mf, currentDtoField);
 
+      if (mf.type === 3) {
+        try {
+          const hash = await bcrypt.hash(currentDtoField, 12);
+          contentRecord[mf.physical_name] = hash;
+
+          continue;
+        } catch (error) {
+          console.log(error);
+          throw new InternalServerErrorException('Error during text hashing');
+        }
+      }
+
       contentRecord[mf.physical_name] = currentDtoField;
 
-      if (mf.type === 6)
+      if (mf.type === 7)
         relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
@@ -256,13 +364,13 @@ export class ContentService {
           const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
           )
-            .select('id', 'model_2')
+            .select('id', 'model')
             .where({
               model_field_id: rf.id,
             });
 
           const relation_definition_id = rel_def.id;
-          const model_2 = rel_def.model_2;
+          const model_target = rel_def.model;
 
           // Check if id_2 exists
           const [target_model_name] = await trx(
@@ -270,7 +378,7 @@ export class ContentService {
           )
             .select('physical_name')
             .where({
-              id: model_2,
+              id: model_target,
             });
 
           const [val] = await trx(`m_${target_model_name.physical_name}`)
@@ -311,7 +419,6 @@ export class ContentService {
   }
 
   async update(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -332,7 +439,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
@@ -365,6 +472,18 @@ export class ContentService {
 
       validateContentDtoField(mf, currentDtoField);
 
+      if (mf.type === 3) {
+        try {
+          const hash = await bcrypt.hash(currentDtoField, 12);
+          contentRecord[mf.physical_name] = hash;
+
+          continue;
+        } catch (error) {
+          console.log(error);
+          throw new InternalServerErrorException('Error during text hashing');
+        }
+      }
+
       contentRecord[mf.physical_name] = currentDtoField;
 
       if (mf.type === 6)
@@ -390,13 +509,13 @@ export class ContentService {
         const [rel_def] = await trx(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('id', 'model_2')
+          .select('id', 'model')
           .where({
             model_field_id: rf.id,
           });
 
         const relation_definition_id = rel_def.id;
-        const model_2 = rel_def.model_2;
+        const model_target = rel_def.model;
 
         // Check if id_2 exists
         const [target_model_name] = await trx(
@@ -404,7 +523,7 @@ export class ContentService {
         )
           .select('physical_name')
           .where({
-            id: model_2,
+            id: model_target,
           });
 
         const [val] = await trx(`m_${target_model_name.physical_name}`)
@@ -434,7 +553,6 @@ export class ContentService {
   }
 
   async remove(
-    adminId: number,
     projectPhysicalName: string,
     modelId: number,
     contentId: number,
@@ -449,7 +567,7 @@ export class ContentService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();

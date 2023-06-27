@@ -169,17 +169,35 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return connectionConfig;
   };
 
+  /**
+   * Given a project physical name and an admin id,
+   * it will return the connection to the project
+   * database.
+   * @param projectPhysicalName The project physical name
+   * @param adminId The admin of the project (if -1, it won't be considered)
+   * @returns Return the connection object of specific project
+   */
   async getProjectDb(
     projectPhysicalName: string,
     adminId: number,
   ): Promise<Knex> {
-    const [project] = await this.connection(
-      constants.database.tables.main.projects,
-    )
-      .select('*')
-      .join('project_admins', 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId)
-      .where('projects.physical_name', projectPhysicalName);
+    let project;
+
+    if (adminId == -1) {
+      [project] = await this.connection(constants.database.tables.main.projects)
+        .select('projects.*')
+        .where('physical_name', projectPhysicalName);
+    } else {
+      [project] = await this.connection(constants.database.tables.main.projects)
+        .select('projects.*')
+        .join(
+          constants.database.tables.main.project_admins,
+          'project_admins.project_id',
+          'projects.id',
+        )
+        .where('project_admins.admin_id', adminId)
+        .where('projects.physical_name', projectPhysicalName);
+    }
 
     if (!project) return null;
 
