@@ -11,11 +11,16 @@ import { getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
 import { Page, PageType } from './entities';
-import { checkIfPageExists, createPageTable, insertPage } from './pages.utils';
+import { checkIfPageExists, insertPage } from './pages.utils';
+import { MediaService } from 'src/media/media.service';
+import { validateMediaFieldIds } from 'src/content/content.utils';
 
 @Injectable()
 export class PagesService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private mediaService: MediaService,
+  ) {}
 
   async findAll(adminId: number, projectPhysicalName: string) {
     if (!projectPhysicalName)
@@ -67,14 +72,22 @@ export class PagesService {
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
-      if (field.type === 6) {
-        const [relation_def] = await projectDb(
+      if (field.type === 7) {
+        const [relation_field] = await projectDb(
           constants.database.tables.tenant.relation_definitions,
         )
-          .select('*')
-          .where({ page_field_id: field.id });
+          .join(
+            constants.database.tables.tenant.page_fields,
+            'relation_definitions.relation_label_field_id',
+            'page_fields.id',
+          )
+          .select('model_fields.*')
+          .where({ field_id: field.id });
 
-        fields[i].relation_definition = relation_def;
+        fields[i].relation = {
+          id: relation_field.id,
+          physical_name: relation_field.physical_name,
+        };
       }
     }
 
@@ -113,7 +126,6 @@ export class PagesService {
       let insertedPage;
 
       await projectDb.transaction(async (trx) => {
-        await createPageTable(trx, page);
         insertedPage = await insertPage(trx, page);
       });
 
@@ -190,13 +202,6 @@ export class PagesService {
       let pageUpdated;
 
       await projectDb.transaction(async (trx) => {
-        if (pageChanges['physical_name']) {
-          await trx.schema.renameTable(
-            `p_${pagePhysicalName}`,
-            `p_${pageChanges['physical_name']}`,
-          );
-        }
-
         [pageUpdated] = await trx(constants.database.tables.tenant.pages)
           .where({ physical_name: pagePhysicalName })
           .update({ ...pageChanges })
@@ -236,8 +241,6 @@ export class PagesService {
       let deletedPage;
 
       await projectDb.transaction(async (trx) => {
-        await trx.schema.dropTable(`p_${pagePhysicalName}`);
-
         await trx(constants.database.tables.tenant.page_fields)
           .del()
           .where({ page_id: page.id });
@@ -312,6 +315,11 @@ export class PagesService {
         'x' +
         createFieldDto.relation_type[2].toUpperCase();
 
+      if (!createFieldDto.relation_label_field_id) {
+        throw new BadRequestException([
+          'relation_label_field_id must be a number conforming to the specified constraints',
+        ]);
+      }
       const [target_model] = await projectDb(
         constants.database.tables.tenant.models,
       ).where({
@@ -321,6 +329,25 @@ export class PagesService {
       if (!target_model) {
         throw new NotFoundException(['relation model not found']);
       }
+
+      const [labelMf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: +createFieldDto.relation_label_field_id });
+
+      if (!labelMf)
+        throw new NotFoundException([
+          `relation_label_field_id provided is invalid`,
+        ]);
+
+      if (labelMf.model_id != createFieldDto.relation_model_id)
+        throw new BadRequestException([
+          'relation_label_field_id must belong to the relation target model',
+        ]);
+
+      if (labelMf.type != 0 && labelMf.type != 2)
+        throw new BadRequestException([
+          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
+        ]);
     }
 
     const pageFieldRecord = {
@@ -331,6 +358,7 @@ export class PagesService {
       page_id: createFieldDto.page_id,
       required: createFieldDto.required,
       placeholder: createFieldDto.placeholder,
+      content: '',
     };
 
     if (fieldType.id === 6) {
@@ -362,26 +390,41 @@ export class PagesService {
           .insert(pageFieldRecord)
           .returning('*');
 
-        await trx.raw(
-          `ALTER TABLE "p_${page.physical_name}" ADD ${
-            createFieldDto.physical_name
-          } ${fieldType.physicalName} DEFAULT ${
-            createFieldDto.default_value
-              ? `'${createFieldDto.default_value}'`
-              : 'NULL'
-          };`,
-        );
-
         if (fieldType.id === 7) {
-          await trx(
+          const [rel_def] = await trx(
             constants.database.tables.tenant.relation_definitions,
-          ).insert({
-            source: createFieldDto.page_id,
-            model: createFieldDto.relation_model_id,
-            model_field_id: createdField.id,
-            relation_type: createFieldDto.relation_type,
-            relation_for: 'page',
-          });
+          )
+            .insert({
+              source: createFieldDto.page_id,
+              model: createFieldDto.relation_model_id,
+              field_id: createdField.id,
+              relation_type: createFieldDto.relation_type,
+              relation_for: 'page',
+              relation_label_field_id: createFieldDto.relation_label_field_id,
+            })
+            .returning('*');
+
+          const id_1 = createdField.id;
+          const id_2 = 0;
+
+          const relation_definition_id = rel_def.id;
+
+          const [relation] = await trx(
+            constants.database.tables.tenant.relations,
+          )
+            .insert({
+              id_1,
+              id_2,
+              relation_definition_id,
+            })
+            .returning('*');
+
+          await trx(constants.database.tables.tenant.page_fields)
+            .update({
+              content: relation.id,
+            })
+            .where({ id: createdField.id })
+            .returning('*');
         }
       });
 
@@ -390,6 +433,7 @@ export class PagesService {
           ...createdField,
           relation_model_id: createFieldDto.relation_model_id,
           relation_type: createFieldDto.relation_type,
+          relation_label_field_id: createFieldDto.relation_label_field_id,
         };
 
       return createdField;
@@ -397,6 +441,104 @@ export class PagesService {
       console.log(error);
       throw new InternalServerErrorException(error);
     }
+  }
+
+  async getFieldContent(
+    adminId: number,
+    projectPhysicalName: string,
+    pagePhysicalName: string,
+    fieldPhysicalName: string,
+  ) {
+    if (!projectPhysicalName)
+      throw new BadRequestException([
+        'project physical name must be present in the header',
+      ]);
+
+    const projectDb = await this.databaseService.getProjectDb(
+      projectPhysicalName,
+      adminId,
+    );
+
+    if (!projectDb) throw new ForbiddenException();
+
+    const [page] = await projectDb(constants.database.tables.tenant.pages)
+      .select('*')
+      .where({ physical_name: pagePhysicalName });
+
+    if (!page) throw new NotFoundException(['Page not found']);
+
+    const [field] = await projectDb(
+      constants.database.tables.tenant.page_fields,
+    )
+      .select('*')
+      .where({ physical_name: fieldPhysicalName });
+
+    if (!field) throw new NotFoundException(['Field not found']);
+
+    let requestedContent = field.content;
+
+    if (field.type === 6) {
+      if (requestedContent === '') return { content: {} };
+
+      requestedContent = requestedContent
+        .split(',')
+        .map((item) => Number.parseInt(item));
+
+      const medias = await projectDb('media')
+        .select('*')
+        .whereIn('media.id', requestedContent);
+
+      requestedContent = medias.map((media) => ({
+        ...media,
+        url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+      }));
+    }
+
+    if (field.type === 7) {
+      if (requestedContent === '') return { content: {} };
+
+      const [relation_info] = await projectDb(
+        constants.database.tables.tenant.relations,
+      )
+        .where('relations.id', requestedContent)
+        .join(
+          constants.database.tables.tenant.relation_definitions,
+          'relations.relation_definition_id',
+          'relation_definitions.id',
+        )
+        .join(
+          constants.database.tables.tenant.models,
+          'relation_definitions.model',
+          'models.id',
+        )
+        .select(
+          'relations.id_2',
+          'models.physical_name',
+          'relation_definitions.relation_label_field_id',
+        );
+
+      if (!relation_info || relation_info.id_2 === 0) {
+        return { content: {} };
+      }
+
+      const target_model = relation_info.physical_name;
+      const target_content_id = relation_info.id_2;
+      const [target_content] = await projectDb(`m_${target_model}`).where({
+        id: target_content_id,
+      });
+
+      // Gets relation label corrisponding model_field record
+      const [label_mf] = await projectDb(
+        constants.database.tables.tenant.model_fields,
+      ).where({ id: relation_info.relation_label_field_id });
+
+      // Gets label value from target content based on label field physicalname
+      const label = target_content[label_mf.physical_name];
+
+      requestedContent = { ...target_content, label };
+    }
+
+    return { content: requestedContent };
   }
 
   async updateField(
@@ -443,10 +585,74 @@ export class PagesService {
     if (updateFieldDto.placeholder !== undefined)
       fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
+    if (updateFieldDto.content !== undefined)
+      fieldChanges['content'] = updateFieldDto.content;
+
     if (!Object.keys(fieldChanges).length)
       throw new BadRequestException([
         'At least one valid property must be provided',
       ]);
+
+    if (fieldChanges['content']) {
+      if (field.type === 6) {
+        await validateMediaFieldIds(projectDb, field, fieldChanges['content']);
+
+        fieldChanges['content'] = fieldChanges['content'].join(',');
+      }
+
+      if (field.type === 7) {
+        const [rel_def] = await projectDb(
+          constants.database.tables.tenant.relation_definitions,
+        )
+          .select('id', 'model')
+          .where({
+            field_id: field.id,
+          });
+
+        const relation_definition_id = rel_def.id;
+        const model_target = rel_def.model;
+
+        // Check if id_2 exists
+        const [target_model_name] = await projectDb(
+          constants.database.tables.tenant.models,
+        )
+          .select('physical_name')
+          .where({
+            id: model_target,
+          });
+
+        const [val] = await projectDb(`m_${target_model_name.physical_name}`)
+          .select('*')
+          .where({
+            id: fieldChanges['content'],
+          });
+
+        if (!val) {
+          throw new NotFoundException([
+            `Content reference not found! (models='${target_model_name.physical_name}', id='${fieldChanges['content']}')`,
+          ]);
+        }
+
+        await projectDb(constants.database.tables.tenant.relations)
+          .update({
+            id_2: fieldChanges['content'],
+          })
+          .where({
+            relation_definition_id,
+          })
+          .returning('*');
+        delete fieldChanges['content'];
+      }
+    }
+
+    if (!Object.keys(fieldChanges).length) {
+      const [updatedField] = await projectDb(
+        constants.database.tables.tenant.page_fields,
+      )
+        .select('*')
+        .where({ physical_name: fieldPhysicalName });
+      return updatedField;
+    }
 
     try {
       const [updatedField] = await projectDb(
@@ -496,9 +702,17 @@ export class PagesService {
 
         if (!deletedField) throw new NotFoundException(['Field not found']);
 
-        await trx.schema.alterTable(`p_${page.physical_name}`, (table) => {
-          table.dropColumn(fieldPhysicalName);
-        });
+        if (deletedField.type === 7) {
+          const [rel] = await trx(constants.database.tables.tenant.relations)
+            .where({ id: +deletedField.content })
+            .del()
+            .returning('*');
+
+          await trx(constants.database.tables.tenant.relation_definitions)
+            .where({ id: +rel.relation_definition_id })
+            .del()
+            .returning('*');
+        }
       });
 
       return deletedField;

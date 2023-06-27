@@ -153,7 +153,7 @@ export class ProjectsService {
         )
         .where('projects.id', p.id);
 
-      // TODO add admin propic url
+      // TODO: add admin propic url
       const project = {
         id: p.id,
         logical_name: p.logical_name,

@@ -43,7 +43,7 @@ export class ContentService {
     )
       .select('models.id')
       .where({
-        model_field_id: modelFieldId,
+        field_id: modelFieldId,
       })
       .join(
         constants.database.tables.tenant.models,
@@ -366,7 +366,7 @@ export class ContentService {
           )
             .select('id', 'model')
             .where({
-              model_field_id: rf.id,
+              field_id: rf.id,
             });
 
           const relation_definition_id = rel_def.id;
@@ -466,7 +466,7 @@ export class ContentService {
 
       const currentDtoField = updateContentDto[mf.physical_name];
 
-      if (mf.type === 5) {
+      if (mf.type === 6) {
         await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
@@ -486,7 +486,7 @@ export class ContentService {
 
       contentRecord[mf.physical_name] = currentDtoField;
 
-      if (mf.type === 6)
+      if (mf.type === 7)
         relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
@@ -511,7 +511,7 @@ export class ContentService {
         )
           .select('id', 'model')
           .where({
-            model_field_id: rf.id,
+            field_id: rf.id,
           });
 
         const relation_definition_id = rel_def.id;
@@ -534,7 +534,7 @@ export class ContentService {
 
         if (!val) {
           throw new NotFoundException([
-            `Content reference not found! (models='${target_model_name.physical_name}, id=${id_2}')`,
+            `Content reference not found! (models='${target_model_name.physical_name}', id='${id_2}')`,
           ]);
         }
 
