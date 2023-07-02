@@ -22,6 +22,7 @@ import {
   UpdatePageDto,
 } from './dto';
 import { Page } from './entities';
+import { ApiKeyGuard } from 'src/settings/guards';
 
 @Controller('pages')
 export class PagesController {
@@ -109,7 +110,7 @@ export class PagesController {
   }
 
   @Get(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   getFieldContent(
     @AdminDecorator('id') admin: number,
     @Headers('project') project: string,
