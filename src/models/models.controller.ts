@@ -22,6 +22,9 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { Knex } from 'knex';
 
 @Controller('models')
 export class ModelsController {
@@ -33,13 +36,10 @@ export class ModelsController {
   }
 
   @Get()
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
-  ) {
-    return this.modelService.findAll(adminId, project);
+  findAll(@ConnectionDecorator() connection: Knex) {
+    return this.modelService.findAll(connection);
   }
 
   @Get(':physicalName')

@@ -16,33 +16,24 @@ import {
   createModelTable,
   insertModel,
 } from './models.utils';
+import { Knex } from 'knex';
+import { ModelsRepository } from './models.repository';
 
 @Injectable()
 export class ModelsService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    private modelsRepository: ModelsRepository,
+  ) {}
 
   findFieldTypes(): FieldType[] {
     return fieldTypes;
   }
 
-  async findAll(adminId: number, projectPhysicalName: string) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
+  async findAll(connection: Knex) {
+    const models = await this.modelsRepository.getAll(connection);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const foundModels = await projectDb(
-      constants.database.tables.tenant.models,
-    );
-
-    return foundModels;
+    return models;
   }
 
   async findOne(
