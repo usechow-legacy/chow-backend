@@ -26,7 +26,7 @@ export class ConnectionGuard implements CanActivate {
 
     const connection = this.databaseService.getProjectDb(
       request.headers.project,
-      -1,
+      request.user?.id || -1,
     );
 
     if (!connection) {
