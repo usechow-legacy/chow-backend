@@ -1,5 +1,10 @@
 import { APP_GUARD } from '@nestjs/core';
-import { Module } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ModelsModule } from './models/models.module';
@@ -17,6 +22,8 @@ import { MediaModule } from './media/media.module';
 import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
+import { PaginationMiddleware } from './middlewares/pagination.middleware';
+import { get } from 'lodash';
 
 @Module({
   imports: [
@@ -50,4 +57,13 @@ import { PagesModule } from './pages/pages.module';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(PaginationMiddleware)
+      .forRoutes(
+        { path: 'v1/content', method: RequestMethod.GET },
+        { path: 'v1/pages/*/fields/*', method: RequestMethod.GET },
+      );
+  }
+}
