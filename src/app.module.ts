@@ -59,11 +59,10 @@ import { get } from 'lodash';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(PaginationMiddleware)
-      .forRoutes(
-        { path: 'v1/content', method: RequestMethod.GET },
-        { path: 'v1/pages/*/fields/*', method: RequestMethod.GET },
-      );
+    consumer.apply(PaginationMiddleware).forRoutes({
+      path: '/content',
+      method: RequestMethod.GET,
+      version: ['1'],
+    });
   }
 }

@@ -14,6 +14,7 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { ApiKeyGuard } from 'src/settings/guards';
 import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { PaginationDecorator } from 'src/utils/pagination.decorator';
 
 @ApiTags('content')
 @ApiSecurity('x-api-key')
@@ -26,8 +27,13 @@ export class ContentController {
   findAllByRelationId(
     @ApiKeyPayloadDecorator('project_name') project,
     @Param('modelFieldId') modelFieldId: number,
+    @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAllByRelationId(project, +modelFieldId);
+    return this.contentService.findAllByRelationId(
+      project,
+      +modelFieldId,
+      pagination,
+    );
   }
 
   @Get()
@@ -35,8 +41,9 @@ export class ContentController {
   findAll(
     @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
+    @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAll(project, model);
+    return this.contentService.findAll(project, model, pagination);
   }
 
   @Get(':contentId')
