@@ -116,13 +116,11 @@ export class PagesController {
   @Get(':physicalName/fields/:fieldPhysicalName')
   @UseGuards(ApiKeyGuard)
   getFieldContent(
-    @AdminDecorator('id') admin: number,
     @Headers('project') project: string,
     @Param('physicalName') pagePhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.pageService.getFieldContent(
-      admin,
       project,
       pagePhysicalName,
       fieldPhysicalName,
