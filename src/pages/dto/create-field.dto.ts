@@ -21,6 +21,10 @@ export class CreateFieldDto {
   @Length(3, 3)
   relation_type?: string;
 
+  @IsOptional()
+  @IsNumber()
+  relation_label_field_id?: number;
+
   @IsNumber()
   page_id: number;
 

@@ -6,6 +6,7 @@ import {
   Headers,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AtGuard } from 'src/auth/guards';
@@ -22,8 +23,9 @@ export class SectionsController {
   findAll(
     @AdminDecorator('id') adminId: number,
     @Headers('project') project: string,
+    @Query() query: { type?: string },
   ) {
-    return this.sectionService.findAll(project, adminId);
+    return this.sectionService.findAll(project, adminId, query.type);
   }
 
   @Post()

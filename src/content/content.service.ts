@@ -25,7 +25,11 @@ export class ContentService {
     private mediaService: MediaService,
   ) {}
 
-  async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
+  async findAllByRelationId(
+    projectPhysicalName: string,
+    modelFieldId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -43,7 +47,7 @@ export class ContentService {
     )
       .select('models.id')
       .where({
-        model_field_id: modelFieldId,
+        field_id: modelFieldId,
       })
       .join(
         constants.database.tables.tenant.models,
@@ -51,10 +55,14 @@ export class ContentService {
         'models.id',
       );
 
-    return this.findAll(projectPhysicalName, model.id);
+    return this.findAll(projectPhysicalName, model.id, pagination);
   }
 
-  async findAll(projectPhysicalName: string, modelId: number) {
+  async findAll(
+    projectPhysicalName: string,
+    modelId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -87,7 +95,10 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    let contents = await projectDb(`m_${model.physical_name}`);
+    let contents = await projectDb(`m_${model.physical_name}`)
+      .select('*')
+      .offset(pagination.limit * pagination.skip)
+      .limit(pagination.limit);
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
@@ -366,7 +377,7 @@ export class ContentService {
           )
             .select('id', 'model')
             .where({
-              model_field_id: rf.id,
+              field_id: rf.id,
             });
 
           const relation_definition_id = rel_def.id;
@@ -466,7 +477,7 @@ export class ContentService {
 
       const currentDtoField = updateContentDto[mf.physical_name];
 
-      if (mf.type === 5) {
+      if (mf.type === 6) {
         await validateMediaFieldIds(projectDb, mf, currentDtoField);
       }
 
@@ -486,7 +497,7 @@ export class ContentService {
 
       contentRecord[mf.physical_name] = currentDtoField;
 
-      if (mf.type === 6)
+      if (mf.type === 7)
         relationsList.push({ id: mf.id, name: mf.physical_name });
     }
 
@@ -511,7 +522,7 @@ export class ContentService {
         )
           .select('id', 'model')
           .where({
-            model_field_id: rf.id,
+            field_id: rf.id,
           });
 
         const relation_definition_id = rel_def.id;
@@ -534,7 +545,7 @@ export class ContentService {
 
         if (!val) {
           throw new NotFoundException([
-            `Content reference not found! (models='${target_model_name.physical_name}, id=${id_2}')`,
+            `Content reference not found! (models='${target_model_name.physical_name}', id='${id_2}')`,
           ]);
         }
 

@@ -7,6 +7,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
+import { validateContentDtoField } from 'src/content/content.utils';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
@@ -87,7 +88,7 @@ export class ModelsService {
             'model_fields.id',
           )
           .select('model_fields.*')
-          .where({ model_field_id: field.id });
+          .where({ field_id: field.id });
 
         fields[i].relation = {
           id: relation_field.id,
@@ -332,7 +333,9 @@ export class ModelsService {
         ]);
       }
 
-      const [target_model] = await projectDb('models').where({
+      const [target_model] = await projectDb(
+        constants.database.tables.tenant.models,
+      ).where({
         id: createFieldDto.relation_model_id,
       });
 
@@ -389,6 +392,16 @@ export class ModelsService {
     if (alreadyExistFieldPhysicalName)
       throw new ConflictException(['Physical name provided already exists']);
 
+    if (createFieldDto.default_value) {
+      try {
+        validateContentDtoField(modelFieldRecord, createFieldDto.default_value);
+      } catch (error) {
+        throw new BadRequestException(
+          `'default_value' provided is not valid for field-type '${fieldType.logicalName}'`,
+        );
+      }
+    }
+
     try {
       let createdField;
 
@@ -415,7 +428,7 @@ export class ModelsService {
           ).insert({
             source: createFieldDto.model_id,
             model: createFieldDto.relation_model_id,
-            model_field_id: createdField.id,
+            field_id: createdField.id,
             relation_type: createFieldDto.relation_type,
             relation_for: 'model',
             relation_label_field_id: createFieldDto.relation_label_field_id,
