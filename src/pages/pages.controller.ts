@@ -22,7 +22,11 @@ import {
   UpdatePageDto,
 } from './dto';
 import { Page } from './entities';
+import { ApiKeyGuard } from 'src/settings/guards';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('pages')
+@ApiSecurity('bearer')
 @Controller('pages')
 export class PagesController {
   constructor(private readonly pageService: PagesService) {}
@@ -108,16 +112,15 @@ export class PagesController {
     return this.pageService.update(adminId, project, modelPhysicalName, dto);
   }
 
+  @ApiSecurity('x-api-key')
   @Get(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard)
   getFieldContent(
-    @AdminDecorator('id') admin: number,
     @Headers('project') project: string,
     @Param('physicalName') pagePhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.pageService.getFieldContent(
-      admin,
       project,
       pagePhysicalName,
       fieldPhysicalName,

@@ -444,7 +444,6 @@ export class PagesService {
   }
 
   async getFieldContent(
-    adminId: number,
     projectPhysicalName: string,
     pagePhysicalName: string,
     fieldPhysicalName: string,
@@ -456,7 +455,7 @@ export class PagesService {
 
     const projectDb = await this.databaseService.getProjectDb(
       projectPhysicalName,
-      adminId,
+      -1,
     );
 
     if (!projectDb) throw new ForbiddenException();
