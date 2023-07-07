@@ -25,7 +25,11 @@ export class ContentService {
     private mediaService: MediaService,
   ) {}
 
-  async findAllByRelationId(projectPhysicalName: string, modelFieldId: number) {
+  async findAllByRelationId(
+    projectPhysicalName: string,
+    modelFieldId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -51,10 +55,14 @@ export class ContentService {
         'models.id',
       );
 
-    return this.findAll(projectPhysicalName, model.id);
+    return this.findAll(projectPhysicalName, model.id, pagination);
   }
 
-  async findAll(projectPhysicalName: string, modelId: number) {
+  async findAll(
+    projectPhysicalName: string,
+    modelId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     if (!projectPhysicalName)
       throw new BadRequestException([
         'project physical name must be present in the header',
@@ -87,7 +95,10 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    let contents = await projectDb(`m_${model.physical_name}`);
+    let contents = await projectDb(`m_${model.physical_name}`)
+      .select('*')
+      .offset(pagination.limit * pagination.skip)
+      .limit(pagination.limit);
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
