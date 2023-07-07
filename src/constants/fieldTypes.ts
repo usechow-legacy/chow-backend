@@ -57,6 +57,12 @@ export const fieldTypes: FieldType[] = [
     logicalName: 'Numero Decimale',
     jsVarType: 'number',
   },
+  {
+    id: 9,
+    physicalName: 'BOOLEAN',
+    logicalName: 'Booleano',
+    jsVarType: 'boolean',
+  },
 ];
 
 export const getFieldTypeById = (id: number) => {
