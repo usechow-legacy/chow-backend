@@ -5,11 +5,11 @@ import { Knex } from 'knex';
 export abstract class GenericRepository<T> {
   abstract getAll(connection: Knex): Promise<T[]>;
 
-  abstract get(id: string): Promise<T>;
+  abstract get(connection: Knex, id: string): Promise<T>;
 
-  abstract create(item: T): Promise<T>;
+  abstract create(connection: Knex, item: T): Promise<T>;
 
-  abstract update(id: string, item: T): Promise<T>;
+  abstract update(connection: Knex, id: string, item: T): Promise<T>;
 
-  abstract delete(id: string): Promise<T>;
+  abstract delete(connection: Knex, id: string): Promise<T>;
 }

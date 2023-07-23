@@ -9,16 +9,20 @@ export class ModelsRepository extends GenericRepository<Model> {
   getAll(connection: Knex): Promise<Model[]> {
     return connection(constants.database.tables.tenant.models);
   }
-  get(id: string): Promise<Model> {
-    throw new Error('Method not implemented.');
+  get(connection: Knex, id: string): Promise<Model> {
+    return connection(constants.database.tables.tenant.models).where({ id })[0];
   }
-  create(item: Model): Promise<Model> {
-    throw new Error('Method not implemented.');
+  create(connection: Knex, item: Model): Promise<Model> {
+    return connection(constants.database.tables.tenant.models).insert(item);
   }
-  update(id: string, item: Model): Promise<Model> {
-    throw new Error('Method not implemented.');
+  update(connection: Knex, id: string, item: Model): Promise<Model> {
+    return connection(constants.database.tables.tenant.models)
+      .where({ id })
+      .update(item);
   }
-  delete(id: string): Promise<Model> {
-    throw new Error('Method not implemented.');
+  delete(connection: Knex, id: string): Promise<Model> {
+    return connection(constants.database.tables.tenant.models)
+      .where({ id })
+      .del();
   }
 }
