@@ -12,9 +12,7 @@ import { DatabaseService } from './database.service';
 export class ConnectionGuard implements CanActivate {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const projectPhysicalName = request.headers.project;
 
@@ -24,7 +22,7 @@ export class ConnectionGuard implements CanActivate {
       ]);
     }
 
-    const connection = this.databaseService.getProjectDb(
+    const connection = await this.databaseService.getProjectDb(
       request.headers.project,
       request.user?.id || -1,
     );
@@ -32,6 +30,7 @@ export class ConnectionGuard implements CanActivate {
     if (!connection) {
       throw new ForbiddenException();
     }
+
     request.connection = connection;
 
     return true;
