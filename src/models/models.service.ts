@@ -36,24 +36,8 @@ export class ModelsService {
     return models;
   }
 
-  async findOne(
-    adminId: number,
-    projectPhysicalName: string,
-    modelPhysicalName: string,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(constants.database.tables.tenant.models)
+  async findOne(connection: Knex, modelPhysicalName: string) {
+    const [model] = await connection(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
@@ -61,7 +45,7 @@ export class ModelsService {
       throw new NotFoundException(['Model Not Found']);
     }
 
-    const fields = await projectDb(
+    const fields = await connection(
       constants.database.tables.tenant.model_fields,
     ).where({ model_id: model.id });
 
@@ -69,7 +53,7 @@ export class ModelsService {
       const field = fields[i];
 
       if (field.type === 7) {
-        const [relation_field] = await projectDb(
+        const [relation_field] = await connection(
           constants.database.tables.tenant.relation_definitions,
         )
           .join(
@@ -90,23 +74,14 @@ export class ModelsService {
     return { ...model, fields };
   }
 
-  async create(adminId: number, projectPhysicalName: string, model: ModelType) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
+  async create(connection: Knex, model: ModelType) {
+    const modelExists = await checkIfModelExists(
+      connection,
+      model.physicalName,
     );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const modelExists = await checkIfModelExists(projectDb, model.physicalName);
     if (modelExists) throw new ConflictException(['Model already exists']);
 
-    const [sectionExists] = await projectDb(
+    const [sectionExists] = await connection(
       constants.database.tables.tenant.sections,
     )
       .select('*')
@@ -121,7 +96,7 @@ export class ModelsService {
     try {
       let insertedModel;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         await createModelTable(trx, model);
         insertedModel = await insertModel(trx, model);
       });
@@ -133,24 +108,11 @@ export class ModelsService {
   }
 
   async update(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     modelPhysicalName: string,
     updateModelDto: UpdateModelDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(constants.database.tables.tenant.models)
+    const [model] = await connection(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
@@ -159,7 +121,7 @@ export class ModelsService {
     const modelChanges = {};
 
     if (updateModelDto.section_id || updateModelDto.section_id == 0) {
-      const [sectionExists] = await projectDb(
+      const [sectionExists] = await connection(
         constants.database.tables.tenant.sections,
       )
         .select()
@@ -175,7 +137,7 @@ export class ModelsService {
       updateModelDto.physical_name &&
       updateModelDto.physical_name !== modelPhysicalName
     ) {
-      const [physicalNameAlredyExists] = await projectDb(
+      const [physicalNameAlredyExists] = await connection(
         constants.database.tables.tenant.models,
       )
         .select('*')
@@ -198,7 +160,7 @@ export class ModelsService {
     try {
       let modelUpdated;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         if (modelChanges['physical_name']) {
           await trx.schema.renameTable(
             `m_${modelPhysicalName}`,
@@ -218,24 +180,8 @@ export class ModelsService {
     }
   }
 
-  async remove(
-    adminId: number,
-    projectPhysicalName: string,
-    modelPhysicalName: string,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(constants.database.tables.tenant.models)
+  async remove(connection: Knex, modelPhysicalName: string) {
+    const [model] = await connection(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
@@ -244,7 +190,7 @@ export class ModelsService {
     try {
       let deletedModel;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         await trx.schema.dropTable(`m_${modelPhysicalName}`);
 
         await trx('model_fields').del().where({ model_id: model.id });
@@ -261,32 +207,16 @@ export class ModelsService {
     }
   }
 
-  async createField(
-    adminId: number,
-    projectPhysicalName: string,
-    createFieldDto: CreateFieldDto,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const fieldType = getFieldTypeById(+createFieldDto.type_id);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb('models').where({
+  async createField(connection: Knex, createFieldDto: CreateFieldDto) {
+    const [model] = await connection('models').where({
       id: createFieldDto.model_id,
     });
 
     if (!model) {
       throw new NotFoundException(['model not found']);
     }
+
+    const fieldType = getFieldTypeById(+createFieldDto.type_id);
 
     // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
     if (fieldType.id === 7) {
@@ -323,7 +253,7 @@ export class ModelsService {
         ]);
       }
 
-      const [target_model] = await projectDb(
+      const [target_model] = await connection(
         constants.database.tables.tenant.models,
       ).where({
         id: createFieldDto.relation_model_id,
@@ -333,7 +263,7 @@ export class ModelsService {
         throw new NotFoundException(['relation model not found']);
       }
 
-      const [labelMf] = await projectDb(
+      const [labelMf] = await connection(
         constants.database.tables.tenant.model_fields,
       ).where({ id: +createFieldDto.relation_label_field_id });
 
@@ -372,7 +302,7 @@ export class ModelsService {
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await projectDb('model_fields')
+    const [alreadyExistFieldPhysicalName] = await connection('model_fields')
       .select('*')
       .where({
         physical_name: createFieldDto.physical_name,
@@ -385,7 +315,7 @@ export class ModelsService {
     try {
       let createdField;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [createdField] = await trx(
           constants.database.tables.tenant.model_fields,
         )
@@ -432,31 +362,18 @@ export class ModelsService {
   }
 
   async updateField(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     modelPhysicalName: string,
     fieldPhysicalName: string,
     updateFieldDto: UpdateFieldDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(constants.database.tables.tenant.models)
+    const [model] = await connection(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) throw new NotFoundException(['Model not found']);
 
-    const [field] = await projectDb(
+    const [field] = await connection(
       constants.database.tables.tenant.model_fields,
     )
       .select('*')
@@ -481,7 +398,7 @@ export class ModelsService {
       ]);
 
     try {
-      const [updatedField] = await projectDb(
+      const [updatedField] = await connection(
         constants.database.tables.tenant.model_fields,
       )
         .where({ physical_name: fieldPhysicalName })
@@ -495,24 +412,11 @@ export class ModelsService {
   }
 
   async removeField(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     modelPhysicalName: string,
     fieldPhysicalName: string,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(constants.database.tables.tenant.models)
+    const [model] = await connection(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
@@ -520,7 +424,7 @@ export class ModelsService {
 
     try {
       let deletedField;
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [deletedField] = await trx(
           constants.database.tables.tenant.model_fields,
         )
