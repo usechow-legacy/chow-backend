@@ -4,11 +4,9 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
-import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import {
@@ -21,10 +19,7 @@ import { ModelsRepository } from './models.repository';
 
 @Injectable()
 export class ModelsService {
-  constructor(
-    private databaseService: DatabaseService,
-    private modelsRepository: ModelsRepository,
-  ) {}
+  constructor(private modelsRepository: ModelsRepository) {}
 
   findFieldTypes(): FieldType[] {
     return fieldTypes;

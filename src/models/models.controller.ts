@@ -21,7 +21,6 @@ import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
-import { AdminDecorator } from 'src/utils/admin.decorator';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator } from 'src/utils/connection.decorator';
 import { Knex } from 'knex';

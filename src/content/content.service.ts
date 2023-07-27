@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
-import { DatabaseService } from '../database/database.service';
 import {
   validateContentDtoField,
   validateMediaFieldIds,
@@ -20,10 +19,7 @@ import { Knex } from 'knex';
 export class ContentService {
   private readonly logger = new Logger(ContentService.name);
 
-  constructor(
-    private databaseService: DatabaseService,
-    private mediaService: MediaService,
-  ) {}
+  constructor(private mediaService: MediaService) {}
 
   async findAllByRelationId(connection: Knex, modelFieldId: number) {
     const [model] = await connection(
