@@ -2,7 +2,6 @@ import {
   Controller,
   Post,
   UseGuards,
-  Headers,
   Get,
   Param,
   Body,
@@ -13,7 +12,6 @@ import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
 import { Project } from 'src/projects/entities/project.entity';
-import { AdminDecorator } from 'src/utils/admin.decorator';
 import { PagesService } from './pages.service';
 import {
   CreateFieldDto,
@@ -22,43 +20,38 @@ import {
   UpdatePageDto,
 } from './dto';
 import { Page } from './entities';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { Knex } from 'knex';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
 
 @Controller('pages')
 export class PagesController {
   constructor(private readonly pageService: PagesService) {}
 
   @Get()
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
-  ) {
-    return this.pageService.findAll(adminId, project);
+  findAll(@ConnectionDecorator() connection: Knex) {
+    return this.pageService.findAll(connection);
   }
 
   @Get(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
   ) {
-    return this.pageService.findOne(adminId, project, modelPhysicalName);
+    return this.pageService.findOne(connection, modelPhysicalName);
   }
 
   @Post()
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
-    @Body() dto: CreatePageDto,
-  ) {
+  create(@ConnectionDecorator() connection: Knex, @Body() dto: CreatePageDto) {
     const model = Page.fromJson(dto as any);
 
-    return this.pageService.create(adminId, project, model);
+    return this.pageService.create(connection, model);
   }
 
   /*
@@ -86,57 +79,51 @@ export class PagesController {
     'relation_model_id': reference of the target model
   */
   @Post('fields')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   createField(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Body() dto: CreateFieldDto,
   ) {
-    return this.pageService.createField(adminId, project, dto);
+    return this.pageService.createField(connection, dto);
   }
 
   @Patch(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
     @Body() dto: UpdatePageDto,
   ) {
-    return this.pageService.update(adminId, project, modelPhysicalName, dto);
+    return this.pageService.update(connection, modelPhysicalName, dto);
   }
 
   @Get(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   getFieldContent(
-    @AdminDecorator('id') admin: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') pagePhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.pageService.getFieldContent(
-      admin,
-      project,
+      connection,
       pagePhysicalName,
       fieldPhysicalName,
     );
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   updateField(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @Body() dto: UpdateFieldDto,
   ) {
     return this.pageService.updateField(
-      adminId,
-      project,
+      connection,
       modelPhysicalName,
       fieldPhysicalName,
       dto,
@@ -144,28 +131,25 @@ export class PagesController {
   }
 
   @Delete(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   remove(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
   ) {
-    return this.pageService.remove(adminId, project, modelPhysicalName);
+    return this.pageService.remove(connection, modelPhysicalName);
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.pageService.removeField(
-      adminId,
-      project,
+      connection,
       modelPhysicalName,
       fieldPhysicalName,
     );
