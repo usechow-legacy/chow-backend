@@ -12,7 +12,6 @@ import {
 import { ContentService } from './content.service';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { ApiKeyGuard } from 'src/settings/guards';
-import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator } from 'src/utils/connection.decorator';
@@ -42,16 +41,14 @@ export class ContentController {
     return this.contentService.findAll(connection, model);
   }
 
-  // TODO: remove "@ApiKeyPayloadDecorator('project_name') project" once the 'media' module will be refactored
   @Get(':contentId')
   @UseGuards(ApiKeyGuard, ConnectionGuard)
   findOne(
     @ConnectionDecorator() connection: Knex,
-    @ApiKeyPayloadDecorator('project_name') project,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.findOne(connection, project, model, contentId);
+    return this.contentService.findOne(connection, model, contentId);
   }
 
   @Post()

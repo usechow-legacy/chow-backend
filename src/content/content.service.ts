@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -159,12 +158,7 @@ export class ContentService {
     }
   }
 
-  async findOne(
-    connection: Knex,
-    projectPhysicalName: string,
-    modelId: number,
-    contentId: number,
-  ) {
+  async findOne(connection: Knex, modelId: number, contentId: number) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
@@ -201,7 +195,7 @@ export class ContentService {
         // Loop through the array of media ids and get the media
         requestedContent[field.physical_name] = await Promise.all(
           requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(projectPhysicalName, id);
+            return this.mediaService.findOne(connection, id);
           }),
         );
       }
