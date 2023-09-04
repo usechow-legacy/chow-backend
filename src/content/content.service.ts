@@ -30,32 +30,39 @@ export class ContentService {
     modelFieldId: number,
     pagination: { skip: number; limit: number },
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
+    try {
+      if (!projectPhysicalName)
+        throw new BadRequestException([
+          'project physical name must be present in the header',
+        ]);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
-      constants.database.tables.tenant.relation_definitions,
-    )
-      .select('models.id')
-      .where({
-        field_id: modelFieldId,
-      })
-      .join(
-        constants.database.tables.tenant.models,
-        'relation_definitions.model',
-        'models.id',
+      const projectDb = await this.databaseService.getProjectDb(
+        projectPhysicalName,
+        -1,
       );
 
-    return this.findAll(projectPhysicalName, model.id, pagination);
+      if (!projectDb) throw new ForbiddenException();
+
+      const [model] = await projectDb(
+        constants.database.tables.tenant.relation_definitions,
+      )
+        .select('models.id')
+        .where({
+          field_id: modelFieldId,
+        })
+        .join(
+          constants.database.tables.tenant.models,
+          'relation_definitions.model',
+          'models.id',
+        );
+
+      if (!model) throw new NotFoundException(['model not found']);
+
+      return this.findAll(projectPhysicalName, model.id, pagination);
+    } catch (error) {
+      this.logger.error({ message: 'ERROR: getRelationData', error });
+      throw error;
+    }
   }
 
   async findAll(
