@@ -23,7 +23,11 @@ import { Page } from './entities';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { Knex } from 'knex';
 import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { ApiKeyGuard } from 'src/settings/guards';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('pages')
+@ApiSecurity('bearer')
 @Controller('pages')
 export class PagesController {
   constructor(private readonly pageService: PagesService) {}
@@ -99,8 +103,9 @@ export class PagesController {
     return this.pageService.update(connection, modelPhysicalName, dto);
   }
 
+  @ApiSecurity('x-api-key')
   @Get(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   getFieldContent(
     @ConnectionDecorator() connection: Knex,
     @Param('physicalName') pagePhysicalName: string,

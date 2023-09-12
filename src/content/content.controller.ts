@@ -16,6 +16,7 @@ import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator } from 'src/utils/connection.decorator';
 import { Knex } from 'knex';
+import { PaginationDecorator } from 'src/utils/pagination.decorator';
 
 @ApiTags('content')
 @ApiSecurity('x-api-key')
@@ -28,8 +29,13 @@ export class ContentController {
   findAllByRelationId(
     @ConnectionDecorator() connection: Knex,
     @Param('modelFieldId') modelFieldId: number,
+    @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAllByRelationId(connection, +modelFieldId);
+    return this.contentService.findAllByRelationId(
+      connection,
+      +modelFieldId,
+      pagination,
+    );
   }
 
   @Get()
@@ -37,8 +43,9 @@ export class ContentController {
   findAll(
     @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
+    @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAll(connection, model);
+    return this.contentService.findAll(connection, model, pagination);
   }
 
   @Get(':contentId')

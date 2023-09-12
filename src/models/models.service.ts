@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import constants from 'src/constants';
+import { validateContentDtoField } from 'src/content/content.utils';
 import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
@@ -306,6 +307,16 @@ export class ModelsService {
 
     if (alreadyExistFieldPhysicalName)
       throw new ConflictException(['Physical name provided already exists']);
+
+    if (createFieldDto.default_value) {
+      try {
+        validateContentDtoField(modelFieldRecord, createFieldDto.default_value);
+      } catch (error) {
+        throw new BadRequestException(
+          `'default_value' provided is not valid for field-type '${fieldType.logicalName}'`,
+        );
+      }
+    }
 
     try {
       let createdField;

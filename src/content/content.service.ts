@@ -21,7 +21,11 @@ export class ContentService {
 
   constructor(private mediaService: MediaService) {}
 
-  async findAllByRelationId(connection: Knex, modelFieldId: number) {
+  async findAllByRelationId(
+    connection: Knex,
+    modelFieldId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     const [model] = await connection(
       constants.database.tables.tenant.relation_definitions,
     )
@@ -40,10 +44,14 @@ export class ContentService {
         'model-field id provided not found in relations',
       ]);
 
-    return this.findAll(connection, model.id);
+    return this.findAll(connection, model.id, pagination);
   }
 
-  async findAll(connection: Knex, modelId: number) {
+  async findAll(
+    connection: Knex,
+    modelId: number,
+    pagination: { skip: number; limit: number },
+  ) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
@@ -64,7 +72,10 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    let contents = await connection(`m_${model.physical_name}`);
+    let contents = await connection(`m_${model.physical_name}`)
+      .select('*')
+      .offset(pagination.limit * pagination.skip)
+      .limit(pagination.limit);
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
