@@ -4,60 +4,27 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { getFieldTypeById } from '../constants/fieldTypes';
-import { DatabaseService } from '../database/database.service';
 import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
 import { Page, PageType } from './entities';
 import { checkIfPageExists, insertPage } from './pages.utils';
-import { MediaService } from 'src/media/media.service';
 import { validateMediaFieldIds } from 'src/content/content.utils';
+import { Knex } from 'knex';
 
 @Injectable()
 export class PagesService {
-  constructor(
-    private databaseService: DatabaseService,
-    private mediaService: MediaService,
-  ) {}
+  constructor() {}
 
-  async findAll(adminId: number, projectPhysicalName: string) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const foundPages = await projectDb(constants.database.tables.tenant.pages);
+  async findAll(connection: Knex) {
+    const foundPages = await connection(constants.database.tables.tenant.pages);
 
     return foundPages;
   }
 
-  async findOne(
-    adminId: number,
-    projectPhysicalName: string,
-    pagePhysicalName: string,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+  async findOne(connection: Knex, pagePhysicalName: string) {
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
@@ -65,7 +32,7 @@ export class PagesService {
       throw new NotFoundException(['Page Not Found']);
     }
 
-    const fields = await projectDb(
+    const fields = await connection(
       constants.database.tables.tenant.page_fields,
     ).where({ page_id: page.id });
 
@@ -73,7 +40,7 @@ export class PagesService {
       const field = fields[i];
 
       if (field.type === 7) {
-        const [relation_field] = await projectDb(
+        const [relation_field] = await connection(
           constants.database.tables.tenant.relation_definitions,
         )
           .join(
@@ -94,23 +61,11 @@ export class PagesService {
     return { ...page, fields };
   }
 
-  async create(adminId: number, projectPhysicalName: string, page: PageType) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const pageExists = await checkIfPageExists(projectDb, page.physicalName);
+  async create(connection: Knex, page: PageType) {
+    const pageExists = await checkIfPageExists(connection, page.physicalName);
     if (pageExists) throw new ConflictException(['Page already exists']);
 
-    const [sectionExists] = await projectDb(
+    const [sectionExists] = await connection(
       constants.database.tables.tenant.sections,
     )
       .select('*')
@@ -125,7 +80,7 @@ export class PagesService {
     try {
       let insertedPage;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         insertedPage = await insertPage(trx, page);
       });
 
@@ -136,24 +91,11 @@ export class PagesService {
   }
 
   async update(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     pagePhysicalName: string,
     updatePageDto: UpdatePageDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
@@ -162,7 +104,7 @@ export class PagesService {
     const pageChanges = {};
 
     if (updatePageDto.section_id || updatePageDto.section_id == 0) {
-      const [sectionExists] = await projectDb(
+      const [sectionExists] = await connection(
         constants.database.tables.tenant.sections,
       )
         .select()
@@ -178,7 +120,7 @@ export class PagesService {
       updatePageDto.physical_name &&
       updatePageDto.physical_name !== pagePhysicalName
     ) {
-      const [physicalNameAlredyExists] = await projectDb(
+      const [physicalNameAlredyExists] = await connection(
         constants.database.tables.tenant.pages,
       )
         .select('*')
@@ -201,7 +143,7 @@ export class PagesService {
     try {
       let pageUpdated;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [pageUpdated] = await trx(constants.database.tables.tenant.pages)
           .where({ physical_name: pagePhysicalName })
           .update({ ...pageChanges })
@@ -214,24 +156,8 @@ export class PagesService {
     }
   }
 
-  async remove(
-    adminId: number,
-    projectPhysicalName: string,
-    pagePhysicalName: string,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+  async remove(connection: Knex, pagePhysicalName: string) {
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
@@ -240,7 +166,7 @@ export class PagesService {
     try {
       let deletedPage;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         await trx(constants.database.tables.tenant.page_fields)
           .del()
           .where({ page_id: page.id });
@@ -257,26 +183,10 @@ export class PagesService {
     }
   }
 
-  async createField(
-    adminId: number,
-    projectPhysicalName: string,
-    createFieldDto: CreateFieldDto,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
+  async createField(connection: Knex, createFieldDto: CreateFieldDto) {
     const fieldType = getFieldTypeById(+createFieldDto.type_id);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(
+    const [page] = await connection(
       constants.database.tables.tenant.pages,
     ).where({
       id: createFieldDto.page_id,
@@ -320,7 +230,7 @@ export class PagesService {
           'relation_label_field_id must be a number conforming to the specified constraints',
         ]);
       }
-      const [target_model] = await projectDb(
+      const [target_model] = await connection(
         constants.database.tables.tenant.models,
       ).where({
         id: createFieldDto.relation_model_id,
@@ -330,7 +240,7 @@ export class PagesService {
         throw new NotFoundException(['relation model not found']);
       }
 
-      const [labelMf] = await projectDb(
+      const [labelMf] = await connection(
         constants.database.tables.tenant.model_fields,
       ).where({ id: +createFieldDto.relation_label_field_id });
 
@@ -370,7 +280,7 @@ export class PagesService {
       pageFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await projectDb(
+    const [alreadyExistFieldPhysicalName] = await connection(
       constants.database.tables.tenant.page_fields,
     )
       .select('*')
@@ -385,7 +295,7 @@ export class PagesService {
     try {
       let createdField;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [createdField] = await trx(constants.database.tables.tenant.page_fields)
           .insert(pageFieldRecord)
           .returning('*');
@@ -444,29 +354,17 @@ export class PagesService {
   }
 
   async getFieldContent(
-    projectPhysicalName: string,
+    connection: Knex,
     pagePhysicalName: string,
     fieldPhysicalName: string,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
     if (!page) throw new NotFoundException(['Page not found']);
 
-    const [field] = await projectDb(
+    const [field] = await connection(
       constants.database.tables.tenant.page_fields,
     )
       .select('*')
@@ -483,20 +381,20 @@ export class PagesService {
         .split(',')
         .map((item) => Number.parseInt(item));
 
-      const medias = await projectDb('media')
+      const medias = await connection('media')
         .select('*')
         .whereIn('media.id', requestedContent);
 
       requestedContent = medias.map((media) => ({
         ...media,
-        url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+        url: `https://cdn.usechow.com/projects/${connection.client.config.connection.database}/media/${media.resource_name}`,
       }));
     }
 
     if (field.type === 7) {
       if (requestedContent === '') return { content: {} };
 
-      const [relation_info] = await projectDb(
+      const [relation_info] = await connection(
         constants.database.tables.tenant.relations,
       )
         .where('relations.id', requestedContent)
@@ -522,12 +420,12 @@ export class PagesService {
 
       const target_model = relation_info.physical_name;
       const target_content_id = relation_info.id_2;
-      const [target_content] = await projectDb(`m_${target_model}`).where({
+      const [target_content] = await connection(`m_${target_model}`).where({
         id: target_content_id,
       });
 
       // Gets relation label corrisponding model_field record
-      const [label_mf] = await projectDb(
+      const [label_mf] = await connection(
         constants.database.tables.tenant.model_fields,
       ).where({ id: relation_info.relation_label_field_id });
 
@@ -541,31 +439,18 @@ export class PagesService {
   }
 
   async updateField(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     pagePhysicalName: string,
     fieldPhysicalName: string,
     updateFieldDto: UpdateFieldDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
     if (!page) throw new NotFoundException(['Page not found']);
 
-    const [field] = await projectDb(
+    const [field] = await connection(
       constants.database.tables.tenant.page_fields,
     )
       .select('*')
@@ -594,13 +479,13 @@ export class PagesService {
 
     if (fieldChanges['content']) {
       if (field.type === 6) {
-        await validateMediaFieldIds(projectDb, field, fieldChanges['content']);
+        await validateMediaFieldIds(connection, field, fieldChanges['content']);
 
         fieldChanges['content'] = fieldChanges['content'].join(',');
       }
 
       if (field.type === 7) {
-        const [rel_def] = await projectDb(
+        const [rel_def] = await connection(
           constants.database.tables.tenant.relation_definitions,
         )
           .select('id', 'model')
@@ -612,7 +497,7 @@ export class PagesService {
         const model_target = rel_def.model;
 
         // Check if id_2 exists
-        const [target_model_name] = await projectDb(
+        const [target_model_name] = await connection(
           constants.database.tables.tenant.models,
         )
           .select('physical_name')
@@ -620,7 +505,7 @@ export class PagesService {
             id: model_target,
           });
 
-        const [val] = await projectDb(`m_${target_model_name.physical_name}`)
+        const [val] = await connection(`m_${target_model_name.physical_name}`)
           .select('*')
           .where({
             id: fieldChanges['content'],
@@ -632,7 +517,7 @@ export class PagesService {
           ]);
         }
 
-        await projectDb(constants.database.tables.tenant.relations)
+        await connection(constants.database.tables.tenant.relations)
           .update({
             id_2: fieldChanges['content'],
           })
@@ -645,7 +530,7 @@ export class PagesService {
     }
 
     if (!Object.keys(fieldChanges).length) {
-      const [updatedField] = await projectDb(
+      const [updatedField] = await connection(
         constants.database.tables.tenant.page_fields,
       )
         .select('*')
@@ -654,7 +539,7 @@ export class PagesService {
     }
 
     try {
-      const [updatedField] = await projectDb(
+      const [updatedField] = await connection(
         constants.database.tables.tenant.page_fields,
       )
         .where({ physical_name: fieldPhysicalName })
@@ -668,24 +553,11 @@ export class PagesService {
   }
 
   async removeField(
-    adminId: number,
-    projectPhysicalName: string,
+    connection: Knex,
     pagePhysicalName: string,
     fieldPhysicalName: string,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [page] = await projectDb(constants.database.tables.tenant.pages)
+    const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
@@ -693,7 +565,7 @@ export class PagesService {
 
     try {
       let deletedField;
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [deletedField] = await trx(constants.database.tables.tenant.page_fields)
           .where({ page_id: page.id, physical_name: fieldPhysicalName })
           .del()

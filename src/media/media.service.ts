@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -20,6 +19,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import constants from 'src/constants';
+import { Knex } from 'knex';
 
 @Injectable()
 export class MediaService {
@@ -41,22 +41,10 @@ export class MediaService {
     });
   }
 
-  async findAll(projectPhysicalName: string) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
+  async findAll(connection: Knex) {
+    const projectKey = connection.client.config.connection.database;
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const projectKey = projectDb.client.config.connection.database;
-
-    const mediaCollection = await projectDb(
+    const mediaCollection = await connection(
       constants.database.tables.tenant.media,
     );
 
@@ -70,25 +58,13 @@ export class MediaService {
     return foundMedia;
   }
 
-  async findOne(projectPhysicalName: string, mediaId: number) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
+  async findOne(connection: Knex, mediaId: number) {
     if (!mediaId)
       throw new BadRequestException(['media id must be present in the param']);
 
-    const projectKey = projectDb.client.config.connection.database;
+    const projectKey = connection.client.config.connection.database;
 
-    const [media] = await projectDb(constants.database.tables.tenant.media)
+    const [media] = await connection(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
@@ -102,25 +78,13 @@ export class MediaService {
   }
 
   async create(
-    projectPhysicalName: string,
+    connection: Knex,
     file: Express.Multer.File,
     createMediaDto: CreateMediaDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
     if (!file) throw new BadRequestException(['file must be present']);
 
-    const projectKey = projectDb.client.config.connection.database;
+    const projectKey = connection.client.config.connection.database;
 
     const ts = new Date().getTime().toString(16);
     const resourceName = `${ts}-${file.originalname.replace(
@@ -135,7 +99,7 @@ export class MediaService {
         .select('*')
         .where({ mimetype: file.mimetype });
 
-      [mediaInserted] = await projectDb(constants.database.tables.tenant.media)
+      [mediaInserted] = await connection(constants.database.tables.tenant.media)
         .insert({
           name: createMediaDto.name,
           resource_name: resourceName,
@@ -153,7 +117,7 @@ export class MediaService {
     try {
       await this.CDNuploadFile(file, resourcePath);
     } catch (error) {
-      await projectDb(constants.database.tables.tenant.media)
+      await connection(constants.database.tables.tenant.media)
         .del()
         .where({ id: mediaInserted.id });
 
@@ -167,25 +131,13 @@ export class MediaService {
   }
 
   async update(
-    projectPhysicalName: string,
+    connection: Knex,
     mediaId: number,
     updateMediaDto: UpdateMediaDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
+    const projectKey = connection.client.config.connection.database;
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const projectKey = projectDb.client.config.connection.database;
-
-    const [media] = await projectDb(constants.database.tables.tenant.media)
+    const [media] = await connection(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
@@ -198,7 +150,7 @@ export class MediaService {
 
     let mediaUpdated;
     try {
-      [mediaUpdated] = await projectDb(constants.database.tables.tenant.media)
+      [mediaUpdated] = await connection(constants.database.tables.tenant.media)
         .update({
           name: updateMediaDto.name ? updateMediaDto.name : undefined,
           description: updateMediaDto.description
@@ -220,20 +172,8 @@ export class MediaService {
     };
   }
 
-  async remove(projectPhysicalName: string, mediaId: number) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [media] = await projectDb(
+  async remove(connection: Knex, mediaId: number) {
+    const [media] = await connection(
       constants.database.tables.tenant.media,
     ).where({
       id: mediaId,
@@ -241,7 +181,7 @@ export class MediaService {
 
     if (!media) throw new NotFoundException(['media to be deleted not found']);
 
-    const projectKey = projectDb.client.config.connection.database;
+    const projectKey = connection.client.config.connection.database;
 
     const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
 
@@ -252,7 +192,7 @@ export class MediaService {
       throw error;
     }
 
-    await projectDb(constants.database.tables.tenant.media).del().where({
+    await connection(constants.database.tables.tenant.media).del().where({
       id: mediaId,
     });
   }

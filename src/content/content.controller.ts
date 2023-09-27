@@ -12,8 +12,10 @@ import {
 import { ContentService } from './content.service';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { ApiKeyGuard } from 'src/settings/guards';
-import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { Knex } from 'knex';
 import { PaginationDecorator } from 'src/utils/pagination.decorator';
 
 @ApiTags('content')
@@ -23,59 +25,59 @@ export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
   @Get('relation/:modelFieldId')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   findAllByRelationId(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Param('modelFieldId') modelFieldId: number,
     @PaginationDecorator() pagination,
   ) {
     return this.contentService.findAllByRelationId(
-      project,
+      connection,
       +modelFieldId,
       pagination,
     );
   }
 
   @Get()
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   findAll(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
     @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAll(project, model, pagination);
+    return this.contentService.findAll(connection, model, pagination);
   }
 
   @Get(':contentId')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   findOne(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.findOne(project, model, contentId);
+    return this.contentService.findOne(connection, model, contentId);
   }
 
   @Post()
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   create(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
     @Body() createContentDto: CreateContentDto,
   ) {
-    return this.contentService.create(project, model, createContentDto);
+    return this.contentService.create(connection, model, createContentDto);
   }
 
   @Patch(':contentId')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   update(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
     @Body() updateContentDto: UpdateContentDto,
   ) {
     return this.contentService.update(
-      project,
+      connection,
       model,
       contentId,
       updateContentDto,
@@ -83,12 +85,12 @@ export class ContentController {
   }
 
   @Delete(':contentId')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   remove(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Headers('model') model: number,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.remove(project, model, contentId);
+    return this.contentService.remove(connection, model, contentId);
   }
 }
