@@ -2,10 +2,16 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 export const PaginationDecorator = createParamDecorator(
   (data: string | null, ctx: ExecutionContext) => {
-    const { pagination }: { pagination: { skip: number; lmit: number } } = ctx
+    const { pagination }: { pagination: { skip: number; limit: number } } = ctx
       .switchToHttp()
       .getRequest();
-    if (data) return pagination[data];
-    return pagination;
+
+    const result = {
+      skip: pagination?.skip || 0,
+      limit: pagination?.limit || 20,
+    };
+
+    if (data) return result[data];
+    return result;
   },
 );
