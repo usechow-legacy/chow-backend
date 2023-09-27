@@ -85,7 +85,7 @@ export class ModelsController {
     'relation_model_id': reference of the target model
   */
   @Post('fields')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   createField(
     @ConnectionDecorator() connection: Knex,
@@ -95,7 +95,7 @@ export class ModelsController {
   }
 
   @Patch(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
     @ConnectionDecorator() connection: Knex,
@@ -106,7 +106,7 @@ export class ModelsController {
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   updateField(
     @ConnectionDecorator() connection: Knex,
@@ -123,7 +123,7 @@ export class ModelsController {
   }
 
   @Delete(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   remove(
     @ConnectionDecorator() connection: Knex,
@@ -133,7 +133,7 @@ export class ModelsController {
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
     @ConnectionDecorator() connection: Knex,
