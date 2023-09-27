@@ -1,42 +1,21 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import constants from '../constants';
-import { DatabaseService } from 'src/database/database.service';
 import { CreateSectionDto } from './dto';
+import { Knex } from 'knex';
 
 @Injectable()
 export class SectionsService {
-  constructor(private databaseService: DatabaseService) {}
+  constructor() {}
 
-  /**
-   * Finds all sections in a project
-   *
-   * @param projectPhysicalName Project Physical Name
-   * @param adminId Admin id
-   * @returns Array of sections with their models
-   */
-  async findAll(projectPhysicalName: string, adminId: number, type?: string) {
-    if (!projectPhysicalName) {
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-    }
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
+  async findAll(connection: Knex, type?: string) {
     try {
-      const sections = await projectDb(
+      const sections = await connection(
         constants.database.tables.tenant.sections,
       ).modify((queryBuilder) => {
         if (type) {
@@ -47,7 +26,9 @@ export class SectionsService {
       const map = new Map();
 
       if (!type || type === 'model') {
-        const models = await projectDb(constants.database.tables.tenant.models);
+        const models = await connection(
+          constants.database.tables.tenant.models,
+        );
         models.forEach(
           (model) =>
             (map[model.section_id] = map[model.section_id]
@@ -57,7 +38,7 @@ export class SectionsService {
       }
 
       if (!type || type === 'page') {
-        const pages = await projectDb(constants.database.tables.tenant.pages);
+        const pages = await connection(constants.database.tables.tenant.pages);
         pages.forEach(
           (page) =>
             (map[page.section_id] = map[page.section_id]
@@ -78,30 +59,16 @@ export class SectionsService {
     }
   }
 
-  async create(
-    projectPhysicalName: string,
-    createSectionDto: CreateSectionDto,
-    adminId: number,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
+  async create(connection: Knex, createSectionDto: CreateSectionDto) {
     if (
       createSectionDto.section_for !== 'model' &&
       createSectionDto.section_for !== 'page'
     )
       throw new BadRequestException(["section_for must be 'model' or 'page'"]);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [section] = await projectDb(constants.database.tables.tenant.sections)
+    const [section] = await connection(
+      constants.database.tables.tenant.sections,
+    )
       .select('*')
       .where({
         physical_name: createSectionDto.physical_name,
@@ -113,7 +80,7 @@ export class SectionsService {
       ]);
 
     try {
-      const [insertedSection] = await projectDb(
+      const [insertedSection] = await connection(
         constants.database.tables.tenant.sections,
       )
         .insert(createSectionDto)
@@ -127,24 +94,8 @@ export class SectionsService {
     }
   }
 
-  async remove(
-    projectPhysicalName: string,
-    sectionId: number,
-    adminId: number,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      adminId,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [sectionExists] = await projectDb(
+  async remove(connection: Knex, sectionId: number) {
+    const [sectionExists] = await connection(
       constants.database.tables.tenant.sections,
     )
       .select('*')
@@ -155,7 +106,7 @@ export class SectionsService {
     try {
       let deletedSection;
 
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         const childModelsList = await trx(
           constants.database.tables.tenant.models,
         )

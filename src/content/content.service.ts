@@ -1,13 +1,11 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
-import { DatabaseService } from '../database/database.service';
 import {
   validateContentDtoField,
   validateMediaFieldIds,
@@ -15,34 +13,20 @@ import {
 import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { MediaService } from 'src/media/media.service';
 import * as bcrypt from 'bcrypt';
+import { Knex } from 'knex';
 
 @Injectable()
 export class ContentService {
   private readonly logger = new Logger(ContentService.name);
 
-  constructor(
-    private databaseService: DatabaseService,
-    private mediaService: MediaService,
-  ) {}
+  constructor(private mediaService: MediaService) {}
 
   async findAllByRelationId(
-    projectPhysicalName: string,
+    connection: Knex,
     modelFieldId: number,
     pagination: { skip: number; limit: number },
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.relation_definitions,
     )
       .select('models.id')
@@ -55,30 +39,23 @@ export class ContentService {
         'models.id',
       );
 
-    return this.findAll(projectPhysicalName, model.id, pagination);
+    if (!model)
+      throw new NotFoundException([
+        'model-field id provided not found in relations',
+      ]);
+
+    return this.findAll(connection, model.id, pagination);
   }
 
   async findAll(
-    projectPhysicalName: string,
+    connection: Knex,
     modelId: number,
     pagination: { skip: number; limit: number },
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
@@ -87,7 +64,7 @@ export class ContentService {
     if (!model) throw new NotFoundException(['model not found']);
 
     // Get all fields of this model
-    const modelFields = await projectDb(
+    const modelFields = await connection(
       constants.database.tables.tenant.model_fields,
     ).where({
       model_id: modelId,
@@ -95,7 +72,7 @@ export class ContentService {
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    let contents = await projectDb(`m_${model.physical_name}`)
+    let contents = await connection(`m_${model.physical_name}`)
       .select('*')
       .offset(pagination.limit * pagination.skip)
       .limit(pagination.limit);
@@ -105,7 +82,7 @@ export class ContentService {
       if (field.type === 7) {
         for (const c of contents) {
           // Get info of the relation
-          const [relation_info] = await projectDb(
+          const [relation_info] = await connection(
             constants.database.tables.tenant.relations,
           )
             .where('relations.id', c[field.physical_name])
@@ -131,13 +108,13 @@ export class ContentService {
           // Fetch the content
           const target_model = relation_info.physical_name;
           const target_content_id = relation_info.id_2;
-          const [target_content] = await projectDb(`m_${target_model}`).where({
+          const [target_content] = await connection(`m_${target_model}`).where({
             id: target_content_id,
           });
           ////////////////////
 
           // Gets relation label corrisponding model_field record
-          const [label_mf] = await projectDb(
+          const [label_mf] = await connection(
             constants.database.tables.tenant.model_fields,
           ).where({ id: relation_info.relation_label_field_id });
 
@@ -161,7 +138,7 @@ export class ContentService {
             if (row[field.physical_name] === null) {
               newRow = { ...newRow, [field.physical_name]: [] };
             } else {
-              const medias = await projectDb('media')
+              const medias = await connection('media')
                 .select('*')
                 .whereIn('media.id', row[field.physical_name]);
 
@@ -169,7 +146,7 @@ export class ContentService {
                 ...newRow,
                 [field.physical_name]: medias.map((media) => ({
                   ...media,
-                  url: `https://cdn.usechow.com/projects/${projectDb.client.config.connection.database}/media/${media.resource_name}`,
+                  url: `https://cdn.usechow.com/projects/${connection.client.config.connection.database}/media/${media.resource_name}`,
                 })),
               };
             }
@@ -188,27 +165,11 @@ export class ContentService {
     }
   }
 
-  async findOne(
-    projectPhysicalName: string,
-    modelId: number,
-    contentId: number,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
+  async findOne(connection: Knex, modelId: number, contentId: number) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
@@ -216,7 +177,7 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const [requestedContent] = await projectDb(
+    const [requestedContent] = await connection(
       `m_${model.physical_name}`,
     ).where({
       id: contentId,
@@ -224,7 +185,7 @@ export class ContentService {
 
     if (!requestedContent) throw new NotFoundException(['content not found']);
 
-    const modelFields = await projectDb(
+    const modelFields = await connection(
       constants.database.tables.tenant.model_fields,
     ).where({
       model_id: modelId,
@@ -241,13 +202,13 @@ export class ContentService {
         // Loop through the array of media ids and get the media
         requestedContent[field.physical_name] = await Promise.all(
           requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(projectPhysicalName, id);
+            return this.mediaService.findOne(connection, id);
           }),
         );
       }
 
       if (field.type === 7) {
-        const [relation_info] = await projectDb(
+        const [relation_info] = await connection(
           constants.database.tables.tenant.relations,
         )
           .where('relations.id', requestedContent[field.physical_name])
@@ -269,12 +230,12 @@ export class ContentService {
 
         const target_model = relation_info.physical_name;
         const target_content_id = relation_info.id_2;
-        const [target_content] = await projectDb(`m_${target_model}`).where({
+        const [target_content] = await connection(`m_${target_model}`).where({
           id: target_content_id,
         });
 
         // Gets relation label corrisponding model_field record
-        const [label_mf] = await projectDb(
+        const [label_mf] = await connection(
           constants.database.tables.tenant.model_fields,
         ).where({ id: relation_info.relation_label_field_id });
 
@@ -289,26 +250,14 @@ export class ContentService {
   }
 
   async create(
-    projectPhysicalName: string,
+    connection: Knex,
     modelId: number,
     createContentDto: CreateContentDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
@@ -316,7 +265,7 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const modelFields = await projectDb(
+    const modelFields = await connection(
       constants.database.tables.tenant.model_fields,
     ).where({
       model_id: modelId,
@@ -338,7 +287,7 @@ export class ContentService {
       const currentDtoField = createContentDto[mf.physical_name];
 
       if (mf.type === 6) {
-        await validateMediaFieldIds(projectDb, mf, currentDtoField);
+        await validateMediaFieldIds(connection, mf, currentDtoField);
       }
 
       validateContentDtoField(mf, currentDtoField);
@@ -363,7 +312,7 @@ export class ContentService {
 
     try {
       let insertedContent;
-      await projectDb.transaction(async (trx) => {
+      await connection.transaction(async (trx) => {
         [insertedContent] = await trx(`m_${model.physical_name}`)
           .insert(contentRecord)
           .returning('*');
@@ -430,16 +379,11 @@ export class ContentService {
   }
 
   async update(
-    projectPhysicalName: string,
+    connection: Knex,
     modelId: number,
     contentId: number,
     updateContentDto: UpdateContentDto,
   ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
@@ -448,14 +392,7 @@ export class ContentService {
         'content id must be present in the header',
       ]);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
@@ -463,7 +400,7 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const modelFields = await projectDb(
+    const modelFields = await connection(
       constants.database.tables.tenant.model_fields,
     ).where({
       model_id: modelId,
@@ -478,7 +415,7 @@ export class ContentService {
       const currentDtoField = updateContentDto[mf.physical_name];
 
       if (mf.type === 6) {
-        await validateMediaFieldIds(projectDb, mf, currentDtoField);
+        await validateMediaFieldIds(connection, mf, currentDtoField);
       }
 
       validateContentDtoField(mf, currentDtoField);
@@ -505,7 +442,7 @@ export class ContentService {
       throw new BadRequestException(['no valid fields provided']);
 
     let updatedContent;
-    await projectDb.transaction(async (trx) => {
+    await connection.transaction(async (trx) => {
       [updatedContent] = await trx(`m_${model.physical_name}`)
         .update(contentRecord)
         .where({ id: contentId })
@@ -563,27 +500,11 @@ export class ContentService {
     return updatedContent;
   }
 
-  async remove(
-    projectPhysicalName: string,
-    modelId: number,
-    contentId: number,
-  ) {
-    if (!projectPhysicalName)
-      throw new BadRequestException([
-        'project physical name must be present in the header',
-      ]);
-
+  async remove(connection: Knex, modelId: number, contentId: number) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const projectDb = await this.databaseService.getProjectDb(
-      projectPhysicalName,
-      -1,
-    );
-
-    if (!projectDb) throw new ForbiddenException();
-
-    const [model] = await projectDb(
+    const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
@@ -591,7 +512,7 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const [deletedContent] = await projectDb(`m_${model.physical_name}`)
+    const [deletedContent] = await connection(`m_${model.physical_name}`)
       .del()
       .where({
         id: contentId,
@@ -600,7 +521,7 @@ export class ContentService {
 
     if (!deletedContent) throw new NotFoundException(['content not found']);
 
-    await projectDb(constants.database.tables.tenant.relations).del().where({
+    await connection(constants.database.tables.tenant.relations).del().where({
       id_1: deletedContent.id,
     });
 

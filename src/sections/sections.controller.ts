@@ -3,14 +3,15 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
   Param,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Knex } from 'knex';
 import { AtGuard } from 'src/auth/guards';
-import { AdminDecorator } from 'src/utils/admin.decorator';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
 import { CreateSectionDto } from './dto/index';
 import { SectionsService } from './sections.service';
 
@@ -19,32 +20,29 @@ export class SectionsController {
   constructor(private readonly sectionService: SectionsService) {}
 
   @Get()
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   findAll(
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
+    @ConnectionDecorator() connection: Knex,
     @Query() query: { type?: string },
   ) {
-    return this.sectionService.findAll(project, adminId, query.type);
+    return this.sectionService.findAll(connection, query.type);
   }
 
   @Post()
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   create(
+    @ConnectionDecorator() connection: Knex,
     @Body() createSectionDto: CreateSectionDto,
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
   ) {
-    return this.sectionService.create(project, createSectionDto, adminId);
+    return this.sectionService.create(connection, createSectionDto);
   }
 
   @Delete(':sectionId')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   remove(
+    @ConnectionDecorator() connection: Knex,
     @Param('sectionId') sectionId: number,
-    @AdminDecorator('id') adminId: number,
-    @Headers('project') project: string,
   ) {
-    return this.sectionService.remove(project, sectionId, adminId);
+    return this.sectionService.remove(connection, sectionId);
   }
 }
