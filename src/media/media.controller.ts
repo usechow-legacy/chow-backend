@@ -13,59 +13,60 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AtGuard } from 'src/auth/guards';
 import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { MediaService } from './media.service';
 import { ApiKeyGuard } from 'src/settings/guards';
-import { ApiKeyPayloadDecorator } from 'src/utils/api-key-payload.decorator';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { Knex } from 'knex';
 
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get()
-  @UseGuards(ApiKeyGuard)
-  findAll(@ApiKeyPayloadDecorator('project_name') project) {
-    return this.mediaService.findAll(project);
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  findAll(@ConnectionDecorator() connection: Knex) {
+    return this.mediaService.findAll(connection);
   }
 
   @Get(':id')
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   findOne(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.findOne(project, +mediaId);
+    return this.mediaService.findOne(connection, +mediaId);
   }
 
   @Post()
-  @UseGuards(ApiKeyGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   @UseInterceptors(FileInterceptor('file'))
   create(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(project, file, mediaDto);
+    return this.mediaService.create(connection, file, mediaDto);
   }
 
   @Patch(':id')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   update(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Param('id') mediaId: number,
     @Body() updateMediaDto: UpdateMediaDto,
   ) {
-    return this.mediaService.update(project, +mediaId, updateMediaDto);
+    return this.mediaService.update(connection, +mediaId, updateMediaDto);
   }
 
   @Delete(':id')
-  @UseGuards(AtGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @ApiKeyPayloadDecorator('project_name') project,
+    @ConnectionDecorator() connection: Knex,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.remove(project, +mediaId);
+    return this.mediaService.remove(connection, +mediaId);
   }
 }
