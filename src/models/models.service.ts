@@ -14,6 +14,7 @@ import {
   checkIfModelExists,
   createModelTable,
   insertModel,
+  removeFieldsRelations,
 } from './models.utils';
 import { Knex } from 'knex';
 import { ModelsRepository } from './models.repository';
@@ -189,7 +190,14 @@ export class ModelsService {
       await connection.transaction(async (trx) => {
         await trx.schema.dropTable(`m_${modelPhysicalName}`);
 
-        await trx('model_fields').del().where({ model_id: model.id });
+        const deletedModelFields = await trx('model_fields')
+          .del()
+          .where({ model_id: model.id })
+          .returning('*');
+
+        const deletedModelFieldsIds = deletedModelFields.map((obj) => obj.id);
+
+        await removeFieldsRelations(trx, deletedModelFieldsIds);
 
         [deletedModel] = await trx('models')
           .del()
@@ -431,14 +439,24 @@ export class ModelsService {
     try {
       let deletedField;
       await connection.transaction(async (trx) => {
-        [deletedField] = await trx(
+        const [deletedModelField] = await trx(
           constants.database.tables.tenant.model_fields,
         )
           .where({ model_id: model.id, physical_name: fieldPhysicalName })
           .del()
           .returning('*');
 
-        if (!deletedField) throw new NotFoundException(['Field not found']);
+        if (!deletedModelField)
+          throw new NotFoundException(['Field not found']);
+
+        const deletedRelDefs = await removeFieldsRelations(trx, [
+          deletedModelField.id,
+        ]);
+
+        deletedField = {
+          ...deletedModelField,
+          relation_definitions: deletedRelDefs,
+        };
 
         await trx.schema.alterTable(`m_${model.physical_name}`, (table) => {
           table.dropColumn(fieldPhysicalName);
