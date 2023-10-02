@@ -1,4 +1,9 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
@@ -7,6 +12,7 @@ import { Project } from 'src/projects/entities/project.entity';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(DatabaseService.name);
   private _connection: Knex;
   private _tenants = new Map<number, Knex>();
 
@@ -30,6 +36,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
       pool: { min: 0, max: 7 },
     });
+
+    this.logger.log('Connected to database!');
 
     const projects: Project[] = await this._connection(
       constants.database.tables.main.projects,
