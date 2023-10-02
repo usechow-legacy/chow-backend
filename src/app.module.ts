@@ -26,21 +26,7 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
 
 @Module({
   imports: [
-    LoggerModule.forRoot({
-      pinoHttp: {
-        name: 'Chow Backend',
-        level: 'debug',
-        transport: {
-          target: 'pino-pretty',
-          options: {
-            colorize: true,
-            colorizeObjects: true,
-            translateTime: true,
-            ignore: 'pid,hostname',
-          },
-        },
-      },
-    }),
+    LoggerModule.forRoot(),
     ConfigModule.forRoot({
       load: [configuration],
       isGlobal: true,
