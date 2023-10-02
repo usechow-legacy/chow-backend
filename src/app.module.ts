@@ -29,24 +29,16 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
     LoggerModule.forRoot({
       pinoHttp: {
         name: 'Chow Backend',
-        level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
-        transport:
-          process.env.NODE_ENV === 'production'
-            ? {
-                target: '@logtail/pino',
-                options: {
-                  sourceToken: 's4yvkFuMAxjwqnhU6BtdVjtP',
-                },
-              }
-            : {
-                target: 'pino-pretty',
-                options: {
-                  colorize: true,
-                  colorizeObjects: true,
-                  translateTime: true,
-                  ignore: 'pid,hostname',
-                },
-              },
+        level: 'debug',
+        transport: {
+          target: 'pino-pretty',
+          options: {
+            colorize: true,
+            colorizeObjects: true,
+            translateTime: true,
+            ignore: 'pid,hostname',
+          },
+        },
       },
     }),
     ConfigModule.forRoot({
