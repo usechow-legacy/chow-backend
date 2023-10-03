@@ -33,4 +33,10 @@ async function bootstrap() {
   app.useGlobalInterceptors(new NewrelicInterceptor());
   await app.listen(8080);
 }
+
+process.on('uncaughtException', (err) => {
+  console.error({ err }, 'uncaughtException');
+  process.exit(1);
+});
+
 bootstrap();
