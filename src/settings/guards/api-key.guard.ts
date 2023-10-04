@@ -18,6 +18,8 @@ export class ApiKeyGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
 
+    console.log({ headers: request.headers });
+
     const api_key = request.headers['x-api-key'];
 
     if (!api_key) throw new UnauthorizedException('missing x-api-key header');
