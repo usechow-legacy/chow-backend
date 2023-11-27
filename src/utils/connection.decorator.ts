@@ -6,6 +6,7 @@ export const ConnectionDecorator = createParamDecorator(
     const { connection }: { connection: Knex } = ctx
       .switchToHttp()
       .getRequest();
+
     return connection;
   },
 );
