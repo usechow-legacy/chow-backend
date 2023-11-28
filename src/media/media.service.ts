@@ -13,6 +13,7 @@ import {
   DeleteObjectCommandInput,
   DeleteObjectsCommand,
   DeleteObjectsCommandInput,
+  GetObjectCommand,
   ListObjectsCommand,
   ObjectIdentifier,
   PutObjectCommand,
@@ -53,14 +54,17 @@ export class MediaService {
       constants.database.tables.tenant.media,
     );
 
-    const foundMedia = [];
-    mediaCollection.forEach((media) => {
-      const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
-      const url = `https://cdn.usechow.com/${resourcePath}`;
-      foundMedia.push({ ...media, url });
+    const promises = mediaCollection.map(async (media) => {
+      const presignedUrl = await this._getPresignedUrl(
+        new GetObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `projects/${projectKey}/media/${media.resource_name}`,
+        }),
+      );
+      return { ...media, url: presignedUrl };
     });
 
-    return foundMedia;
+    return Promise.all(promises);
   }
 
   async findOne(connection: Knex, mediaId: number) {
@@ -77,9 +81,14 @@ export class MediaService {
 
     if (!media) throw new NotFoundException(['media not found']);
 
-    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
+    const presignedUrl = await this._getPresignedUrl(
+      new GetObjectCommand({
+        Bucket: this.configService.get<string>('spaces.bucket'),
+        Key: `projects/${projectKey}/media/${media.resource_name}`,
+      }),
+    );
 
-    return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
+    return { ...media, url: presignedUrl };
   }
 
   async create(connection: Knex, createMediaDto: CreateMediaDto) {
@@ -100,10 +109,12 @@ export class MediaService {
         })
         .returning('*');
 
-      console.log(media);
-
       const url = await this._getPresignedUrl(
-        `projects/${connection.client.config.connection.database}/media/${resourceName}`,
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `projects/${connection.client.config.connection.database}/media/${resourceName}`,
+          ACL: 'public-read',
+        }),
       );
 
       return {
@@ -253,8 +264,6 @@ export class MediaService {
       objects.push(obj);
     });
 
-    console.log(objects);
-
     const params: DeleteObjectsCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
       Delete: { Objects: objects },
@@ -268,21 +277,25 @@ export class MediaService {
     }
   }
 
+  /**
+   * This method is used to generate key for file
+   *
+   * @param filename Filename to generate key
+   * @returns The generated key
+   */
   _generateFileKey = (filename: string) => {
     const ts = new Date().getTime().toString(16);
 
     return `${v4()}_${ts}_${filename.replace(/[^a-zA-Z0-9_.]/g, '')}`;
   };
 
-  _getPresignedUrl = async (path: string) => {
-    const params: PutObjectCommandInput = {
-      Bucket: this.configService.get<string>('spaces.bucket'),
-      Key: path,
-      ACL: 'public-read',
-    };
-
-    const command = new PutObjectCommand(params);
-
+  /**
+   * This method is used to get presigned url for uploading or downloading file
+   *
+   * @param command Command to get presigned url
+   * @returns Presigned url
+   */
+  _getPresignedUrl = async (command: GetObjectCommand | PutObjectCommand) => {
     try {
       const url = await getSignedUrl(this.s3, command, {
         expiresIn: 60 * 60 * 24 * 7,
