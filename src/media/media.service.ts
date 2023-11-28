@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -18,11 +19,15 @@ import {
   PutObjectCommandInput,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import constants from 'src/constants';
 import { Knex } from 'knex';
+import { v4 } from 'uuid';
+import { lookup } from 'mime-types';
 
 @Injectable()
 export class MediaService {
+  private readonly logger = new Logger(MediaService.name);
   private s3: S3Client;
 
   constructor(
@@ -77,29 +82,16 @@ export class MediaService {
     return { ...media, url: `https://cdn.usechow.com/${resourcePath}` };
   }
 
-  async create(
-    connection: Knex,
-    file: Express.Multer.File,
-    createMediaDto: CreateMediaDto,
-  ) {
-    if (!file) throw new BadRequestException(['file must be present']);
+  async create(connection: Knex, createMediaDto: CreateMediaDto) {
+    const resourceName = this._generateFileKey(createMediaDto.filename);
 
-    const projectKey = connection.client.config.connection.database;
-
-    const ts = new Date().getTime().toString(16);
-    const resourceName = `${ts}-${file.originalname.replace(
-      /[^a-zA-Z0-9_.]/g,
-      '',
-    )}`;
-
-    let mediaInserted;
     try {
       const [mediaTypeMatched] = await this.databaseService
         .connection(constants.database.tables.main.media_types)
         .select('*')
-        .where({ mimetype: file.mimetype });
+        .where({ mimetype: lookup(createMediaDto.filename) });
 
-      [mediaInserted] = await connection(constants.database.tables.tenant.media)
+      const [media] = await connection(constants.database.tables.tenant.media)
         .insert({
           name: createMediaDto.name,
           resource_name: resourceName,
@@ -107,27 +99,21 @@ export class MediaService {
           media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
         })
         .returning('*');
+
+      console.log(media);
+
+      const url = await this._getPresignedUrl(
+        `projects/${connection.client.config.connection.database}/media/${resourceName}`,
+      );
+
+      return {
+        ...media,
+        url,
+      };
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException('Database error');
     }
-
-    const resourcePath = `projects/${projectKey}/media/${resourceName}`;
-
-    try {
-      await this.CDNuploadFile(file, resourcePath);
-    } catch (error) {
-      await connection(constants.database.tables.tenant.media)
-        .del()
-        .where({ id: mediaInserted.id });
-
-      throw error;
-    }
-
-    return {
-      ...mediaInserted,
-      url: `https://cdn.usechow.com/${resourcePath}`,
-    };
   }
 
   async update(
@@ -281,4 +267,31 @@ export class MediaService {
       throw new InternalServerErrorException();
     }
   }
+
+  _generateFileKey = (filename: string) => {
+    const ts = new Date().getTime().toString(16);
+
+    return `${v4()}_${ts}_${filename.replace(/[^a-zA-Z0-9_.]/g, '')}`;
+  };
+
+  _getPresignedUrl = async (path: string) => {
+    const params: PutObjectCommandInput = {
+      Bucket: this.configService.get<string>('spaces.bucket'),
+      Key: path,
+      ACL: 'public-read',
+    };
+
+    const command = new PutObjectCommand(params);
+
+    try {
+      const url = await getSignedUrl(this.s3, command, {
+        expiresIn: 60 * 60 * 24 * 7,
+      });
+
+      return url;
+    } catch (error) {
+      this.logger.error(error);
+      throw new InternalServerErrorException(error);
+    }
+  };
 }

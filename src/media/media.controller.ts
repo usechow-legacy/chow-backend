@@ -19,7 +19,10 @@ import { ApiKeyGuard } from 'src/settings/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator } from 'src/utils/connection.decorator';
 import { Knex } from 'knex';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('media')
+@ApiSecurity('x-api-key')
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
@@ -44,10 +47,9 @@ export class MediaController {
   @UseInterceptors(FileInterceptor('file'))
   create(
     @ConnectionDecorator() connection: Knex,
-    @UploadedFile() file: Express.Multer.File,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(connection, file, mediaDto);
+    return this.mediaService.create(connection, mediaDto);
   }
 
   @Patch(':id')
