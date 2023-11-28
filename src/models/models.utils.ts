@@ -100,3 +100,20 @@ export const insertField: (
     throw new Error('Error inserting field');
   }
 };
+
+export const removeFieldsRelations: (
+  connection: Knex,
+  fieldIds: number[],
+) => Promise<object> = async (connection, fieldIds) => {
+  const deletedRows = await connection(
+    constants.database.tables.tenant.relation_definitions,
+  )
+    .del()
+    .where({
+      relation_for: 'model',
+    })
+    .whereIn('field_id', fieldIds)
+    .returning('*');
+
+  return deletedRows;
+};
