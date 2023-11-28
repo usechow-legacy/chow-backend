@@ -55,7 +55,7 @@ export class MediaService {
     );
 
     const promises = mediaCollection.map(async (media) => {
-      const presignedUrl = await this._getPresignedUrl(
+      const presignedUrl = await this.getPresignedUrl(
         new GetObjectCommand({
           Bucket: this.configService.get<string>('spaces.bucket'),
           Key: `projects/${projectKey}/media/${media.resource_name}`,
@@ -81,7 +81,7 @@ export class MediaService {
 
     if (!media) throw new NotFoundException(['media not found']);
 
-    const presignedUrl = await this._getPresignedUrl(
+    const presignedUrl = await this.getPresignedUrl(
       new GetObjectCommand({
         Bucket: this.configService.get<string>('spaces.bucket'),
         Key: `projects/${projectKey}/media/${media.resource_name}`,
@@ -109,7 +109,7 @@ export class MediaService {
         })
         .returning('*');
 
-      const url = await this._getPresignedUrl(
+      const url = await this.getPresignedUrl(
         new PutObjectCommand({
           Bucket: this.configService.get<string>('spaces.bucket'),
           Key: `projects/${connection.client.config.connection.database}/media/${resourceName}`,
@@ -295,7 +295,7 @@ export class MediaService {
    * @param command Command to get presigned url
    * @returns Presigned url
    */
-  _getPresignedUrl = async (command: GetObjectCommand | PutObjectCommand) => {
+  getPresignedUrl = async (command: GetObjectCommand | PutObjectCommand) => {
     try {
       const url = await getSignedUrl(this.s3, command, {
         expiresIn: 60 * 60 * 24 * 7,
