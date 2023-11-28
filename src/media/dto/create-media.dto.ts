@@ -7,5 +7,9 @@ export class CreateMediaDto {
 
   @IsString()
   @IsNotEmpty()
+  filename: string;
+
+  @IsString()
+  @IsNotEmpty()
   description: string;
 }
