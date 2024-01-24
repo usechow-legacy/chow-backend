@@ -62,6 +62,7 @@ export class ModelsService {
             'model_fields.*',
             'relation_definitions.relation_label_field_id',
             'relation_definitions.model',
+            'relation_definitions.relation_type',
           )
           .where({ field_id: field.id });
 
@@ -70,6 +71,7 @@ export class ModelsService {
           physical_name: relation_field.physical_name,
           relation_label_field_id: relation_field.relation_label_field_id,
           relation_model_id: relation_field.model,
+          relation_type: relation_field.relation_type,
         };
       }
     }
