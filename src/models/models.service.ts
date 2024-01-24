@@ -58,12 +58,18 @@ export class ModelsService {
             'relation_definitions.relation_label_field_id',
             'model_fields.id',
           )
-          .select('model_fields.*')
+          .select(
+            'model_fields.*',
+            'relation_definitions.relation_label_field_id',
+            'relation_definitions.model',
+          )
           .where({ field_id: field.id });
 
         fields[i].relation = {
           id: relation_field.id,
           physical_name: relation_field.physical_name,
+          relation_label_field_id: relation_field.relation_label_field_id,
+          relation_model_id: relation_field.model,
         };
       }
     }
