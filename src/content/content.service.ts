@@ -14,12 +14,17 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { MediaService } from 'src/media/media.service';
 import * as bcrypt from 'bcrypt';
 import { Knex } from 'knex';
+import { GetObjectCommand } from '@aws-sdk/client-s3';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class ContentService {
   private readonly logger = new Logger(ContentService.name);
 
-  constructor(private mediaService: MediaService) {}
+  constructor(
+    private mediaService: MediaService,
+    private configService: ConfigService,
+  ) {}
 
   async findAllByRelationId(
     connection: Knex,
@@ -144,10 +149,18 @@ export class ContentService {
 
               newRow = {
                 ...newRow,
-                [field.physical_name]: medias.map((media) => ({
-                  ...media,
-                  url: `https://cdn.usechow.com/projects/${connection.client.config.connection.database}/media/${media.resource_name}`,
-                })),
+                [field.physical_name]: await Promise.all(
+                  medias.map(async (media) => {
+                    const url = await this.mediaService.getPresignedUrl(
+                      new GetObjectCommand({
+                        Bucket: this.configService.get<string>('spaces.bucket'),
+                        Key: `projects/${connection.client.config.connection.database}/media/${media.resource_name}`,
+                      }),
+                    );
+
+                    return { ...media, url };
+                  }),
+                ),
               };
             }
           }
