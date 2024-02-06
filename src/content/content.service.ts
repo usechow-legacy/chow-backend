@@ -16,6 +16,14 @@ import * as bcrypt from 'bcrypt';
 import { Knex } from 'knex';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
+import { FieldTypeEnum } from 'src/constants/fieldTypes';
+import { ModelField, ModelFieldType } from 'src/models/entities';
+import { isArray, pickBy } from 'lodash';
+
+type DataToAddType = {
+  field?: ModelFieldType;
+  value?: string | number | boolean | { [key: string]: any } | Array<number>;
+};
 
 @Injectable()
 export class ContentService {
@@ -267,123 +275,181 @@ export class ContentService {
     modelId: number,
     createContentDto: CreateContentDto,
   ) {
-    if (!modelId)
-      throw new BadRequestException(['model id must be present in the header']);
-
+    // Check if model exists
     const [model] = await connection(
       constants.database.tables.tenant.models,
     ).where({
       id: modelId,
     });
 
-    if (!model) throw new NotFoundException(['model not found']);
-
-    const modelFields = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: modelId,
-    });
-
-    const contentRecord = {};
-    const relationsList = [];
-
-    for (const mf of modelFields) {
-      if (!(mf.physical_name in createContentDto)) {
-        if (mf.required)
-          throw new BadRequestException([
-            `${mf.physical_name} is a required field`,
-          ]);
-
-        continue;
-      }
-
-      const currentDtoField = createContentDto[mf.physical_name];
-
-      if (mf.type === 6) {
-        await validateMediaFieldIds(connection, mf, currentDtoField);
-      }
-
-      validateContentDtoField(mf, currentDtoField);
-
-      if (mf.type === 3) {
-        try {
-          const hash = await bcrypt.hash(currentDtoField, 12);
-          contentRecord[mf.physical_name] = hash;
-
-          continue;
-        } catch (error) {
-          console.log(error);
-          throw new InternalServerErrorException('Error during text hashing');
-        }
-      }
-
-      contentRecord[mf.physical_name] = currentDtoField;
-
-      if (mf.type === 7)
-        relationsList.push({ id: mf.id, name: mf.physical_name });
+    if (!model) {
+      throw new NotFoundException(['model not found']);
     }
 
-    try {
-      let insertedContent;
-      await connection.transaction(async (trx) => {
-        [insertedContent] = await trx(`m_${model.physical_name}`)
-          .insert(contentRecord)
-          .returning('*');
+    // Get all fields of this model
+    const modelFields = (
+      await connection(constants.database.tables.tenant.model_fields).where({
+        model_id: modelId,
+      })
+    ).map((field) => ModelField.fromJson(field));
 
-        for (const rf of relationsList) {
-          const id_1 = insertedContent.id;
-          const id_2 = contentRecord[rf.name];
-
-          const [rel_def] = await trx(
-            constants.database.tables.tenant.relation_definitions,
-          )
-            .select('id', 'model')
-            .where({
-              field_id: rf.id,
-            });
-
-          const relation_definition_id = rel_def.id;
-          const model_target = rel_def.model;
-
-          // Check if id_2 exists
-          const [target_model_name] = await trx(
-            constants.database.tables.tenant.models,
-          )
-            .select('physical_name')
-            .where({
-              id: model_target,
-            });
-
-          const [val] = await trx(`m_${target_model_name.physical_name}`)
-            .select('*')
-            .where({
-              id: id_2,
-            });
-
-          if (!val) {
-            throw new NotFoundException([
-              `Content reference not found! (models='${target_model_name.physical_name}, id=${id_2}')`,
+    const dataToAdd: DataToAddType = {};
+    await Promise.all(
+      modelFields.map(async (field) => {
+        // checks if the field is required and if it's not present in the dto
+        if (!(field.physicalName in createContentDto)) {
+          console.log(field, createContentDto[field.physicalName]);
+          if (field.required) {
+            throw new BadRequestException([
+              `${field.physicalName} is a required field`,
             ]);
           }
-
-          const [rel] = await trx(constants.database.tables.tenant.relations)
-            .insert({
-              id_1,
-              id_2,
-              relation_definition_id,
-            })
-            .returning('*');
-
-          await trx(`m_${model.physical_name}`)
-            .update(rf.name, rel.id)
-            .where({ id: insertedContent.id })
-            .returning('*');
-
-          insertedContent[rf.name] = val;
         }
+
+        const contentData = createContentDto[field.physicalName];
+        validateContentDtoField(field, contentData);
+
+        // Do the elaboration based on the field type
+        switch (field.typeId) {
+          case FieldTypeEnum.TEXT:
+          case FieldTypeEnum.FORMATTED_TEXT:
+          case FieldTypeEnum.EMAIL:
+          case FieldTypeEnum.NUMBER:
+          case FieldTypeEnum.DECIMAL_NUMBER:
+          case FieldTypeEnum.DATE:
+          case FieldTypeEnum.BOOLEAN: {
+            dataToAdd[field.physicalName] = {
+              field,
+              physicalName: field.physicalName,
+              value: contentData,
+            };
+            break;
+          }
+
+          case FieldTypeEnum.MEDIA: {
+            await validateMediaFieldIds(connection, field, contentData);
+            dataToAdd[field.physicalName] = {
+              field,
+              physicalName: field.physicalName,
+              value: contentData,
+            };
+            break;
+          }
+
+          case FieldTypeEnum.HIDDEN_TEXT: {
+            try {
+              const hash = await bcrypt.hash(contentData, 12);
+              dataToAdd[field.physicalName] = {
+                field,
+                physicalName: field.physicalName,
+                value: hash,
+              };
+            } catch (error) {
+              console.log(error);
+              throw new InternalServerErrorException(
+                'Error during text hashing',
+              );
+            }
+            break;
+          }
+
+          case FieldTypeEnum.RELATION: {
+            const [relation_definition] = await connection<{
+              id: number;
+              field_id: number;
+            }>(constants.database.tables.tenant.relation_definitions)
+              .select(
+                'relation_definitions.*',
+                'models.physical_name as model_physical_name',
+              )
+              .join(
+                constants.database.tables.tenant.models,
+                'relation_definitions.model',
+                'models.id',
+              )
+              .where({
+                field_id: field.id,
+              });
+
+            dataToAdd[field.physicalName] = await Promise.all(
+              (contentData as Array<number>).map(async (value) => {
+                const [exists] = await connection(
+                  `m_${relation_definition.model_physical_name}`,
+                ).where({ id: value });
+                if (exists) {
+                  return {
+                    field,
+                    physicalName: field.physicalName,
+                    value: {
+                      id: value,
+                      relation_definition_id: relation_definition.id,
+                      populated_model: exists,
+                    },
+                  };
+                } else {
+                  throw new NotFoundException([
+                    `Content reference not found! (models='${relation_definition.model_physical_name}', id='${value}')`,
+                  ]);
+                }
+              }),
+            );
+            break;
+          }
+
+          default: {
+            throw new BadRequestException([
+              `${field.physicalName} field type not supported`,
+            ]);
+          }
+        }
+      }),
+    );
+
+    try {
+      const value = await connection.transaction(async (trx) => {
+        const dateToAddWithoutRelations: DataToAddType = pickBy(
+          dataToAdd,
+          (value) => !isArray(value),
+        );
+        const relationsToAdd: DataToAddType = pickBy(dataToAdd, (value) =>
+          isArray(value),
+        );
+
+        const data = {};
+        Object.keys(dateToAddWithoutRelations).forEach(
+          (key) => (data[key] = dateToAddWithoutRelations[key].value),
+        );
+
+        const [insertedContent] = await trx(`m_${model.physical_name}`)
+          .insert(data)
+          .returning('*');
+
+        await Promise.all(
+          Object.keys(relationsToAdd).map(async (key) => {
+            const rowsToAdd = relationsToAdd[key].map(
+              (relation: {
+                value: { id: number; relation_definition_id: number };
+              }) => ({
+                id_1: insertedContent.id,
+                id_2: relation.value.id,
+                relation_definition_id: relation.value.relation_definition_id,
+              }),
+            );
+
+            const savedRelationData = await trx(
+              constants.database.tables.tenant.relations,
+            )
+              .insert(rowsToAdd)
+              .returning('*');
+
+            insertedContent[key] = savedRelationData;
+          }),
+        );
+
+        return insertedContent;
       });
 
-      return insertedContent;
+      return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       console.log(error);

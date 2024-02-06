@@ -5,6 +5,7 @@ export type ModelFieldType = {
   typeId?: number;
   modelId?: number;
   required?: boolean;
+  multiple?: boolean;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -13,9 +14,10 @@ export type ModelFieldJsonType = {
   id?: number;
   logical_name?: string;
   physical_name?: string;
-  type_id?: number;
+  type?: number;
   model_id?: number;
   required?: boolean;
+  multiple_values?: boolean;
   created_at?: string;
   updated_at?: string;
 };
@@ -27,6 +29,7 @@ export class ModelField {
   readonly typeId: number;
   readonly modelId: number;
   readonly required: boolean;
+  readonly multiple?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 
@@ -37,6 +40,7 @@ export class ModelField {
     typeId,
     modelId,
     required,
+    multiple,
     createdAt,
     updatedAt,
   }: ModelFieldType) {
@@ -46,6 +50,7 @@ export class ModelField {
     this.typeId = typeId;
     this.modelId = modelId;
     this.required = required;
+    this.multiple = multiple;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -55,9 +60,10 @@ export class ModelField {
       id: json.id,
       logicalName: json.logical_name,
       physicalName: json.physical_name,
-      typeId: json.type_id,
+      typeId: json.type,
       modelId: json.model_id,
       required: json.required,
+      multiple: json.multiple_values,
       createdAt: json.created_at,
       updatedAt: json.updated_at,
     });
@@ -71,6 +77,7 @@ export class ModelField {
       type_id: field.typeId,
       model_id: field.modelId,
       required: field.required,
+      multiple_values: field.multiple,
       created_at: field.createdAt,
       updated_at: field.updatedAt,
     };
