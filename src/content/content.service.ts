@@ -92,52 +92,48 @@ export class ContentService {
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
-      if (field.type === 7) {
-        for (const c of contents) {
-          // Get info of the relation
-          const [relation_info] = await connection(
-            constants.database.tables.tenant.relations,
+      if (field.type === FieldTypeEnum.RELATION) {
+        for (const contentRow of contents) {
+          const data = await connection(
+            constants.database.tables.tenant.relation_definitions,
           )
-            .where('relations.id', c[field.physical_name])
-            .join(
-              constants.database.tables.tenant.relation_definitions,
-              'relations.relation_definition_id',
-              'relation_definitions.id',
+            .select(
+              'relations.id_1 as content_id',
+              'relations.id_2 as element_id',
+              'models.physical_name as model_physical_name',
+              'models.logical_name as model_logical_name',
+              'model_fields.physical_name as label_field_physical_name',
             )
             .join(
+              constants.database.tables.tenant.relations,
+              'relation_definitions.id',
+              'relations.relation_definition_id',
+            )
+            .leftJoin(
               constants.database.tables.tenant.models,
               'relation_definitions.model',
               'models.id',
+            )
+            .join(
+              constants.database.tables.tenant.model_fields,
+              'relation_definitions.relation_label_field_id',
+              'model_fields.id',
+            )
+            .where('relations.id_1', contentRow.id)
+            .where('relation_definitions.field_id', field.id);
+
+          const relatedElements = await connection(
+            `m_${data[0].model_physical_name}`,
+          )
+            .select('*')
+            .whereIn(
+              'id',
+              data.map((d) => d.element_id),
             );
-          ////////////////////////////
 
-          // If a new relation field is inserted and try
-          // to fetch contents, relation_info will be null
-          if (!relation_info) {
-            c[field.physical_name] = null;
-            continue;
-          }
-
-          // Fetch the content
-          const target_model = relation_info.physical_name;
-          const target_content_id = relation_info.id_2;
-          const [target_content] = await connection(`m_${target_model}`).where({
-            id: target_content_id,
-          });
-          ////////////////////
-
-          // Gets relation label corrisponding model_field record
-          const [label_mf] = await connection(
-            constants.database.tables.tenant.model_fields,
-          ).where({ id: relation_info.relation_label_field_id });
-
-          // Gets label value from target content based on label field physicalname
-          const label = target_content[label_mf.physical_name];
-
-          // Chanche the field content with the respective value
-          c[field.physical_name] = {
-            ...target_content,
-            label,
+          contentRow[field.physical_name] = {
+            label: data[0].label_field_physical_name,
+            values: relatedElements,
           };
         }
       }
@@ -213,8 +209,7 @@ export class ContentService {
     });
 
     for (const field of modelFields) {
-      // If this field contains media (type 6) get the media linked
-      if (field.type === 6) {
+      if (field.type === FieldTypeEnum.MEDIA) {
         // If field is null, skip
         if (requestedContent[field.physical_name] === null) {
           return;
@@ -228,42 +223,48 @@ export class ContentService {
         );
       }
 
-      if (field.type === 7) {
-        const [relation_info] = await connection(
-          constants.database.tables.tenant.relations,
+      if (field.type === FieldTypeEnum.RELATION) {
+        const data = await connection(
+          constants.database.tables.tenant.relation_definitions,
         )
-          .where('relations.id', requestedContent[field.physical_name])
-          .join(
-            constants.database.tables.tenant.relation_definitions,
-            'relations.relation_definition_id',
-            'relation_definitions.id',
+          .select(
+            'relations.id_1 as content_id',
+            'relations.id_2 as element_id',
+            'models.physical_name as model_physical_name',
+            'models.logical_name as model_logical_name',
+            'model_fields.physical_name as label_field_physical_name',
           )
           .join(
+            constants.database.tables.tenant.relations,
+            'relation_definitions.id',
+            'relations.relation_definition_id',
+          )
+          .leftJoin(
             constants.database.tables.tenant.models,
             'relation_definitions.model',
             'models.id',
+          )
+          .join(
+            constants.database.tables.tenant.model_fields,
+            'relation_definitions.relation_label_field_id',
+            'model_fields.id',
+          )
+          .where('relations.id_1', contentId)
+          .where('relation_definitions.field_id', field.id);
+
+        const relatedElements = await connection(
+          `m_${data[0].model_physical_name}`,
+        )
+          .select('*')
+          .whereIn(
+            'id',
+            data.map((d) => d.element_id),
           );
 
-        if (!relation_info) {
-          requestedContent[field.physical_name] = null;
-          continue;
-        }
-
-        const target_model = relation_info.physical_name;
-        const target_content_id = relation_info.id_2;
-        const [target_content] = await connection(`m_${target_model}`).where({
-          id: target_content_id,
-        });
-
-        // Gets relation label corrisponding model_field record
-        const [label_mf] = await connection(
-          constants.database.tables.tenant.model_fields,
-        ).where({ id: relation_info.relation_label_field_id });
-
-        // Gets label value from target content based on label field physicalname
-        const label = target_content[label_mf.physical_name];
-
-        requestedContent[field.physical_name] = { ...target_content, label };
+        requestedContent[field.physical_name] = {
+          label: data[0].label_field_physical_name,
+          values: relatedElements,
+        };
       }
     }
 
@@ -298,7 +299,6 @@ export class ContentService {
       modelFields.map(async (field) => {
         // checks if the field is required and if it's not present in the dto
         if (!(field.physicalName in createContentDto)) {
-          console.log(field, createContentDto[field.physicalName]);
           if (field.required) {
             throw new BadRequestException([
               `${field.physicalName} is a required field`,
