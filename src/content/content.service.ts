@@ -122,19 +122,23 @@ export class ContentService {
             .where('relations.id_1', contentRow.id)
             .where('relation_definitions.field_id', field.id);
 
-          const relatedElements = await connection(
-            `m_${data[0].model_physical_name}`,
-          )
-            .select('*')
-            .whereIn(
-              'id',
-              data.map((d) => d.element_id),
-            );
+          console.log({ contentId: contentRow.id, fieldId: field.id, data });
 
-          contentRow[field.physical_name] = {
-            label: data[0].label_field_physical_name,
-            values: relatedElements,
-          };
+          if (data.length > 0) {
+            const relatedElements = await connection(
+              `m_${data[0].model_physical_name}`,
+            )
+              .select('*')
+              .whereIn(
+                'id',
+                data.map((d) => d.element_id),
+              );
+
+            contentRow[field.physical_name] = {
+              label: data[0].label_field_physical_name,
+              values: relatedElements,
+            };
+          }
         }
       }
     }
@@ -658,11 +662,10 @@ export class ContentService {
               }),
             );
 
-            const savedRelationData = await trx(
-              constants.database.tables.tenant.relations,
-            )
-              .insert(rowsToAdd)
-              .returning('*');
+            await trx(constants.database.tables.tenant.relations).insert(
+              rowsToAdd,
+            );
+
             const [modelName] = await trx(
               constants.database.tables.tenant.relations,
             )
@@ -723,62 +726,6 @@ export class ContentService {
       console.log(error);
       throw new InternalServerErrorException();
     }
-
-    // let updatedContent;
-    // await connection.transaction(async (trx) => {
-    //   [updatedContent] = await trx(`m_${model.physical_name}`)
-    //     .update(contentRecord)
-    //     .where({ id: contentId })
-    //     .returning('*');
-
-    //   if (!updatedContent)
-    //     throw new NotFoundException(['content to be updated not found']);
-
-    //   for (const rf of relationsList) {
-    //     const id_2 = contentRecord[rf.name];
-
-    //     const [rel_def] = await trx(
-    //       constants.database.tables.tenant.relation_definitions,
-    //     )
-    //       .select('id', 'model')
-    //       .where({
-    //         field_id: rf.id,
-    //       });
-
-    //     const relation_definition_id = rel_def.id;
-    //     const model_target = rel_def.model;
-
-    //     // Check if id_2 exists
-    //     const [target_model_name] = await trx(
-    //       constants.database.tables.tenant.models,
-    //     )
-    //       .select('physical_name')
-    //       .where({
-    //         id: model_target,
-    //       });
-
-    //     const [val] = await trx(`m_${target_model_name.physical_name}`)
-    //       .select('*')
-    //       .where({
-    //         id: id_2,
-    //       });
-
-    //     if (!val) {
-    //       throw new NotFoundException([
-    //         `Content reference not found! (models='${target_model_name.physical_name}', id='${id_2}')`,
-    //       ]);
-    //     }
-
-    //     await trx(constants.database.tables.tenant.relations)
-    //       .update({
-    //         id_2,
-    //       })
-    //       .where({
-    //         relation_definition_id,
-    //       })
-    //       .returning('*');
-    //   }
-    // });
   }
 
   async remove(connection: Knex, modelId: number, contentId: number) {
