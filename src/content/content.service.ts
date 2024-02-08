@@ -479,104 +479,306 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const modelFields = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: modelId,
-    });
+    const modelFields = (
+      await connection(constants.database.tables.tenant.model_fields).where({
+        model_id: modelId,
+      })
+    ).map((field) => ModelField.fromJson(field));
 
-    const contentRecord = {};
-    const relationsList = [];
+    const dataToAdd: DataToAddType = {};
+    await Promise.all(
+      modelFields.map(async (field) => {
+        const contentData = updateContentDto[field.physicalName];
+        if (!contentData) return;
+        validateContentDtoField(field, contentData);
 
-    for (const mf of modelFields) {
-      if (!(mf.physical_name in updateContentDto)) continue;
+        // Do the elaboration based on the field type
+        switch (field.typeId) {
+          case FieldTypeEnum.TEXT:
+          case FieldTypeEnum.FORMATTED_TEXT:
+          case FieldTypeEnum.EMAIL:
+          case FieldTypeEnum.NUMBER:
+          case FieldTypeEnum.DECIMAL_NUMBER:
+          case FieldTypeEnum.DATE:
+          case FieldTypeEnum.BOOLEAN: {
+            dataToAdd[field.physicalName] = {
+              field,
+              physicalName: field.physicalName,
+              value: contentData,
+            };
+            break;
+          }
 
-      const currentDtoField = updateContentDto[mf.physical_name];
+          case FieldTypeEnum.MEDIA: {
+            await validateMediaFieldIds(connection, field, contentData);
+            dataToAdd[field.physicalName] = {
+              field,
+              physicalName: field.physicalName,
+              value: contentData,
+            };
+            break;
+          }
 
-      if (mf.type === 6) {
-        await validateMediaFieldIds(connection, mf, currentDtoField);
-      }
+          case FieldTypeEnum.HIDDEN_TEXT: {
+            try {
+              const hash = await bcrypt.hash(contentData, 12);
+              dataToAdd[field.physicalName] = {
+                field,
+                physicalName: field.physicalName,
+                value: hash,
+              };
+            } catch (error) {
+              console.log(error);
+              throw new InternalServerErrorException(
+                'Error during text hashing',
+              );
+            }
+            break;
+          }
 
-      validateContentDtoField(mf, currentDtoField);
+          case FieldTypeEnum.RELATION: {
+            const [relation_definition] = await connection<{
+              id: number;
+              field_id: number;
+            }>(constants.database.tables.tenant.relation_definitions)
+              .select(
+                'relation_definitions.*',
+                'models.physical_name as model_physical_name',
+              )
+              .join(
+                constants.database.tables.tenant.models,
+                'relation_definitions.model',
+                'models.id',
+              )
+              .where({
+                field_id: field.id,
+              });
 
-      if (mf.type === 3) {
-        try {
-          const hash = await bcrypt.hash(currentDtoField, 12);
-          contentRecord[mf.physical_name] = hash;
+            dataToAdd[field.physicalName] = await Promise.all(
+              (contentData as Array<number>).map(async (value) => {
+                const [exists] = await connection(
+                  `m_${relation_definition.model_physical_name}`,
+                ).where({ id: value });
+                if (exists) {
+                  return {
+                    field,
+                    physicalName: field.physicalName,
+                    value: {
+                      id: value,
+                      relation_definition_id: relation_definition.id,
+                      populated_model: exists,
+                    },
+                  };
+                } else {
+                  throw new NotFoundException([
+                    `Content reference not found! (models='${relation_definition.model_physical_name}', id='${value}')`,
+                  ]);
+                }
+              }),
+            );
+            break;
+          }
 
-          continue;
-        } catch (error) {
-          console.log(error);
-          throw new InternalServerErrorException('Error during text hashing');
+          default: {
+            throw new BadRequestException([
+              `${field.physicalName} field type not supported`,
+            ]);
+          }
         }
-      }
+      }),
+    );
 
-      contentRecord[mf.physical_name] = currentDtoField;
-
-      if (mf.type === 7)
-        relationsList.push({ id: mf.id, name: mf.physical_name });
-    }
-
-    if (!Object.keys(contentRecord).length)
+    if (!Object.keys(dataToAdd).length)
       throw new BadRequestException(['no valid fields provided']);
 
-    let updatedContent;
-    await connection.transaction(async (trx) => {
-      [updatedContent] = await trx(`m_${model.physical_name}`)
-        .update(contentRecord)
-        .where({ id: contentId })
-        .returning('*');
+    try {
+      const value = await connection.transaction(async (trx) => {
+        const dateToAddWithoutRelations: DataToAddType = pickBy(
+          dataToAdd,
+          (value) => !isArray(value),
+        );
+        const relationsToAdd: DataToAddType = pickBy(dataToAdd, (value) =>
+          isArray(value),
+        );
 
-      if (!updatedContent)
-        throw new NotFoundException(['content to be updated not found']);
+        const data = {};
+        Object.keys(dateToAddWithoutRelations).forEach(
+          (key) => (data[key] = dateToAddWithoutRelations[key].value),
+        );
 
-      for (const rf of relationsList) {
-        const id_2 = contentRecord[rf.name];
+        let updatedContent = {};
 
-        const [rel_def] = await trx(
-          constants.database.tables.tenant.relation_definitions,
-        )
-          .select('id', 'model')
-          .where({
-            field_id: rf.id,
-          });
-
-        const relation_definition_id = rel_def.id;
-        const model_target = rel_def.model;
-
-        // Check if id_2 exists
-        const [target_model_name] = await trx(
-          constants.database.tables.tenant.models,
-        )
-          .select('physical_name')
-          .where({
-            id: model_target,
-          });
-
-        const [val] = await trx(`m_${target_model_name.physical_name}`)
-          .select('*')
-          .where({
-            id: id_2,
-          });
-
-        if (!val) {
-          throw new NotFoundException([
-            `Content reference not found! (models='${target_model_name.physical_name}', id='${id_2}')`,
-          ]);
+        if (!data && Object.keys(data).length > 0) {
+          const rowsAdded = await trx(`m_${model.physical_name}`)
+            .update(data)
+            .where({ id: contentId })
+            .returning('*');
+          updatedContent = rowsAdded[0];
         }
 
-        await trx(constants.database.tables.tenant.relations)
-          .update({
-            id_2,
-          })
-          .where({
-            relation_definition_id,
-          })
-          .returning('*');
-      }
-    });
+        if (
+          !updatedContent &&
+          Object.keys(updatedContent).length === 0 &&
+          !data &&
+          Object.keys(data).length === 0
+        )
+          throw new NotFoundException(['content to be updated not found']);
 
-    return updatedContent;
+        await Promise.all(
+          Object.keys(relationsToAdd).map(async (key) => {
+            const foundRelations = await trx(
+              constants.database.tables.tenant.relations,
+            )
+              .select('relations.id')
+              .join(
+                constants.database.tables.tenant.relation_definitions,
+                'relations.relation_definition_id',
+                'relation_definitions.id',
+              )
+              .where('relations.id_1', contentId)
+              .where(
+                'relation_definitions.field_id',
+                relationsToAdd[key][0].field.id,
+              );
+
+            await trx(constants.database.tables.tenant.relations)
+              .del()
+              .whereIn(
+                'id',
+                foundRelations.map((foundElement) => foundElement.id),
+              );
+
+            const rowsToAdd = relationsToAdd[key].map(
+              (relation: {
+                value: { id: number; relation_definition_id: number };
+              }) => ({
+                id_1: contentId,
+                id_2: relation.value.id,
+                relation_definition_id: relation.value.relation_definition_id,
+              }),
+            );
+
+            const savedRelationData = await trx(
+              constants.database.tables.tenant.relations,
+            )
+              .insert(rowsToAdd)
+              .returning('*');
+            const [modelName] = await trx(
+              constants.database.tables.tenant.relations,
+            )
+              .select('physical_name')
+              .leftJoin(
+                constants.database.tables.tenant.relation_definitions,
+                'relations.relation_definition_id',
+                'relation_definitions.id',
+              )
+              .leftJoin(
+                constants.database.tables.tenant.models,
+                'relation_definitions.model',
+                'models.id',
+              )
+              .where('relations.id_1', contentId);
+
+            const populatedValues = await trx(`m_${modelName.physical_name}`)
+              .leftJoin(
+                constants.database.tables.tenant.relations,
+                'relations.id_2',
+                `m_${modelName.physical_name}.id`,
+              )
+              .select(`m_${modelName.physical_name}.*`)
+              .where('relations.id_1', contentId);
+
+            updatedContent[key] = populatedValues;
+          }),
+        );
+
+        await Promise.all(
+          modelFields.map(async (field) => {
+            if (field.typeId === FieldTypeEnum.MEDIA) {
+              console.log({ media: updatedContent[field.physicalName] });
+
+              if (
+                !updatedContent[field.physicalName] ||
+                !isArray(updatedContent[field.physicalName]) ||
+                updatedContent[field.physicalName].length === 0
+              ) {
+                updatedContent[field.physicalName] = [];
+              } else {
+                updatedContent[field.physicalName] = await Promise.all(
+                  updatedContent[field.physicalName].map(async (id: number) => {
+                    return await this.mediaService.findOne(connection, id);
+                  }),
+                );
+              }
+            }
+          }),
+        );
+
+        return updatedContent;
+      });
+
+      return value;
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      console.log(error);
+      throw new InternalServerErrorException();
+    }
+
+    // let updatedContent;
+    // await connection.transaction(async (trx) => {
+    //   [updatedContent] = await trx(`m_${model.physical_name}`)
+    //     .update(contentRecord)
+    //     .where({ id: contentId })
+    //     .returning('*');
+
+    //   if (!updatedContent)
+    //     throw new NotFoundException(['content to be updated not found']);
+
+    //   for (const rf of relationsList) {
+    //     const id_2 = contentRecord[rf.name];
+
+    //     const [rel_def] = await trx(
+    //       constants.database.tables.tenant.relation_definitions,
+    //     )
+    //       .select('id', 'model')
+    //       .where({
+    //         field_id: rf.id,
+    //       });
+
+    //     const relation_definition_id = rel_def.id;
+    //     const model_target = rel_def.model;
+
+    //     // Check if id_2 exists
+    //     const [target_model_name] = await trx(
+    //       constants.database.tables.tenant.models,
+    //     )
+    //       .select('physical_name')
+    //       .where({
+    //         id: model_target,
+    //       });
+
+    //     const [val] = await trx(`m_${target_model_name.physical_name}`)
+    //       .select('*')
+    //       .where({
+    //         id: id_2,
+    //       });
+
+    //     if (!val) {
+    //       throw new NotFoundException([
+    //         `Content reference not found! (models='${target_model_name.physical_name}', id='${id_2}')`,
+    //       ]);
+    //     }
+
+    //     await trx(constants.database.tables.tenant.relations)
+    //       .update({
+    //         id_2,
+    //       })
+    //       .where({
+    //         relation_definition_id,
+    //       })
+    //       .returning('*');
+    //   }
+    // });
   }
 
   async remove(connection: Knex, modelId: number, contentId: number) {
