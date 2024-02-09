@@ -8,6 +8,7 @@ import {
   Delete,
   Headers,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import { ContentService } from './content.service';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
@@ -65,6 +66,10 @@ export class ContentController {
     @Headers('model') model: number,
     @Body() createContentDto: CreateContentDto,
   ) {
+    if (!model) {
+      throw new BadRequestException(['model id must be present in the header']);
+    }
+
     return this.contentService.create(connection, model, createContentDto);
   }
 
