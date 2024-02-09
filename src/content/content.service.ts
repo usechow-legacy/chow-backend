@@ -122,23 +122,20 @@ export class ContentService {
             .where('relations.id_1', contentRow.id)
             .where('relation_definitions.field_id', field.id);
 
-          console.log({ contentId: contentRow.id, fieldId: field.id, data });
+          if (data.length === 0) continue;
+          const relatedElements = await connection(
+            `m_${data[0].model_physical_name}`,
+          )
+            .select('*')
+            .whereIn(
+              'id',
+              data.map((d) => d.element_id),
+            );
 
-          if (data.length > 0) {
-            const relatedElements = await connection(
-              `m_${data[0].model_physical_name}`,
-            )
-              .select('*')
-              .whereIn(
-                'id',
-                data.map((d) => d.element_id),
-              );
-
-            contentRow[field.physical_name] = {
-              label: data[0].label_field_physical_name,
-              values: relatedElements,
-            };
-          }
+          contentRow[field.physical_name] = {
+            label: data[0].label_field_physical_name,
+            values: relatedElements,
+          };
         }
       }
     }
@@ -256,6 +253,7 @@ export class ContentService {
           .where('relations.id_1', contentId)
           .where('relation_definitions.field_id', field.id);
 
+        if (data.length === 0) continue;
         const relatedElements = await connection(
           `m_${data[0].model_physical_name}`,
         )
@@ -688,8 +686,17 @@ export class ContentService {
                 'relations.id_2',
                 `m_${modelName.physical_name}.id`,
               )
+              .leftJoin(
+                constants.database.tables.tenant.relation_definitions,
+                'relations.relation_definition_id',
+                'relation_definitions.id',
+              )
               .select(`m_${modelName.physical_name}.*`)
-              .where('relations.id_1', contentId);
+              .where('relations.id_1', contentId)
+              .where(
+                'relation_definitions.field_id',
+                relationsToAdd[key][0].field.id,
+              );
 
             updatedContent[key] = populatedValues;
           }),
@@ -698,8 +705,6 @@ export class ContentService {
         await Promise.all(
           modelFields.map(async (field) => {
             if (field.typeId === FieldTypeEnum.MEDIA) {
-              console.log({ media: updatedContent[field.physicalName] });
-
               if (
                 !updatedContent[field.physicalName] ||
                 !isArray(updatedContent[field.physicalName]) ||
@@ -723,7 +728,7 @@ export class ContentService {
       return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      console.log(error);
+      console.log({ message: 'ERRORE_UPDATE', error });
       throw new InternalServerErrorException();
     }
   }
