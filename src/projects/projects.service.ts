@@ -85,10 +85,7 @@ export class ProjectsService {
           admin_id: adminId,
         });
 
-      this.databaseService.createProjectDatabase(
-        createdProject.id,
-        databaseName,
-      );
+      this.databaseService.createProjectSchema(createdProject.physical_name);
 
       const payload: any = {
         project_id: createdProject.id,

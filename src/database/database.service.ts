@@ -39,27 +39,27 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
     this.logger.log('Connected to database!');
 
-    const projects: Project[] = await this._connection(
-      constants.database.tables.main.projects,
-    ).select('*');
+    // const projects: Project[] = await this._connection(
+    //   constants.database.tables.main.projects,
+    // ).select('*');
 
-    projects.forEach(async (project) => {
-      const connection = knex({
-        client: 'pg',
-        connection: this._getTenantConfig(project.key),
-      });
+    // projects.forEach(async (project) => {
+    //   const connection = knex({
+    //     client: 'pg',
+    //     connection: this._getTenantConfig(project.key),
+    //   });
 
-      await connection.migrate.latest({
-        extension: 'js',
-        loadExtensions: ['.js'],
-        directory:
-          process.env.NODE_ENV === 'development'
-            ? './migrations_projects'
-            : './dist/migrations_projects',
-      });
+    //   await connection.migrate.latest({
+    //     extension: 'js',
+    //     loadExtensions: ['.js'],
+    //     directory:
+    //       process.env.NODE_ENV === 'development'
+    //         ? './migrations_projects'
+    //         : './dist/migrations_projects',
+    //   });
 
-      this._tenants.set(project.id, connection);
-    });
+    //   this._tenants.set(project.id, connection);
+    // });
   }
 
   /**
@@ -76,23 +76,22 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    *
    * @param databaseName Database name
    */
-  async createProjectDatabase(id: number, databaseName: string) {
-    await this._connection.raw(`CREATE DATABASE "${databaseName}"`);
-    const tenant = knex({
-      client: 'pg',
-      connection: this._getTenantConfig(databaseName),
-    });
+  async createProjectSchema(schemaName: string) {
+    await this._connection.raw(`CREATE SCHEMA ${schemaName}`);
 
-    await tenant.migrate.latest({
+    this._connection.migrate.up({
+      
+    })
+
+    await this._connection.migrate.latest({
       extension: 'js',
       loadExtensions: ['.js'],
+      schemaName,
       directory:
         process.env.NODE_ENV === 'development'
           ? './migrations_projects'
           : './dist/migrations_projects',
     });
-
-    this._tenants.set(id, tenant);
   }
 
   /**
