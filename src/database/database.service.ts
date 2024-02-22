@@ -11,7 +11,10 @@ import { isEqual } from 'lodash';
 import * as path from 'path';
 import constants from 'src/constants';
 import { Project } from 'src/projects/entities/project.entity';
-import { SchemaMigrationSource } from './migrations.service';
+import {
+  SchemaMigrationSource,
+  executeMigrationsOnSchema,
+} from './migrations.service';
 
 interface Migrations {
   [migrationName: string]: (schemaName: string) => Knex.Migration;
@@ -34,7 +37,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Start the connection with main and tenants databases.
+   * Start the connection with main and apply all migrations.
    */
   async onModuleInit() {
     this._connection = knex({
@@ -44,29 +47,13 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       pool: { min: 0, max: 7 },
     });
 
-    this.logger.log('Connected to database!');
+    const projects: Project[] = await this._connection(
+      constants.database.tables.main.projects,
+    ).select('*');
 
-    // const projects: Project[] = await this._connection(
-    //   constants.database.tables.main.projects,
-    // ).select('*');
-
-    // projects.forEach(async (project) => {
-    //   const connection = knex({
-    //     client: 'pg',
-    //     connection: this._getTenantConfig(project.key),
-    //   });
-
-    //   await connection.migrate.latest({
-    //     extension: 'js',
-    //     loadExtensions: ['.js'],
-    //     directory:
-    //       process.env.NODE_ENV === 'development'
-    //         ? './migrations_projects'
-    //         : './dist/migrations_projects',
-    //   });
-
-    //   this._tenants.set(project.id, connection);
-    // });
+    projects.forEach(async (project) => {
+      await executeMigrationsOnSchema(this._connection, project.physical_name);
+    });
   }
 
   /**
@@ -84,31 +71,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param databaseName Database name
    */
   async createProjectSchema(schemaName: string) {
-    await this._connection.raw(`CREATE SCHEMA IF NOT EXISTS ${schemaName}`);
-
-    const directory = path.join(__dirname, '..', '..', 'migrations_projects');
-    let fileNames: string[];
-
-    try {
-      fileNames = await promises.readdir(directory);
-      fileNames = fileNames.filter((filename) => filename.endsWith('.js'));
-    } catch {
-      return `Could not read directory "${directory}"`;
-    }
-    const migrations: Migrations = {};
-
-    for (const filename of fileNames) {
-      const filePath = `${directory}/${filename}`;
-
-      await import(filePath).then((migration) => {
-        migrations[filename] = migration.default;
-      });
-    }
-
-    await this._connection.migrate.latest({
-      schemaName,
-      migrationSource: new SchemaMigrationSource(schemaName, migrations),
-    });
+    return executeMigrationsOnSchema(this._connection, schemaName);
   }
 
   /**

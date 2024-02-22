@@ -57,6 +57,16 @@ export class ProjectsService {
       const ts = new Date().getTime().toString(16);
       const filename = `${ts}-${logo.originalname}`;
       const path = `logos/${filename}`;
+      const schemaCreated = await this.databaseService.createProjectSchema(
+        createProjectDto.physical_name,
+      );
+
+      if (!schemaCreated) {
+        console.log('schema not created');
+        throw new InternalServerErrorException(
+          'Could not create the project! Retry later...',
+        );
+      }
 
       await this.mediaService.CDNuploadFile(logo, path);
 
@@ -84,8 +94,6 @@ export class ProjectsService {
           project_id: createdProject.id,
           admin_id: adminId,
         });
-
-      this.databaseService.createProjectSchema(createdProject.physical_name);
 
       const payload: any = {
         project_id: createdProject.id,
