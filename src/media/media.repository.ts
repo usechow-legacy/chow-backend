@@ -15,29 +15,38 @@ class Media {
 
 @Injectable()
 export class MediaRepository extends GenericRepository<Media> {
-  getAll(connection: Knex.QueryBuilder): Promise<Media[]> {
-    return connection.from(constants.database.tables.tenant.media);
-  }
-  get(connection: Knex.QueryBuilder, id: string): Promise<Media> {
+  getAll(connection: Knex, project: string): Promise<Media[]> {
     return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.media);
+  }
+  get(connection: Knex, project: string, id: string): Promise<Media> {
+    return connection
+      .withSchema(project)
       .from(constants.database.tables.tenant.media)
       .where({ id })[0];
   }
-  create(connection: Knex.QueryBuilder, item: Media): Promise<Media> {
-    return connection.from(constants.database.tables.tenant.media).insert(item);
+  create(connection: Knex, project: string, item: Media): Promise<Media> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.media)
+      .insert(item);
   }
   update(
-    connection: Knex.QueryBuilder,
+    connection: Knex,
+    project: string,
     id: string,
     item: Media,
   ): Promise<Media> {
     return connection
+      .withSchema(project)
       .from(constants.database.tables.tenant.media)
       .where({ id })
       .update(item);
   }
-  delete(connection: Knex.QueryBuilder, id: string): Promise<Media> {
+  delete(connection: Knex, project: string, id: string): Promise<Media> {
     return connection
+      .withSchema(project)
       .from(constants.database.tables.tenant.media)
       .where({ id })
       .del();

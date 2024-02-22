@@ -4,11 +4,14 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
-import { fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
+import {
+  FieldTypeEnum,
+  fieldTypes,
+  getFieldTypeById,
+} from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import {
@@ -19,6 +22,7 @@ import {
 } from './models.utils';
 import { Knex } from 'knex';
 import { ModelsRepository } from './models.repository';
+import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class ModelsService {
@@ -28,12 +32,18 @@ export class ModelsService {
     return fieldTypes;
   }
 
-  async findAll(connection: Knex.QueryBuilder) {
-    return this.modelsRepository.getAll(connection);
+  async findAll(connection: Knex, project: Project) {
+    return this.modelsRepository.getAll(connection, project.physical_name);
   }
 
-  async findOne(connection: Knex, modelPhysicalName: string) {
-    const [model] = await connection(constants.database.tables.tenant.models)
+  async findOne(
+    connection: Knex.QueryBuilder,
+    project: Project,
+    modelPhysicalName: string,
+  ) {
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
@@ -41,17 +51,18 @@ export class ModelsService {
       throw new NotFoundException(['Model Not Found']);
     }
 
-    const fields = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({ model_id: model.id });
+    const fields = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.model_fields)
+      .where({ model_id: model.id });
 
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
-      if (field.type === 7) {
-        const [relation_field] = await connection(
-          constants.database.tables.tenant.relation_definitions,
-        )
+      if (field.type === FieldTypeEnum.RELATION) {
+        const [relation_field] = await connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.relation_definitions)
           .join(
             constants.database.tables.tenant.model_fields,
             'relation_definitions.relation_label_field_id',
@@ -85,18 +96,18 @@ export class ModelsService {
     );
     if (modelExists) throw new ConflictException(['Model already exists']);
 
-    const [sectionExists] = await connection(
-      constants.database.tables.tenant.sections,
-    )
+    const [sectionExists] = await connection
+      .from(constants.database.tables.tenant.sections)
       .select('*')
       .where({ id: model.sectionId });
 
-    if (!sectionExists)
+    if (!sectionExists) {
       throw new NotFoundException(['Section with provided id not found']);
+    }
 
-    if (sectionExists.section_for !== 'model')
+    if (sectionExists.section_for !== 'model') {
       throw new BadRequestException(["This section wasn't mean for model!"]);
-
+    }
     try {
       let insertedModel;
 
@@ -288,7 +299,9 @@ export class ModelsService {
 
       const [labelMf] = await connection(
         constants.database.tables.tenant.model_fields,
-      ).where({ id: +createFieldDto.relation_label_field_id });
+      ).where({
+        id: +createFieldDto.relation_label_field_id,
+      });
 
       if (!labelMf)
         throw new NotFoundException([

@@ -6,31 +6,38 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ProjectsRepository extends GenericRepository<Project> {
-  getAll(connection: Knex.QueryBuilder): Promise<Project[]> {
-    return connection.from(constants.database.tables.main.projects);
-  }
-  get(connection: Knex.QueryBuilder, id: string): Promise<Project> {
+  getAll(connection: Knex, project: string): Promise<Project[]> {
     return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.projects);
+  }
+  get(connection: Knex, project: string, id: string): Promise<Project> {
+    return connection
+      .withSchema(project)
       .from(constants.database.tables.main.projects)
       .where({ id })[0];
   }
-  create(connection: Knex.QueryBuilder, item: Project): Promise<Project> {
+  create(connection: Knex, project: string, item: Project): Promise<Project> {
     return connection
+      .withSchema(project)
       .from(constants.database.tables.main.projects)
       .insert(item);
   }
   update(
-    connection: Knex.QueryBuilder,
+    connection: Knex,
+    project: string,
     id: string,
     item: Project,
   ): Promise<Project> {
     return connection
+      .withSchema(project)
       .from(constants.database.tables.main.projects)
       .where({ id })
       .update(item);
   }
-  delete(connection: Knex.QueryBuilder, id: string): Promise<Project> {
+  delete(connection: Knex, project: string, id: string): Promise<Project> {
     return connection
+      .withSchema(project)
       .from(constants.database.tables.main.projects)
       .where({ id })
       .del();

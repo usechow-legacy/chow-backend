@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
@@ -13,17 +8,12 @@ import { executeMigrationsOnSchema } from './migrations.service';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(DatabaseService.name);
   private _connection: Knex;
 
   constructor(private readonly configService: ConfigService) {}
 
   get connection(): Knex {
     return this._connection;
-  }
-
-  getSchmea(schemaName: string): Knex.QueryBuilder {
-    return this._connection.withSchema(schemaName);
   }
 
   /**

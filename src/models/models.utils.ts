@@ -15,9 +15,8 @@ export const checkIfModelExists: (
   connection: Knex,
   modelPhysicalName: string,
 ) => Promise<boolean> = async (connection, modelPhysicalName) => {
-  const [alreadyExists] = await connection(
-    constants.database.tables.tenant.models,
-  )
+  const [alreadyExists] = await connection
+    .from(constants.database.tables.tenant.models)
     .select('*')
     .where({ physical_name: modelPhysicalName });
 

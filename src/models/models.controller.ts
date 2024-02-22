@@ -41,90 +41,87 @@ export class ModelsController {
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(
     @ConnectionDecorator()
-    { connection }: ConnectionDecoratorType,
+    { connection, project }: ConnectionDecoratorType,
   ) {
-    return this.modelService.findAll(connection);
+    return this.modelService.findAll(connection, project);
   }
 
-  @Get(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-  ) {
-    return this.modelService.findOne(connection, modelPhysicalName);
-  }
+  // @Get(':physicalName')
+  // @UseGuards(AtGuard)
+  // @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  // findOne(@Param('physicalName') modelPhysicalName: string) {
+  //   return this.modelService.findOne(modelPhysicalName);
+  // }
 
-  @Post()
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@ConnectionDecorator() connection: Knex, @Body() dto: CreateModelDto) {
-    const model = Model.fromJson(dto as any);
+  // @Post()
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Update, subject: Project })
+  // create(@ConnectionDecorator() connection: Knex, @Body() dto: CreateModelDto) {
+  //   const model = Model.fromJson(dto as any);
 
-    return this.modelService.create(connection, model);
-  }
+  //   return this.modelService.create(connection, model);
+  // }
 
-  @Post('fields')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(
-    @ConnectionDecorator() connection: Knex,
-    @Body() dto: CreateFieldDto,
-  ) {
-    return this.modelService.createField(connection, dto);
-  }
+  // @Post('fields')
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Update, subject: Project })
+  // createField(
+  //   @ConnectionDecorator() connection: Knex,
+  //   @Body() dto: CreateFieldDto,
+  // ) {
+  //   return this.modelService.createField(connection, dto);
+  // }
 
-  @Patch(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  update(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-    @Body() dto: UpdateModelDto,
-  ) {
-    return this.modelService.update(connection, modelPhysicalName, dto);
-  }
+  // @Patch(':physicalName')
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Update, subject: Project })
+  // update(
+  //   @ConnectionDecorator() connection: Knex,
+  //   @Param('physicalName') modelPhysicalName: string,
+  //   @Body() dto: UpdateModelDto,
+  // ) {
+  //   return this.modelService.update(connection, modelPhysicalName, dto);
+  // }
 
-  @Patch(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  updateField(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-    @Param('fieldPhysicalName') fieldPhysicalName: string,
-    @Body() dto: UpdateFieldDto,
-  ) {
-    return this.modelService.updateField(
-      connection,
-      modelPhysicalName,
-      fieldPhysicalName,
-      dto,
-    );
-  }
+  // @Patch(':physicalName/fields/:fieldPhysicalName')
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Update, subject: Project })
+  // updateField(
+  //   @ConnectionDecorator() connection: Knex,
+  //   @Param('physicalName') modelPhysicalName: string,
+  //   @Param('fieldPhysicalName') fieldPhysicalName: string,
+  //   @Body() dto: UpdateFieldDto,
+  // ) {
+  //   return this.modelService.updateField(
+  //     connection,
+  //     modelPhysicalName,
+  //     fieldPhysicalName,
+  //     dto,
+  //   );
+  // }
 
-  @Delete(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-  ) {
-    return this.modelService.remove(connection, modelPhysicalName);
-  }
+  // @Delete(':physicalName')
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Update, subject: Project })
+  // remove(
+  //   @ConnectionDecorator() connection: Knex,
+  //   @Param('physicalName') modelPhysicalName: string,
+  // ) {
+  //   return this.modelService.remove(connection, modelPhysicalName);
+  // }
 
-  @Delete(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Delete, subject: Project })
-  removeField(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-    @Param('fieldPhysicalName') fieldPhysicalName: string,
-  ) {
-    return this.modelService.removeField(
-      connection,
-      modelPhysicalName,
-      fieldPhysicalName,
-    );
-  }
+  // @Delete(':physicalName/fields/:fieldPhysicalName')
+  // @UseGuards(AtGuard, ConnectionGuard)
+  // @CheckAbilities({ action: Action.Delete, subject: Project })
+  // removeField(
+  //   @ConnectionDecorator() connection: Knex,
+  //   @Param('physicalName') modelPhysicalName: string,
+  //   @Param('fieldPhysicalName') fieldPhysicalName: string,
+  // ) {
+  //   return this.modelService.removeField(
+  //     connection,
+  //     modelPhysicalName,
+  //     fieldPhysicalName,
+  //   );
+  // }
 }
