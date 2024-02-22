@@ -396,7 +396,7 @@ export class ModelsService {
       await connection.transaction(async (trx) => {
         [createdField] = await trx
           .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.model_fields)
+          .into(constants.database.tables.tenant.model_fields)
           .insert(modelFieldRecord)
           .returning('*');
 
@@ -512,12 +512,26 @@ export class ModelsService {
     try {
       let deletedField;
       await connection.transaction(async (trx) => {
+        console.log({
+          SQL: trx
+            .withSchema(project.physical_name)
+            .from(constants.database.tables.tenant.model_fields)
+            .select('model_fields.*', 'relation_definitions.id AS has_rel')
+            .leftJoin(
+              constants.database.tables.tenant.relation_definitions,
+              'relation_definitions.relation_label_field_id',
+              'model_fields.id',
+            )
+            .where({ physical_name: fieldPhysicalName })
+            .toSQL(),
+        });
+
         const [modelFieldData] = await trx
           .withSchema(project.physical_name)
           .from(constants.database.tables.tenant.model_fields)
           .select('model_fields.*', 'relation_definitions.id AS has_rel')
           .leftJoin(
-            `${project.physical_name}.${constants.database.tables.tenant.relation_definitions}`,
+            constants.database.tables.tenant.relation_definitions,
             'relation_definitions.relation_label_field_id',
             'model_fields.id',
           )

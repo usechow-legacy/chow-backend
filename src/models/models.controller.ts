@@ -52,7 +52,6 @@ export class ModelsController {
     @Param('physicalName') modelPhysicalName: string,
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
   ) {
-    console.log({ project });
     return this.modelService.findOne(connection, project, modelPhysicalName);
   }
 
