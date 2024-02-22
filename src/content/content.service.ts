@@ -219,7 +219,7 @@ export class ContentService {
         // Loop through the array of media ids and get the media
         requestedContent[field.physical_name] = await Promise.all(
           requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(connection, id);
+            return this.mediaService.findOne(connection, {} as any, id);
           }),
         );
       }
@@ -714,7 +714,11 @@ export class ContentService {
               } else {
                 updatedContent[field.physicalName] = await Promise.all(
                   updatedContent[field.physicalName].map(async (id: number) => {
-                    return await this.mediaService.findOne(connection, id);
+                    return await this.mediaService.findOne(
+                      connection,
+                      {} as any,
+                      id,
+                    );
                   }),
                 );
               }

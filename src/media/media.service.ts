@@ -25,6 +25,7 @@ import constants from 'src/constants';
 import { Knex } from 'knex';
 import { v4 } from 'uuid';
 import { lookup } from 'mime-types';
+import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class MediaService {
@@ -47,18 +48,16 @@ export class MediaService {
     });
   }
 
-  async findAll(connection: Knex) {
-    const projectKey = connection.client.config.connection.database;
-
-    const mediaCollection = await connection(
-      constants.database.tables.tenant.media,
-    );
+  async findAll(connection: Knex, project: Project) {
+    const mediaCollection = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.media);
 
     const promises = mediaCollection.map(async (media) => {
       const presignedUrl = await this.getPresignedUrl(
         new GetObjectCommand({
           Bucket: this.configService.get<string>('spaces.bucket'),
-          Key: `projects/${projectKey}/media/${media.resource_name}`,
+          Key: `projects/${project.physical_name}/media/${media.resource_name}`,
         }),
       );
       return { ...media, url: presignedUrl };
@@ -67,13 +66,13 @@ export class MediaService {
     return Promise.all(promises);
   }
 
-  async findOne(connection: Knex, mediaId: number) {
+  async findOne(connection: Knex, project: Project, mediaId: number) {
     if (!mediaId)
       throw new BadRequestException(['media id must be present in the param']);
 
-    const projectKey = connection.client.config.connection.database;
-
-    const [media] = await connection(constants.database.tables.tenant.media)
+    const [media] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
@@ -84,23 +83,29 @@ export class MediaService {
     const presignedUrl = await this.getPresignedUrl(
       new GetObjectCommand({
         Bucket: this.configService.get<string>('spaces.bucket'),
-        Key: `projects/${projectKey}/media/${media.resource_name}`,
+        Key: `projects/${project.physical_name}/media/${media.resource_name}`,
       }),
     );
 
     return { ...media, url: presignedUrl };
   }
 
-  async create(connection: Knex, createMediaDto: CreateMediaDto) {
+  async create(
+    connection: Knex,
+    project: Project,
+    createMediaDto: CreateMediaDto,
+  ) {
     const resourceName = this._generateFileKey(createMediaDto.filename);
 
     try {
-      const [mediaTypeMatched] = await this.databaseService
-        .connection(constants.database.tables.main.media_types)
+      const [mediaTypeMatched] = await connection
+        .from(constants.database.tables.main.media_types)
         .select('*')
         .where({ mimetype: lookup(createMediaDto.filename) });
 
-      const [media] = await connection(constants.database.tables.tenant.media)
+      const [media] = await connection
+        .withSchema(project.physical_name)
+        .into(constants.database.tables.tenant.media)
         .insert({
           name: createMediaDto.name,
           resource_name: resourceName,
@@ -112,7 +117,7 @@ export class MediaService {
       const url = await this.getPresignedUrl(
         new PutObjectCommand({
           Bucket: this.configService.get<string>('spaces.bucket'),
-          Key: `projects/${connection.client.config.connection.database}/media/${resourceName}`,
+          Key: `projects/${project.physical_name}/media/${resourceName}`,
           ACL: 'public-read',
         }),
       );
@@ -129,12 +134,13 @@ export class MediaService {
 
   async update(
     connection: Knex,
+    project: Project,
     mediaId: number,
     updateMediaDto: UpdateMediaDto,
   ) {
-    const projectKey = connection.client.config.connection.database;
-
-    const [media] = await connection(constants.database.tables.tenant.media)
+    const [media] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.media)
       .select('*')
       .where({
         id: mediaId,
@@ -147,7 +153,9 @@ export class MediaService {
 
     let mediaUpdated;
     try {
-      [mediaUpdated] = await connection(constants.database.tables.tenant.media)
+      [mediaUpdated] = await connection
+        .withSchema(project.physical_name)
+        .into(constants.database.tables.tenant.media)
         .update({
           name: updateMediaDto.name ? updateMediaDto.name : undefined,
           description: updateMediaDto.description
@@ -161,7 +169,7 @@ export class MediaService {
       throw new InternalServerErrorException();
     }
 
-    const resourcePath = `projects/${projectKey}/media/${mediaUpdated.resource_name}`;
+    const resourcePath = `projects/${project.physical_name}/media/${mediaUpdated.resource_name}`;
 
     return {
       ...mediaUpdated,
@@ -169,29 +177,33 @@ export class MediaService {
     };
   }
 
-  async remove(connection: Knex, mediaId: number) {
-    const [media] = await connection(
-      constants.database.tables.tenant.media,
-    ).where({
-      id: mediaId,
-    });
+  async remove(connection: Knex, project: Project, mediaId: number) {
+    const [media] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.media)
+      .where({
+        id: mediaId,
+      });
 
-    if (!media) throw new NotFoundException(['media to be deleted not found']);
-
-    const projectKey = connection.client.config.connection.database;
-
-    const resourcePath = `projects/${projectKey}/media/${media.resource_name}`;
+    if (!media) {
+      throw new NotFoundException(['media to be deleted not found']);
+    }
 
     try {
+      const resourcePath = `projects/${project.physical_name}/media/${media.resource_name}`;
       await this.CDNremoveFile(resourcePath);
     } catch (error) {
       console.log(error);
       throw error;
     }
 
-    await connection(constants.database.tables.tenant.media).del().where({
-      id: mediaId,
-    });
+    await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.media)
+      .del()
+      .where({
+        id: mediaId,
+      });
   }
 
   /**
