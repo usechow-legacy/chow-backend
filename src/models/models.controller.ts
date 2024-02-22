@@ -46,12 +46,13 @@ export class ModelsController {
   }
 
   @Get(':physicalName')
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(
     @Param('physicalName') modelPhysicalName: string,
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
   ) {
+    console.log({ project });
     return this.modelService.findOne(connection, project, modelPhysicalName);
   }
 
