@@ -7,12 +7,6 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class ModelsRepository extends GenericRepository<Model> {
   getAll(connection: Knex, project: string): Promise<Model[]> {
-    console.log(
-      connection
-        .withSchema(project)
-        .from(constants.database.tables.tenant.models)
-        .toSQL(),
-    );
     return connection
       .withSchema(project)
       .from(constants.database.tables.tenant.models);
