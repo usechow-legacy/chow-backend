@@ -5,10 +5,17 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { promises } from 'fs';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
+import * as path from 'path';
 import constants from 'src/constants';
 import { Project } from 'src/projects/entities/project.entity';
+import { SchemaMigrationSource } from './migrations.service';
+
+interface Migrations {
+  [migrationName: string]: (schemaName: string) => Knex.Migration;
+}
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -77,20 +84,30 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param databaseName Database name
    */
   async createProjectSchema(schemaName: string) {
-    await this._connection.raw(`CREATE SCHEMA ${schemaName}`);
+    await this._connection.raw(`CREATE SCHEMA IF NOT EXISTS ${schemaName}`);
 
-    this._connection.migrate.up({
-      
-    })
+    const directory = path.join(__dirname, '..', '..', 'migrations_projects');
+    let fileNames: string[];
+
+    try {
+      fileNames = await promises.readdir(directory);
+      fileNames = fileNames.filter((filename) => filename.endsWith('.js'));
+    } catch {
+      return `Could not read directory "${directory}"`;
+    }
+    const migrations: Migrations = {};
+
+    for (const filename of fileNames) {
+      const filePath = `${directory}/${filename}`;
+
+      await import(filePath).then((migration) => {
+        migrations[filename] = migration.default;
+      });
+    }
 
     await this._connection.migrate.latest({
-      extension: 'js',
-      loadExtensions: ['.js'],
       schemaName,
-      directory:
-        process.env.NODE_ENV === 'development'
-          ? './migrations_projects'
-          : './dist/migrations_projects',
+      migrationSource: new SchemaMigrationSource(schemaName, migrations),
     });
   }
 

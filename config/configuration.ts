@@ -33,7 +33,4 @@ export default () => ({
       secret: process.env.SPACES_SECRET_KEY,
     },
   },
-  keys: {
-    newRelic: process.env.NEW_RELIC_LICENCE_KEY,
-  },
 });
