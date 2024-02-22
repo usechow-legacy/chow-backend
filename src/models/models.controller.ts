@@ -5,7 +5,6 @@ import {
   Body,
   Patch,
   Param,
-  Headers,
   Delete,
   UseGuards,
 } from '@nestjs/common';
@@ -22,7 +21,10 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import {
+  ConnectionDecorator,
+  ConnectionDecoratorType,
+} from 'src/utils/connection.decorator';
 import { Knex } from 'knex';
 
 @Controller('models')
@@ -37,7 +39,10 @@ export class ModelsController {
   @Get()
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@ConnectionDecorator() connection: Knex) {
+  findAll(
+    @ConnectionDecorator()
+    { connection }: ConnectionDecoratorType,
+  ) {
     return this.modelService.findAll(connection);
   }
 
@@ -60,30 +65,6 @@ export class ModelsController {
     return this.modelService.create(connection, model);
   }
 
-  /*
-    Default request body:
-    {
-      "logical_name": "Titolo",
-      "physical_name": "titolo",
-      "description": "Titolo dell'articolo",
-      "type_id": 1,
-      "required": true,
-      "model_id": 1
-    }
-
-    Relation (type 6) request body:
-    {
-      "logical_name": "Autore",
-      "physical_name": "autore",
-      "description": "Autore dell'articolo",
-      "type_id": 6,
-      "relation_model_id": 2,
-      "required": true,
-      "model_id": 1
-    }
-
-    'relation_model_id': reference of the target model
-  */
   @Post('fields')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })

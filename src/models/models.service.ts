@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
@@ -27,10 +28,8 @@ export class ModelsService {
     return fieldTypes;
   }
 
-  async findAll(connection: Knex) {
-    const models = await this.modelsRepository.getAll(connection);
-
-    return models;
+  async findAll(connection: Knex.QueryBuilder) {
+    return this.modelsRepository.getAll(connection);
   }
 
   async findOne(connection: Knex, modelPhysicalName: string) {

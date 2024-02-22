@@ -6,24 +6,32 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ApiKeysRepository extends GenericRepository<APIKey> {
-  getAll(connection: Knex): Promise<APIKey[]> {
-    return connection(constants.database.tables.main.api_keys);
+  getAll(connection: Knex.QueryBuilder): Promise<APIKey[]> {
+    return connection.from(constants.database.tables.main.api_keys);
   }
-  get(connection: Knex, id: string): Promise<APIKey> {
-    return connection(constants.database.tables.main.api_keys).where({
+  get(connection: Knex.QueryBuilder, id: string): Promise<APIKey> {
+    return connection.from(constants.database.tables.main.api_keys).where({
       id,
     })[0];
   }
-  create(connection: Knex, item: APIKey): Promise<APIKey> {
-    return connection(constants.database.tables.main.api_keys).insert(item);
+  create(connection: Knex.QueryBuilder, item: APIKey): Promise<APIKey> {
+    return connection
+      .from(constants.database.tables.main.api_keys)
+      .insert(item);
   }
-  update(connection: Knex, id: string, item: APIKey): Promise<APIKey> {
-    return connection(constants.database.tables.main.api_keys)
+  update(
+    connection: Knex.QueryBuilder,
+    id: string,
+    item: APIKey,
+  ): Promise<APIKey> {
+    return connection
+      .from(constants.database.tables.main.api_keys)
       .where({ id })
       .update(item);
   }
-  delete(connection: Knex, id: string): Promise<APIKey> {
-    return connection(constants.database.tables.main.api_keys)
+  delete(connection: Knex.QueryBuilder, id: string): Promise<APIKey> {
+    return connection
+      .from(constants.database.tables.main.api_keys)
       .where({ id })
       .del();
   }

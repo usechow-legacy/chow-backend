@@ -5,26 +5,16 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { promises } from 'fs';
 import knex, { Knex } from 'knex';
 import { isEqual } from 'lodash';
-import * as path from 'path';
 import constants from 'src/constants';
 import { Project } from 'src/projects/entities/project.entity';
-import {
-  SchemaMigrationSource,
-  executeMigrationsOnSchema,
-} from './migrations.service';
-
-interface Migrations {
-  [migrationName: string]: (schemaName: string) => Knex.Migration;
-}
+import { executeMigrationsOnSchema } from './migrations.service';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
   private _connection: Knex;
-  private _tenants = new Map<number, Knex>();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -32,8 +22,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return this._connection;
   }
 
-  getTenant(id: number): Knex {
-    return this._tenants.get(id);
+  getSchmea(schemaName: string): Knex.QueryBuilder {
+    return this._connection.withSchema(schemaName);
   }
 
   /**
@@ -51,6 +41,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       constants.database.tables.main.projects,
     ).select('*');
 
+    // TODO: gestire il risultato di executeMigrationsOnSchema in caso di false (errore durante la migrazione)
     projects.forEach(async (project) => {
       await executeMigrationsOnSchema(this._connection, project.physical_name);
     });
@@ -61,8 +52,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    */
   onModuleDestroy() {
     this._connection.destroy();
-    this._tenants.forEach((tenant) => tenant.destroy());
-    this._tenants.clear();
   }
 
   /**
@@ -87,9 +76,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     if (!project) return false;
 
     try {
-      this.getTenant(id).destroy();
-      this._tenants.delete(id);
-      await this._connection.raw(`DROP DATABASE "${project.key}"`);
+      await this._connection.raw(
+        `DROP SCHEMA IF EXISTS ${project.physical_name}`,
+      );
     } catch (err) {
       return false;
     }
@@ -116,33 +105,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       this.configService.get<string>('database.password');
     connectionConfig['database'] =
       this.configService.get<string>('database.name');
-
-    if (
-      isEqual(this.configService.get<string>('env'), 'production') ||
-      isEqual(this.configService.get<string>('env'), 'staging')
-    ) {
-      connectionConfig['ssl'] = {
-        ca: this.configService.get<string>('database.certificate'),
-      };
-    }
-
-    return connectionConfig;
-  };
-
-  /**
-   * Returns the tenant connection config.
-   *
-   * @param databaseName Tenant database name.
-   * @returns Tenant database configuration.
-   */
-  _getTenantConfig = (databaseName: string): any => {
-    const connectionConfig = {};
-
-    connectionConfig['host'] = this.configService.get<string>('database.host');
-    connectionConfig['user'] = this.configService.get<string>('database.user');
-    connectionConfig['password'] =
-      this.configService.get<string>('database.password');
-    connectionConfig['database'] = databaseName;
 
     if (
       isEqual(this.configService.get<string>('env'), 'production') ||
