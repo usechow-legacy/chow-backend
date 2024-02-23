@@ -5,7 +5,6 @@ import {
   Body,
   Patch,
   Param,
-  Headers,
   Delete,
   UseGuards,
 } from '@nestjs/common';
@@ -22,8 +21,10 @@ import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator } from 'src/utils/connection.decorator';
-import { Knex } from 'knex';
+import {
+  ConnectionDecorator,
+  ConnectionDecoratorType,
+} from 'src/utils/connection.decorator';
 
 @Controller('models')
 export class ModelsController {
@@ -37,85 +38,73 @@ export class ModelsController {
   @Get()
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@ConnectionDecorator() connection: Knex) {
-    return this.modelService.findAll(connection);
+  findAll(
+    @ConnectionDecorator()
+    { connection, project }: ConnectionDecoratorType,
+  ) {
+    return this.modelService.findAll(connection, project);
   }
 
   @Get(':physicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(
-    @ConnectionDecorator() connection: Knex,
     @Param('physicalName') modelPhysicalName: string,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
   ) {
-    return this.modelService.findOne(connection, modelPhysicalName);
+    return this.modelService.findOne(connection, project, modelPhysicalName);
   }
 
   @Post()
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@ConnectionDecorator() connection: Knex, @Body() dto: CreateModelDto) {
+  create(
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @Body() dto: CreateModelDto,
+  ) {
     const model = Model.fromJson(dto as any);
 
-    return this.modelService.create(connection, model);
+    return this.modelService.create(connection, project, model);
   }
 
-  /*
-    Default request body:
-    {
-      "logical_name": "Titolo",
-      "physical_name": "titolo",
-      "description": "Titolo dell'articolo",
-      "type_id": 1,
-      "required": true,
-      "model_id": 1
-    }
-
-    Relation (type 6) request body:
-    {
-      "logical_name": "Autore",
-      "physical_name": "autore",
-      "description": "Autore dell'articolo",
-      "type_id": 6,
-      "relation_model_id": 2,
-      "required": true,
-      "model_id": 1
-    }
-
-    'relation_model_id': reference of the target model
-  */
   @Post('fields')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   createField(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() dto: CreateFieldDto,
   ) {
-    return this.modelService.createField(connection, dto);
+    return this.modelService.createField(connection, project, dto);
   }
 
   @Patch(':physicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Body() dto: UpdateModelDto,
   ) {
-    return this.modelService.update(connection, modelPhysicalName, dto);
+    return this.modelService.update(
+      connection,
+      project,
+      modelPhysicalName,
+      dto,
+    );
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   updateField(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @Body() dto: UpdateFieldDto,
   ) {
     return this.modelService.updateField(
       connection,
+      project,
       modelPhysicalName,
       fieldPhysicalName,
       dto,
@@ -126,22 +115,23 @@ export class ModelsController {
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   remove(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
   ) {
-    return this.modelService.remove(connection, modelPhysicalName);
+    return this.modelService.remove(connection, project, modelPhysicalName);
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
     return this.modelService.removeField(
       connection,
+      project,
       modelPhysicalName,
       fieldPhysicalName,
     );

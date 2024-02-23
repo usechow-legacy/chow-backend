@@ -12,36 +12,40 @@ import {
 } from './entities';
 
 export const checkIfModelExists: (
-  connection: Knex,
+  connection: Knex.QueryBuilder,
   modelPhysicalName: string,
 ) => Promise<boolean> = async (connection, modelPhysicalName) => {
-  const [alreadyExists] = await connection(
-    constants.database.tables.tenant.models,
-  )
+  const [alreadyExists] = await connection
+    .from(constants.database.tables.tenant.models)
     .select('*')
     .where({ physical_name: modelPhysicalName });
 
   return alreadyExists ? true : false;
 };
 
-export const createModelTable = async (connection: Knex, model: ModelType) => {
+export const createModelTable = async (
+  connection: Knex,
+  project: string,
+  model: ModelType,
+) => {
   try {
-    await connection.schema.createTable(`m_${model.physicalName}`, (table) => {
-      table.increments('id');
-      table.timestamps(false, true);
-    });
+    await connection.schema
+      .withSchema(project)
+      .createTable(`m_${model.physicalName}`, (table) => {
+        table.increments('id');
+        table.timestamps(false, true);
+      });
   } catch (error) {
     throw new Error("Error creating model's table");
   }
 };
 
 export const insertModel: (
-  connection: Knex,
+  connection: Knex.QueryBuilder,
   model: ModelType,
 ) => Promise<Model> = async (connection, model) => {
-  const [inserted]: ModelJsonType[] = await connection(
-    constants.database.tables.tenant.models,
-  )
+  const [inserted]: ModelJsonType[] = await connection
+    .from(constants.database.tables.tenant.models)
     .insert({
       logical_name: model.logicalName,
       physical_name: model.physicalName,
@@ -103,11 +107,12 @@ export const insertField: (
 
 export const removeFieldsRelations: (
   connection: Knex,
+  project: string,
   fieldIds: number[],
-) => Promise<object> = async (connection, fieldIds) => {
-  const deletedRows = await connection(
-    constants.database.tables.tenant.relation_definitions,
-  )
+) => Promise<object> = async (connection, project, fieldIds) => {
+  const deletedRows = await connection
+    .withSchema(project)
+    .from(constants.database.tables.tenant.relation_definitions)
     .del()
     .where({
       relation_for: 'model',

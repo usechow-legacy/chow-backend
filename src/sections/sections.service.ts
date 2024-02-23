@@ -8,27 +8,27 @@ import {
 import constants from '../constants';
 import { CreateSectionDto } from './dto';
 import { Knex } from 'knex';
+import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class SectionsService {
-  constructor() {}
-
-  async findAll(connection: Knex, type?: string) {
+  async findAll(connection: Knex, project: Project, type?: string) {
     try {
-      const sections = await connection(
-        constants.database.tables.tenant.sections,
-      ).modify((queryBuilder) => {
-        if (type) {
-          queryBuilder.where({ section_for: type });
-        }
-      });
+      const sections = await connection
+        .withSchema(project.physical_name)
+        .from(constants.database.tables.tenant.sections)
+        .modify((queryBuilder) => {
+          if (type) {
+            queryBuilder.where({ section_for: type });
+          }
+        });
 
       const map = new Map();
 
       if (!type || type === 'model') {
-        const models = await connection(
-          constants.database.tables.tenant.models,
-        );
+        const models = await connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.models);
         models.forEach(
           (model) =>
             (map[model.section_id] = map[model.section_id]
@@ -38,7 +38,9 @@ export class SectionsService {
       }
 
       if (!type || type === 'page') {
-        const pages = await connection(constants.database.tables.tenant.pages);
+        const pages = await connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.pages);
         pages.forEach(
           (page) =>
             (map[page.section_id] = map[page.section_id]
@@ -59,16 +61,20 @@ export class SectionsService {
     }
   }
 
-  async create(connection: Knex, createSectionDto: CreateSectionDto) {
+  async create(
+    connection: Knex,
+    project: Project,
+    createSectionDto: CreateSectionDto,
+  ) {
     if (
       createSectionDto.section_for !== 'model' &&
       createSectionDto.section_for !== 'page'
     )
       throw new BadRequestException(["section_for must be 'model' or 'page'"]);
 
-    const [section] = await connection(
-      constants.database.tables.tenant.sections,
-    )
+    const [section] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.sections)
       .select('*')
       .where({
         physical_name: createSectionDto.physical_name,
@@ -80,9 +86,9 @@ export class SectionsService {
       ]);
 
     try {
-      const [insertedSection] = await connection(
-        constants.database.tables.tenant.sections,
-      )
+      const [insertedSection] = await connection
+        .withSchema(project.physical_name)
+        .into(constants.database.tables.tenant.sections)
         .insert(createSectionDto)
         .returning('*');
 
@@ -94,10 +100,10 @@ export class SectionsService {
     }
   }
 
-  async remove(connection: Knex, sectionId: number) {
-    const [sectionExists] = await connection(
-      constants.database.tables.tenant.sections,
-    )
+  async remove(connection: Knex, project: Project, sectionId: number) {
+    const [sectionExists] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.sections)
       .select('*')
       .where({ id: sectionId });
 
@@ -106,14 +112,18 @@ export class SectionsService {
     try {
       let deletedSection;
 
+      console.log(connection.from);
+
       await connection.transaction(async (trx) => {
-        const childModelsList = await trx(
-          constants.database.tables.tenant.models,
-        )
+        const childModelsList = await trx
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.models)
           .select('*')
           .where({ section_id: sectionId });
 
-        await trx(constants.database.tables.tenant.model_fields)
+        await trx
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.model_fields)
           .delete()
           .whereIn(
             'model_id',
@@ -133,7 +143,9 @@ export class SectionsService {
 
         await trx.raw(dropTablesQuery);
 
-        deletedSection = await trx(constants.database.tables.tenant.sections)
+        deletedSection = await trx
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.sections)
           .where({
             id: sectionId,
           })

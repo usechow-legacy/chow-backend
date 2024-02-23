@@ -6,7 +6,6 @@ import {
   Body,
   Param,
   UseInterceptors,
-  UploadedFile,
   Delete,
   UseGuards,
   HttpCode,
@@ -17,8 +16,10 @@ import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { MediaService } from './media.service';
 import { ApiKeyGuard } from 'src/settings/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator } from 'src/utils/connection.decorator';
-import { Knex } from 'knex';
+import {
+  ConnectionDecorator,
+  ConnectionDecoratorType,
+} from 'src/utils/connection.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('media')
@@ -29,46 +30,53 @@ export class MediaController {
 
   @Get()
   @UseGuards(ApiKeyGuard, ConnectionGuard)
-  findAll(@ConnectionDecorator() connection: Knex) {
-    return this.mediaService.findAll(connection);
+  findAll(
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+  ) {
+    return this.mediaService.findAll(connection, project);
   }
 
   @Get(':id')
   @UseGuards(ApiKeyGuard, ConnectionGuard)
   findOne(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.findOne(connection, +mediaId);
+    return this.mediaService.findOne(connection, project, +mediaId);
   }
 
   @Post()
   @UseGuards(ApiKeyGuard, ConnectionGuard)
   @UseInterceptors(FileInterceptor('file'))
   create(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() mediaDto: CreateMediaDto,
   ) {
-    return this.mediaService.create(connection, mediaDto);
+    return this.mediaService.create(connection, project, mediaDto);
   }
 
   @Patch(':id')
   @UseGuards(ApiKeyGuard, ConnectionGuard)
   update(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('id') mediaId: number,
     @Body() updateMediaDto: UpdateMediaDto,
   ) {
-    return this.mediaService.update(connection, +mediaId, updateMediaDto);
+    return this.mediaService.update(
+      connection,
+      project,
+      +mediaId,
+      updateMediaDto,
+    );
   }
 
   @Delete(':id')
   @UseGuards(ApiKeyGuard, ConnectionGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('id') mediaId: number,
   ) {
-    return this.mediaService.remove(connection, +mediaId);
+    return this.mediaService.remove(connection, project, +mediaId);
   }
 }

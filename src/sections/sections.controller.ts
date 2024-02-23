@@ -8,10 +8,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Knex } from 'knex';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import {
+  ConnectionDecorator,
+  ConnectionDecoratorType,
+} from 'src/utils/connection.decorator';
 import { CreateSectionDto } from './dto/index';
 import { SectionsService } from './sections.service';
 
@@ -22,27 +24,30 @@ export class SectionsController {
   @Get()
   @UseGuards(AtGuard, ConnectionGuard)
   findAll(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator()
+    { connection, project }: ConnectionDecoratorType,
     @Query() query: { type?: string },
   ) {
-    return this.sectionService.findAll(connection, query.type);
+    return this.sectionService.findAll(connection, project, query.type);
   }
 
   @Post()
   @UseGuards(AtGuard, ConnectionGuard)
   create(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator()
+    { connection, project }: ConnectionDecoratorType,
     @Body() createSectionDto: CreateSectionDto,
   ) {
-    return this.sectionService.create(connection, createSectionDto);
+    return this.sectionService.create(connection, project, createSectionDto);
   }
 
   @Delete(':sectionId')
   @UseGuards(AtGuard, ConnectionGuard)
   remove(
-    @ConnectionDecorator() connection: Knex,
+    @ConnectionDecorator()
+    { connection, project }: ConnectionDecoratorType,
     @Param('sectionId') sectionId: number,
   ) {
-    return this.sectionService.remove(connection, sectionId);
+    return this.sectionService.remove(connection, project, sectionId);
   }
 }
