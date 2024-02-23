@@ -32,10 +32,7 @@ export class MediaService {
   private readonly logger = new Logger(MediaService.name);
   private s3: S3Client;
 
-  constructor(
-    private readonly databaseService: DatabaseService,
-    private configService: ConfigService,
-  ) {
+  constructor(private configService: ConfigService) {
     this.s3 = new S3Client({
       endpoint: `https://${this.configService.get<string>(
         'spaces.region',

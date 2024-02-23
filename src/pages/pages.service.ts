@@ -479,7 +479,11 @@ export class PagesService {
 
     if (fieldChanges['content']) {
       if (field.type === 6) {
-        await validateMediaFieldIds(connection, field, fieldChanges['content']);
+        await validateMediaFieldIds(
+          connection.withSchema(''),
+          field,
+          fieldChanges['content'],
+        );
 
         fieldChanges['content'] = fieldChanges['content'].join(',');
       }

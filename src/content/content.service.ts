@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import constants from 'src/constants';
@@ -19,6 +18,7 @@ import { ConfigService } from '@nestjs/config';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
 import { isArray, pickBy } from 'lodash';
+import { Project } from 'src/projects/entities';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -27,8 +27,6 @@ type DataToAddType = {
 
 @Injectable()
 export class ContentService {
-  private readonly logger = new Logger(ContentService.name);
-
   constructor(
     private mediaService: MediaService,
     private configService: ConfigService,
@@ -36,12 +34,13 @@ export class ContentService {
 
   async findAllByRelationId(
     connection: Knex,
+    project: Project,
     modelFieldId: number,
     pagination: { skip: number; limit: number },
   ) {
-    const [model] = await connection(
-      constants.database.tables.tenant.relation_definitions,
-    )
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.relation_definitions)
       .select('models.id')
       .where({
         field_id: modelFieldId,
@@ -57,35 +56,40 @@ export class ContentService {
         'model-field id provided not found in relations',
       ]);
 
-    return this.findAll(connection, model.id, pagination);
+    return this.findAll(connection, project, model.id, pagination);
   }
 
   async findAll(
     connection: Knex,
+    project: Project,
     modelId: number,
     pagination: { skip: number; limit: number },
   ) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
+      .where({
+        id: modelId,
+      });
 
     if (!model) throw new NotFoundException(['model not found']);
 
     // Get all fields of this model
-    const modelFields = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: modelId,
-    });
+    const modelFields = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.model_fields)
+      .where({
+        model_id: modelId,
+      });
     ////////////////////////////////
 
     // Get all contents of the model and do changes if needed
-    let contents = await connection(`m_${model.physical_name}`)
+    let contents = await connection
+      .withSchema(project.physical_name)
+      .from(`m_${model.physical_name}`)
       .select('*')
       .offset(pagination.limit * pagination.skip)
       .limit(pagination.limit);
@@ -94,9 +98,9 @@ export class ContentService {
       // If this field contains a relation (type 7) get the content linked
       if (field.type === FieldTypeEnum.RELATION) {
         for (const contentRow of contents) {
-          const data = await connection(
-            constants.database.tables.tenant.relation_definitions,
-          )
+          const data = await connection
+            .withSchema(project.physical_name)
+            .from(constants.database.tables.tenant.relation_definitions)
             .select(
               'relations.id_1 as content_id',
               'relations.id_2 as element_id',
@@ -123,9 +127,9 @@ export class ContentService {
             .where('relation_definitions.field_id', field.id);
 
           if (data.length === 0) continue;
-          const relatedElements = await connection(
-            `m_${data[0].model_physical_name}`,
-          )
+          const relatedElements = await connection
+            .withSchema(project.physical_name)
+            .from(`m_${data[0].model_physical_name}`)
             .select('*')
             .whereIn(
               'id',
@@ -148,7 +152,9 @@ export class ContentService {
             if (row[field.physical_name] === null) {
               newRow = { ...newRow, [field.physical_name]: [] };
             } else {
-              const medias = await connection('media')
+              const medias = await connection
+                .withSchema(project.physical_name)
+                .from('media')
                 .select('*')
                 .whereIn('media.id', row[field.physical_name]);
 
@@ -159,7 +165,7 @@ export class ContentService {
                     const url = await this.mediaService.getPresignedUrl(
                       new GetObjectCommand({
                         Bucket: this.configService.get<string>('spaces.bucket'),
-                        Key: `projects/${connection.client.config.connection.database}/media/${media.resource_name}`,
+                        Key: `projects/${project.physical_name}/media/${media.resource_name}`,
                       }),
                     );
 
@@ -183,31 +189,39 @@ export class ContentService {
     }
   }
 
-  async findOne(connection: Knex, modelId: number, contentId: number) {
+  async findOne(
+    connection: Knex,
+    project: Project,
+    modelId: number,
+    contentId: number,
+  ) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
+      .where({
+        id: modelId,
+      });
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const [requestedContent] = await connection(
-      `m_${model.physical_name}`,
-    ).where({
-      id: contentId,
-    });
+    const [requestedContent] = await connection
+      .withSchema(project.physical_name)
+      .from(`m_${model.physical_name}`)
+      .where({
+        id: contentId,
+      });
 
     if (!requestedContent) throw new NotFoundException(['content not found']);
 
-    const modelFields = await connection(
-      constants.database.tables.tenant.model_fields,
-    ).where({
-      model_id: modelId,
-    });
+    const modelFields = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.model_fields)
+      .where({
+        model_id: modelId,
+      });
 
     for (const field of modelFields) {
       if (field.type === FieldTypeEnum.MEDIA) {
@@ -219,15 +233,15 @@ export class ContentService {
         // Loop through the array of media ids and get the media
         requestedContent[field.physical_name] = await Promise.all(
           requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(connection, {} as any, id);
+            return this.mediaService.findOne(connection, project, id);
           }),
         );
       }
 
       if (field.type === FieldTypeEnum.RELATION) {
-        const data = await connection(
-          constants.database.tables.tenant.relation_definitions,
-        )
+        const data = await connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.relation_definitions)
           .select(
             'relations.id_1 as content_id',
             'relations.id_2 as element_id',
@@ -254,9 +268,9 @@ export class ContentService {
           .where('relation_definitions.field_id', field.id);
 
         if (data.length === 0) continue;
-        const relatedElements = await connection(
-          `m_${data[0].model_physical_name}`,
-        )
+        const relatedElements = await connection
+          .withSchema(project.physical_name)
+          .from(`m_${data[0].model_physical_name}`)
           .select('*')
           .whereIn(
             'id',
@@ -275,15 +289,17 @@ export class ContentService {
 
   async create(
     connection: Knex,
+    project: Project,
     modelId: number,
     createContentDto: CreateContentDto,
   ) {
     // Check if model exists
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
+      .where({
+        id: modelId,
+      });
 
     if (!model) {
       throw new NotFoundException(['model not found']);
@@ -291,9 +307,12 @@ export class ContentService {
 
     // Get all fields of this model
     const modelFields = (
-      await connection(constants.database.tables.tenant.model_fields).where({
-        model_id: modelId,
-      })
+      await connection
+        .withSchema(project.physical_name)
+        .from(constants.database.tables.tenant.model_fields)
+        .where({
+          model_id: modelId,
+        })
     ).map((field) => ModelField.fromJson(field));
 
     const dataToAdd: DataToAddType = {};
@@ -329,7 +348,11 @@ export class ContentService {
           }
 
           case FieldTypeEnum.MEDIA: {
-            await validateMediaFieldIds(connection, field, contentData);
+            await validateMediaFieldIds(
+              connection.withSchema(project.physical_name),
+              field,
+              contentData,
+            );
             dataToAdd[field.physicalName] = {
               field,
               physicalName: field.physicalName,
@@ -356,10 +379,12 @@ export class ContentService {
           }
 
           case FieldTypeEnum.RELATION: {
-            const [relation_definition] = await connection<{
-              id: number;
-              field_id: number;
-            }>(constants.database.tables.tenant.relation_definitions)
+            const [relation_definition] = await connection
+              .withSchema(project.physical_name)
+              .from<{
+                id: number;
+                field_id: number;
+              }>(constants.database.tables.tenant.relation_definitions)
               .select(
                 'relation_definitions.*',
                 'models.physical_name as model_physical_name',
@@ -375,9 +400,10 @@ export class ContentService {
 
             dataToAdd[field.physicalName] = await Promise.all(
               (contentData as Array<number>).map(async (value) => {
-                const [exists] = await connection(
-                  `m_${relation_definition.model_physical_name}`,
-                ).where({ id: value });
+                const [exists] = await connection
+                  .withSchema(project.physical_name)
+                  .from(`m_${relation_definition.model_physical_name}`)
+                  .where({ id: value });
                 if (exists) {
                   return {
                     field,
@@ -422,7 +448,9 @@ export class ContentService {
           (key) => (data[key] = dateToAddWithoutRelations[key].value),
         );
 
-        const [insertedContent] = await trx(`m_${model.physical_name}`)
+        const [insertedContent] = await trx
+          .withSchema(project.physical_name)
+          .into(`m_${model.physical_name}`)
           .insert(data)
           .returning('*');
 
@@ -438,9 +466,9 @@ export class ContentService {
               }),
             );
 
-            const savedRelationData = await trx(
-              constants.database.tables.tenant.relations,
-            )
+            const savedRelationData = await trx
+              .withSchema(project.physical_name)
+              .into(constants.database.tables.tenant.relations)
               .insert(rowsToAdd)
               .returning('*');
 
@@ -461,6 +489,7 @@ export class ContentService {
 
   async update(
     connection: Knex,
+    project: Project,
     modelId: number,
     contentId: number,
     updateContentDto: UpdateContentDto,
@@ -473,18 +502,33 @@ export class ContentService {
         'content id must be present in the header',
       ]);
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
+    if (isNaN(contentId)) {
+      throw new BadRequestException(['content id must be a number']);
+    }
+
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
+      .where({
+        id: modelId,
+      });
 
     if (!model) throw new NotFoundException(['model not found']);
 
+    const [content] = await connection
+      .withSchema(project.physical_name)
+      .from(`m_${model.physical_name}`)
+      .where({ id: contentId });
+
+    if (!content) throw new NotFoundException(['content not found']);
+
     const modelFields = (
-      await connection(constants.database.tables.tenant.model_fields).where({
-        model_id: modelId,
-      })
+      await connection
+        .withSchema(project.physical_name)
+        .from(constants.database.tables.tenant.model_fields)
+        .where({
+          model_id: modelId,
+        })
     ).map((field) => ModelField.fromJson(field));
 
     const dataToAdd: DataToAddType = {};
@@ -512,7 +556,11 @@ export class ContentService {
           }
 
           case FieldTypeEnum.MEDIA: {
-            await validateMediaFieldIds(connection, field, contentData);
+            await validateMediaFieldIds(
+              connection.withSchema(project.physical_name),
+              field,
+              contentData,
+            );
             dataToAdd[field.physicalName] = {
               field,
               physicalName: field.physicalName,
@@ -539,10 +587,12 @@ export class ContentService {
           }
 
           case FieldTypeEnum.RELATION: {
-            const [relation_definition] = await connection<{
-              id: number;
-              field_id: number;
-            }>(constants.database.tables.tenant.relation_definitions)
+            const [relation_definition] = await connection
+              .withSchema(project.physical_name)
+              .from<{
+                id: number;
+                field_id: number;
+              }>(constants.database.tables.tenant.relation_definitions)
               .select(
                 'relation_definitions.*',
                 'models.physical_name as model_physical_name',
@@ -558,9 +608,10 @@ export class ContentService {
 
             dataToAdd[field.physicalName] = await Promise.all(
               (contentData as Array<number>).map(async (value) => {
-                const [exists] = await connection(
-                  `m_${relation_definition.model_physical_name}`,
-                ).where({ id: value });
+                const [exists] = await connection
+                  .withSchema(project.physical_name)
+                  .from(`m_${relation_definition.model_physical_name}`)
+                  .where({ id: value });
                 if (exists) {
                   return {
                     field,
@@ -610,13 +661,18 @@ export class ContentService {
 
         let updatedContent = {};
 
-        if (!data && Object.keys(data).length > 0) {
-          const rowsAdded = await trx(`m_${model.physical_name}`)
+        if (data && Object.keys(data).length > 0) {
+          const rowsAdded = await trx
+            .withSchema(project.physical_name)
+            .table(`m_${model.physical_name}`)
             .update(data)
             .where({ id: contentId })
             .returning('*');
+
           updatedContent = rowsAdded[0];
         }
+
+        console.log(updatedContent);
 
         if (
           !updatedContent &&
@@ -628,9 +684,9 @@ export class ContentService {
 
         await Promise.all(
           Object.keys(relationsToAdd).map(async (key) => {
-            const foundRelations = await trx(
-              constants.database.tables.tenant.relations,
-            )
+            const foundRelations = await trx
+              .withSchema(project.physical_name)
+              .from(constants.database.tables.tenant.relations)
               .select('relations.id')
               .join(
                 constants.database.tables.tenant.relation_definitions,
@@ -643,7 +699,9 @@ export class ContentService {
                 relationsToAdd[key][0].field.id,
               );
 
-            await trx(constants.database.tables.tenant.relations)
+            await trx
+              .withSchema(project.physical_name)
+              .from(constants.database.tables.tenant.relations)
               .del()
               .whereIn(
                 'id',
@@ -660,13 +718,14 @@ export class ContentService {
               }),
             );
 
-            await trx(constants.database.tables.tenant.relations).insert(
-              rowsToAdd,
-            );
+            await trx
+              .withSchema(project.physical_name)
+              .into(constants.database.tables.tenant.relations)
+              .insert(rowsToAdd);
 
-            const [modelName] = await trx(
-              constants.database.tables.tenant.relations,
-            )
+            const [modelName] = await trx
+              .withSchema(project.physical_name)
+              .from(constants.database.tables.tenant.relations)
               .select('physical_name')
               .leftJoin(
                 constants.database.tables.tenant.relation_definitions,
@@ -680,7 +739,9 @@ export class ContentService {
               )
               .where('relations.id_1', contentId);
 
-            const populatedValues = await trx(`m_${modelName.physical_name}`)
+            const populatedValues = await trx
+              .withSchema(project.physical_name)
+              .from(`m_${modelName.physical_name}`)
               .leftJoin(
                 constants.database.tables.tenant.relations,
                 'relations.id_2',
@@ -714,9 +775,12 @@ export class ContentService {
               } else {
                 updatedContent[field.physicalName] = await Promise.all(
                   updatedContent[field.physicalName].map(async (id: number) => {
+                    console.log(
+                      await this.mediaService.findOne(connection, project, id),
+                    );
                     return await this.mediaService.findOne(
                       connection,
-                      {} as any,
+                      project,
                       id,
                     );
                   }),
@@ -737,19 +801,27 @@ export class ContentService {
     }
   }
 
-  async remove(connection: Knex, modelId: number, contentId: number) {
+  async remove(
+    connection: Knex,
+    project: Project,
+    modelId: number,
+    contentId: number,
+  ) {
     if (!modelId)
       throw new BadRequestException(['model id must be present in the header']);
 
-    const [model] = await connection(
-      constants.database.tables.tenant.models,
-    ).where({
-      id: modelId,
-    });
+    const [model] = await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.models)
+      .where({
+        id: modelId,
+      });
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    const [deletedContent] = await connection(`m_${model.physical_name}`)
+    const [deletedContent] = await connection
+      .withSchema(project.physical_name)
+      .from(`m_${model.physical_name}`)
       .del()
       .where({
         id: contentId,
@@ -758,9 +830,13 @@ export class ContentService {
 
     if (!deletedContent) throw new NotFoundException(['content not found']);
 
-    await connection(constants.database.tables.tenant.relations).del().where({
-      id_1: deletedContent.id,
-    });
+    await connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.relations)
+      .del()
+      .where({
+        id_1: deletedContent.id,
+      });
 
     return deletedContent;
   }
