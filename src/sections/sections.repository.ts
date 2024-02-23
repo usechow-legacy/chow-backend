@@ -14,24 +14,41 @@ class Section {
 
 @Injectable()
 export class SectionsRepository extends GenericRepository<Section> {
-  getAll(connection: Knex): Promise<Section[]> {
-    return connection(constants.database.tables.tenant.sections);
+  getAll(connection: Knex, project: string): Promise<Section[]> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.sections);
   }
-  get(connection: Knex, id: string): Promise<Section> {
-    return connection(constants.database.tables.tenant.sections).where({
-      id,
-    })[0];
+  get(connection: Knex, project: string, id: string): Promise<Section> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.sections)
+      .where({
+        id,
+      })[0];
   }
-  create(connection: Knex, item: Section): Promise<Section> {
-    return connection(constants.database.tables.tenant.sections).insert(item);
+  create(connection: Knex, project: string, item: Section): Promise<Section> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.sections)
+      .insert(item);
   }
-  update(connection: Knex, id: string, item: Section): Promise<Section> {
-    return connection(constants.database.tables.tenant.sections)
+  update(
+    connection: Knex,
+    project: string,
+    id: string,
+    item: Section,
+  ): Promise<Section> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.sections)
       .where({ id })
       .update(item);
   }
-  delete(connection: Knex, id: string): Promise<Section> {
-    return connection(constants.database.tables.tenant.sections)
+  delete(connection: Knex, project: string, id: string): Promise<Section> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.sections)
       .where({ id })
       .del();
   }

@@ -53,13 +53,12 @@ export class ConnectionGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
-    const connection = this.databaseService.getTenant(project.id);
-
+    const connection = this.databaseService.connection;
     if (!connection) {
       throw new InternalServerErrorException();
     }
-
     request.connection = connection;
+    request.project = project;
 
     return true;
   }

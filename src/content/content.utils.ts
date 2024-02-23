@@ -8,7 +8,7 @@ import * as moment from 'moment';
 import { ModelFieldType } from 'src/models/entities';
 
 export const validateMediaFieldIds = async (
-  projectDatabase: Knex,
+  projectDatabase: Knex.QueryBuilder,
   modelFieldDetails: ModelFieldType,
   mediaIds,
 ) => {
@@ -33,9 +33,9 @@ export const validateMediaFieldIds = async (
       `field '${modelFieldDetails.physicalName}' does not accept multiple values`,
     ]);
 
-  const existingMedia = await projectDatabase(
-    constants.database.tables.tenant.media,
-  ).whereIn('id', mediaIds);
+  const existingMedia = await projectDatabase
+    .from(constants.database.tables.tenant.media)
+    .whereIn('id', mediaIds);
 
   if (existingMedia.length !== mediaIds.length)
     throw new NotFoundException([

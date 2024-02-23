@@ -45,8 +45,6 @@ export class ProjectsAuthorizationGuard implements CanActivate {
       ],
     });
 
-    console.log(project);
-
     const ability = this.caslAbilityFactory.defineAbility({ admin });
 
     try {

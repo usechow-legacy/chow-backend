@@ -6,22 +6,39 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class AdminsRepository extends GenericRepository<Admin> {
-  getAll(connection: Knex): Promise<Admin[]> {
-    return connection(constants.database.tables.main.admins);
+  getAll(connection: Knex, project: string): Promise<Admin[]> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.admins);
   }
-  get(connection: Knex, id: string): Promise<Admin> {
-    return connection(constants.database.tables.main.admins).where({ id })[0];
+  get(connection: Knex, project: string, id: string): Promise<Admin> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.admins)
+      .where({ id })[0];
   }
-  create(connection: Knex, item: Admin): Promise<Admin> {
-    return connection(constants.database.tables.main.admins).insert(item);
+  create(connection: Knex, project: string, item: Admin): Promise<Admin> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.admins)
+      .insert(item);
   }
-  update(connection: Knex, id: string, item: Admin): Promise<Admin> {
-    return connection(constants.database.tables.main.admins)
+  update(
+    connection: Knex,
+    project: string,
+    id: string,
+    item: Admin,
+  ): Promise<Admin> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.admins)
       .where({ id })
       .update(item);
   }
-  delete(connection: Knex, id: string): Promise<Admin> {
-    return connection(constants.database.tables.main.admins)
+  delete(connection: Knex, project: string, id: string): Promise<Admin> {
+    return connection
+      .withSchema(project)
+      .from(constants.database.tables.main.admins)
       .where({ id })
       .del();
   }
