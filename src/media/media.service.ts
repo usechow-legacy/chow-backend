@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DatabaseService } from 'src/database/database.service';
 import { CreateMediaDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,

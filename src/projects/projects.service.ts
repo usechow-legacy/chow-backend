@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { v4 } from 'uuid';
@@ -17,10 +18,14 @@ import { MediaService } from 'src/media/media.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(MediaService.name);
+
   constructor(
+    private readonly configService: ConfigService,
     private databaseService: DatabaseService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
@@ -37,17 +42,30 @@ export class ProjectsService {
     createProjectDto: CreateProjectDto,
     adminId: number,
   ) {
-    if (!logo) throw new BadRequestException(['logo must be present']);
+    if (!logo) {
+      throw new BadRequestException(['logo must be present']);
+    }
 
     if (!logo.mimetype.includes('image')) {
       throw new BadRequestException(['logo must be an image']);
     }
+
+    this.logger.log({
+      action: 'create',
+      message: 'creating project',
+      data: { createProjectDto, adminId },
+    });
 
     const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ physical_name: createProjectDto.physical_name });
 
     if (project) {
+      this.logger.log({
+        action: 'create',
+        message: 'project already exists',
+        data: { createProjectDto, adminId },
+      });
       throw new ConflictException();
     }
 
@@ -62,7 +80,11 @@ export class ProjectsService {
       );
 
       if (!schemaCreated) {
-        console.log('schema not created');
+        this.logger.log({
+          action: 'create',
+          message: 'schema not created',
+          data: { createProjectDto, adminId },
+        });
         throw new InternalServerErrorException(
           'Could not create the project! Retry later...',
         );
@@ -113,7 +135,12 @@ export class ProjectsService {
 
       return { ...createdProject, api_key };
     } catch (error) {
-      console.log({ error });
+      this.logger.log({
+        action: 'create',
+        message: 'creating project',
+        data: { createProjectDto, adminId },
+        error,
+      });
 
       throw error;
     }
@@ -371,9 +398,13 @@ export class ProjectsService {
       (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
     );
 
-    const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.usechow.com/join?token=${token}" target="_blank" > here </a> 
+    const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.${this.configService.get<string>(
+      'app_url',
+    )}/join?token=${token}" target="_blank" > here </a> 
       to accept the invitation or copy and paste the following link into your browser search bar: 
-      https://www.usechow.com/join?token=${token}`;
+      https://www.${this.configService.get<string>(
+        'app_url',
+      )}/join?token=${token}`;
 
     this.mailService.sendMail(
       inviteDto.receiver_email,
