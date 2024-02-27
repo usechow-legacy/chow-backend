@@ -33,7 +33,15 @@ import { transport } from './utils/logger';
         level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
         transport:
           process.env.NODE_ENV === 'production'
-            ? transport
+            ? {
+                target: 'pino-loki',
+                options: {
+                  batching: true,
+                  interval: 5,
+
+                  host: 'https://loki.loki-stack.svc.cluster.local:3100',
+                },
+              }
             : {
                 target: 'pino-pretty',
                 options: {
