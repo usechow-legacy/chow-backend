@@ -23,6 +23,7 @@ import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
 import { PaginationMiddleware } from './middlewares/pagination.middleware';
+import { transport } from './utils/logger';
 
 @Module({
   imports: [
@@ -32,12 +33,7 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
         level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
         transport:
           process.env.NODE_ENV === 'production'
-            ? {
-                target: '@logtail/pino',
-                options: {
-                  sourceToken: 's4yvkFuMAxjwqnhU6BtdVjtP',
-                },
-              }
+            ? transport
             : {
                 target: 'pino-pretty',
                 options: {
