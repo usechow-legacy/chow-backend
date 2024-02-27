@@ -21,7 +21,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, document);
 
   app.use(helmet());
-  app.useLogger(app.get(Logger));
+  // app.useLogger(app.get(Logger));
   app.enableVersioning({
     defaultVersion: '1',
     type: VersioningType.URI,
