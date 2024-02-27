@@ -17,10 +17,12 @@ import { MediaService } from 'src/media/media.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class ProjectsService {
   constructor(
+    private readonly configService: ConfigService,
     private databaseService: DatabaseService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
@@ -371,9 +373,9 @@ export class ProjectsService {
       (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
     );
 
-    const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.usechow.com/join?token=${token}" target="_blank" > here </a> 
+    const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.${this.configService.get<string>('app_url')}/join?token=${token}" target="_blank" > here </a> 
       to accept the invitation or copy and paste the following link into your browser search bar: 
-      https://www.usechow.com/join?token=${token}`;
+      https://www.${this.configService.get<string>('app_url')}/join?token=${token}`;
 
     this.mailService.sendMail(
       inviteDto.receiver_email,
