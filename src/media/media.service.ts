@@ -209,10 +209,10 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async CDNuploadFile(file: Express.Multer.File, path: string) {
+  async CDNuploadFile(file: File, path: string) {
     const params: PutObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
-      Body: file.buffer,
+      Body: file.stream(),
       ACL: 'public-read',
       Key: path,
     };

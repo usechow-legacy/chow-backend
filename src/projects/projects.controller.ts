@@ -59,7 +59,7 @@ export class ProjectsController {
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(
-    @UploadedFile() logo: Express.Multer.File,
+    @UploadedFile() logo: File,
     @Body() createProjectDto: CreateProjectDto,
     @AdminDecorator('id') adminId: number,
   ) {
@@ -84,7 +84,7 @@ export class ProjectsController {
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @UploadedFile() logo: Express.Multer.File,
+    @UploadedFile() logo: File,
     @Param('projectPhysicalName') projectPhysicalName: string,
     @Body() updateProjectDto: UpdateProjectDto,
   ) {

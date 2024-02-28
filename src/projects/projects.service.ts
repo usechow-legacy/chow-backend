@@ -38,7 +38,7 @@ export class ProjectsService {
    * @returns The created project
    */
   async create(
-    logo: Express.Multer.File,
+    logo: File,
     createProjectDto: CreateProjectDto,
     adminId: number,
   ) {
@@ -46,7 +46,7 @@ export class ProjectsService {
       throw new BadRequestException(['logo must be present']);
     }
 
-    if (!logo.mimetype.includes('image')) {
+    if (!logo.type.includes('image')) {
       throw new BadRequestException(['logo must be an image']);
     }
 
@@ -73,7 +73,7 @@ export class ProjectsService {
       const databaseName = v4();
 
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.originalname}`;
+      const filename = `${ts}-${logo.name}`;
       const path = `logos/${filename}`;
       const schemaCreated = await this.databaseService.createProjectSchema(
         createProjectDto.physical_name,
@@ -250,7 +250,7 @@ export class ProjectsService {
   async update(
     projectPhysicalName: string,
     updateProjectDto: UpdateProjectDto,
-    logo: Express.Multer.File,
+    logo: File,
   ) {
     const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
@@ -266,7 +266,7 @@ export class ProjectsService {
     let path = oldLogo.path;
     if (logo) {
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.originalname}`;
+      const filename = `${ts}-${logo.name}`;
       path = `logos/${filename}`;
 
       await this.mediaService.CDNuploadFile(logo, path);
