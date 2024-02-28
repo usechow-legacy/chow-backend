@@ -1,22 +1,8 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { Admin } from 'src/admins/entities';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { AuthService } from './auth.service';
-import {
-  ForgotPasswordDto,
-  ResetPasswordDto,
-  LoginDto,
-  SignupDto,
-  VerifyEmailDto,
-  SendVerifyEmailDto,
-} from './dto';
+import { ForgotPasswordDto, ResetPasswordDto, LoginDto, SignupDto, VerifyEmailDto, SendVerifyEmailDto } from './dto';
 import { AtGuard, RtGuard } from './guards';
 
 @Controller('auth')
