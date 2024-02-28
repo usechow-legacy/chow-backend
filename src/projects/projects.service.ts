@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -245,7 +244,6 @@ export class ProjectsService {
   async update(
     projectPhysicalName: string,
     updateProjectDto: UpdateProjectDto,
-    logo: File,
   ) {
     const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
@@ -259,12 +257,19 @@ export class ProjectsService {
       .where({ id: updatedProject.logo_id });
 
     let path = oldLogo.path;
-    if (logo) {
+    let url = oldLogo.path;
+    if (updateProjectDto.file_name) {
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.name}`;
+      const filename = `${ts}-${updateProjectDto.file_name}`;
       path = `logos/${filename}`;
 
-      await this.mediaService.CDNuploadFile(logo, path);
+      url = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${filename}`,
+          ACL: 'public-read',
+        }),
+      );
 
       if (oldLogo) {
         await this.mediaService.CDNremoveFile(oldLogo.path);
@@ -290,7 +295,7 @@ export class ProjectsService {
       id: updatedProject.id,
       logical_name: updatedProject.logical_name,
       physical_name: updatedProject.physical_name,
-      logo: `https://cdn.usechow.com/${path}`,
+      logo: url,
     };
 
     return project;

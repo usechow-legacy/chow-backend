@@ -78,19 +78,13 @@ export class ProjectsController {
   }
 
   @Patch(':projectPhysicalName')
-  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @UploadedFile() logo: File,
     @Param('projectPhysicalName') projectPhysicalName: string,
     @Body() updateProjectDto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(
-      projectPhysicalName,
-      updateProjectDto,
-      logo,
-    );
+    return this.projectsService.update(projectPhysicalName, updateProjectDto);
   }
 
   @Delete(':projectPhysicalName')
