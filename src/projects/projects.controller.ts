@@ -55,15 +55,13 @@ export class ProjectsController {
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(
-    @UploadedFile() logo: File,
     @Body() createProjectDto: CreateProjectDto,
     @AdminDecorator('id') adminId: number,
   ) {
-    return this.projectsService.create(logo, createProjectDto, adminId);
+    return this.projectsService.create(createProjectDto, adminId);
   }
 
   @Get()

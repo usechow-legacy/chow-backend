@@ -19,6 +19,7 @@ import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 
 @Injectable()
 export class ProjectsService {
@@ -37,19 +38,7 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(
-    logo: File,
-    createProjectDto: CreateProjectDto,
-    adminId: number,
-  ) {
-    if (!logo) {
-      throw new BadRequestException(['logo must be present']);
-    }
-
-    if (!logo.type.includes('image')) {
-      throw new BadRequestException(['logo must be an image']);
-    }
-
+  async create(createProjectDto: CreateProjectDto, adminId: number) {
     this.logger.log({
       action: 'create',
       message: 'creating project',
@@ -73,7 +62,7 @@ export class ProjectsService {
       const databaseName = v4();
 
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.name}`;
+      const filename = `${ts}-${createProjectDto.file_name}`;
       const path = `logos/${filename}`;
       const schemaCreated = await this.databaseService.createProjectSchema(
         createProjectDto.physical_name,
@@ -90,7 +79,13 @@ export class ProjectsService {
         );
       }
 
-      await this.mediaService.CDNuploadFile(logo, path);
+      const url = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${filename}`,
+          ACL: 'public-read',
+        }),
+      );
 
       const [createdLogo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
@@ -133,7 +128,7 @@ export class ProjectsService {
           type: ApiKeyType.SYSTEM,
         });
 
-      return { ...createdProject, api_key };
+      return { ...createdProject, api_key, url };
     } catch (error) {
       this.logger.log({
         action: 'create',
