@@ -31,15 +31,6 @@ import { transport } from './utils/logger';
       pinoHttp: {
         name: 'Chow Backend',
         level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
-        transport: {
-          target: 'pino-pretty',
-          options: {
-            colorize: true,
-            colorizeObjects: true,
-            translateTime: true,
-            ignore: 'pid,hostname',
-          },
-        },
       },
     }),
     ConfigModule.forRoot({
