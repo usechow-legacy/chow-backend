@@ -5,13 +5,11 @@ import {
   Patch,
   Body,
   Param,
-  UseInterceptors,
   Delete,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateMediaDto, UpdateMediaDto } from './dto/index';
 import { MediaService } from './media.service';
 import { ApiKeyGuard } from 'src/settings/guards';
@@ -47,7 +45,6 @@ export class MediaController {
 
   @Post()
   @UseGuards(ApiKeyGuard, ConnectionGuard)
-  @UseInterceptors(FileInterceptor('file'))
   create(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() mediaDto: CreateMediaDto,

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, Length, ValidateIf } from 'class-validator';
+import { IsOptional, Length, ValidateIf } from 'class-validator';
 
 export class UpdateProjectDto {
   @Length(3, 63)

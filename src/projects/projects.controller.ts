@@ -9,8 +9,6 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  UseInterceptors,
-  UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import {
@@ -25,7 +23,6 @@ import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Admin } from 'src/admins/entities';
 
 @Controller('projects')
