@@ -18,7 +18,7 @@ import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 
 @Injectable()
 export class ProjectsService {
@@ -38,7 +38,7 @@ export class ProjectsService {
    * @returns The created project
    */
   async create(createProjectDto: CreateProjectDto, adminId: number) {
-    this.logger.log({
+    this.logger.info({
       action: 'create',
       message: 'creating project',
       data: { createProjectDto, adminId },
@@ -139,9 +139,8 @@ export class ProjectsService {
       .join(constants.database.tables.main.project_admins, 'project_admins.project_id', 'projects.id')
       .where('project_admins.admin_id', adminId);
 
-    const projects: object[] = [];
-
-    for (const p of projectsList) {
+    // for (const p of projectsList) {
+    const promises = projectsList.map(async (p) => {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
         .select('admins.id', 'admins.firstname', 'admins.lastname', 'admins.email')
@@ -159,14 +158,22 @@ export class ProjectsService {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
-        logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
+        logo: {
+          ...logo,
+          path: await this.mediaService.getPresignedUrl(
+            new GetObjectCommand({
+              Bucket: this.configService.get<string>('spaces.bucket'),
+              Key: logo.path,
+            }),
+          ),
+        },
         admins: adminsList,
       };
 
-      projects.push(project);
-    }
+      return project;
+    });
 
-    return projects;
+    return Promise.all(promises);
   }
 
   async findOne(projectPhysicalName: string) {
