@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import pino from 'pino';
 import { ModelsModule } from './models/models.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
@@ -23,7 +24,6 @@ import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
 import { PaginationMiddleware } from './middlewares/pagination.middleware';
-import { transport } from './utils/logger';
 
 @Module({
   imports: [
@@ -31,6 +31,10 @@ import { transport } from './utils/logger';
       pinoHttp: {
         name: 'Chow Backend',
         level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+        stream: pino.destination({
+          minLength: 4096, // Buffer before writing
+          sync: false, // Asynchronous logging
+        }),
       },
     }),
     ConfigModule.forRoot({
