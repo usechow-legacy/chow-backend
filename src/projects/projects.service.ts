@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -19,6 +18,7 @@ import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 
 @Injectable()
 export class ProjectsService {
@@ -37,20 +37,8 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(
-    logo: File,
-    createProjectDto: CreateProjectDto,
-    adminId: number,
-  ) {
-    if (!logo) {
-      throw new BadRequestException(['logo must be present']);
-    }
-
-    if (!logo.type.includes('image')) {
-      throw new BadRequestException(['logo must be an image']);
-    }
-
-    this.logger.info({
+  async create(createProjectDto: CreateProjectDto, adminId: number) {
+    this.logger.log({
       action: 'create',
       message: 'creating project',
       data: { createProjectDto, adminId },
@@ -73,11 +61,9 @@ export class ProjectsService {
       const databaseName = v4();
 
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.name}`;
+      const filename = `${ts}-${createProjectDto.file_name}`;
       const path = `logos/${filename}`;
-      const schemaCreated = await this.databaseService.createProjectSchema(
-        createProjectDto.physical_name,
-      );
+      const schemaCreated = await this.databaseService.createProjectSchema(createProjectDto.physical_name);
 
       if (!schemaCreated) {
         this.logger.error({
@@ -85,12 +71,16 @@ export class ProjectsService {
           message: 'schema not created',
           data: { createProjectDto, adminId },
         });
-        throw new InternalServerErrorException(
-          'Could not create the project! Retry later...',
-        );
+        throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
 
-      await this.mediaService.CDNuploadFile(logo, path);
+      const url = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${filename}`,
+          ACL: 'public-read',
+        }),
+      );
 
       const [createdLogo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
@@ -110,12 +100,10 @@ export class ProjectsService {
         })
         .returning('*');
 
-      await this.databaseService
-        .connection(constants.database.tables.main.project_admins)
-        .insert({
-          project_id: createdProject.id,
-          admin_id: adminId,
-        });
+      await this.databaseService.connection(constants.database.tables.main.project_admins).insert({
+        project_id: createdProject.id,
+        admin_id: adminId,
+      });
 
       const payload: any = {
         project_id: createdProject.id,
@@ -125,15 +113,13 @@ export class ProjectsService {
       const api_key_obj = APIKey.create(payload);
       const api_key = APIKey.encode(api_key_obj);
 
-      await this.databaseService
-        .connection(constants.database.tables.main.api_keys)
-        .insert({
-          api_key,
-          project_id: createdProject.id,
-          type: ApiKeyType.SYSTEM,
-        });
+      await this.databaseService.connection(constants.database.tables.main.api_keys).insert({
+        api_key,
+        project_id: createdProject.id,
+        type: ApiKeyType.SYSTEM,
+      });
 
-      return { ...createdProject, api_key };
+      return { ...createdProject, api_key, url };
     } catch (error) {
       this.logger.error({
         action: 'create',
@@ -150,11 +136,7 @@ export class ProjectsService {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .select('projects.*')
-      .join(
-        constants.database.tables.main.project_admins,
-        'project_admins.project_id',
-        'projects.id',
-      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.project_id', 'projects.id')
       .where('project_admins.admin_id', adminId);
 
     const projects: object[] = [];
@@ -162,27 +144,14 @@ export class ProjectsService {
     for (const p of projectsList) {
       const adminsList = await this.databaseService
         .connection<Admin>(constants.database.tables.main.admins)
-        .select(
-          'admins.id',
-          'admins.firstname',
-          'admins.lastname',
-          'admins.email',
-        )
-        .join(
-          constants.database.tables.main.project_admins,
-          'project_admins.admin_id',
-          'admins.id',
-        )
+        .select('admins.id', 'admins.firstname', 'admins.lastname', 'admins.email')
+        .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
         .where('project_admins.project_id', p.id);
 
       const [logo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
         .select('logos.*')
-        .join(
-          constants.database.tables.main.projects,
-          'projects.logo_id',
-          'logos.id',
-        )
+        .join(constants.database.tables.main.projects, 'projects.logo_id', 'logos.id')
         .where('projects.id', p.id);
 
       // TODO: add admin propic url
@@ -212,21 +181,13 @@ export class ProjectsService {
     const adminsList = await this.databaseService
       .connection<Admin>(constants.database.tables.main.admins)
       .select('admins.id', 'admins.firstname', 'admins.lastname')
-      .join(
-        constants.database.tables.main.project_admins,
-        'project_admins.admin_id',
-        'admins.id',
-      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
       .where('project_admins.project_id', projectQueryResult.id);
 
     const [logo] = await this.databaseService
       .connection(constants.database.tables.main.logos)
       .select('logos.*')
-      .join(
-        constants.database.tables.main.projects,
-        'projects.logo_id',
-        'logos.id',
-      )
+      .join(constants.database.tables.main.projects, 'projects.logo_id', 'logos.id')
       .where('projects.id', projectQueryResult.id);
 
     const project = {
@@ -237,21 +198,15 @@ export class ProjectsService {
       admins: adminsList,
     };
 
-    const [system_api_key] = await this.databaseService
-      .connection(constants.database.tables.main.api_keys)
-      .where({
-        project_id: project.id,
-        type: ApiKeyType.SYSTEM,
-      });
+    const [system_api_key] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
+      project_id: project.id,
+      type: ApiKeyType.SYSTEM,
+    });
 
     return { ...project, api_key: system_api_key.api_key };
   }
 
-  async update(
-    projectPhysicalName: string,
-    updateProjectDto: UpdateProjectDto,
-    logo: File,
-  ) {
+  async update(projectPhysicalName: string, updateProjectDto: UpdateProjectDto) {
     const [updatedProject] = await this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ physical_name: projectPhysicalName })
@@ -264,12 +219,19 @@ export class ProjectsService {
       .where({ id: updatedProject.logo_id });
 
     let path = oldLogo.path;
-    if (logo) {
+    let url = oldLogo.path;
+    if (updateProjectDto.file_name) {
       const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${logo.name}`;
+      const filename = `${ts}-${updateProjectDto.file_name}`;
       path = `logos/${filename}`;
 
-      await this.mediaService.CDNuploadFile(logo, path);
+      url = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${filename}`,
+          ACL: 'public-read',
+        }),
+      );
 
       if (oldLogo) {
         await this.mediaService.CDNremoveFile(oldLogo.path);
@@ -282,12 +244,10 @@ export class ProjectsService {
             path,
           });
       } else {
-        await this.databaseService
-          .connection(constants.database.tables.main.logos)
-          .insert({
-            name: filename.split('-').slice(1).join(''),
-            path,
-          });
+        await this.databaseService.connection(constants.database.tables.main.logos).insert({
+          name: filename.split('-').slice(1).join(''),
+          path,
+        });
       }
     }
 
@@ -295,7 +255,7 @@ export class ProjectsService {
       id: updatedProject.id,
       logical_name: updatedProject.logical_name,
       physical_name: updatedProject.physical_name,
-      logo: `https://cdn.usechow.com/${path}`,
+      logo: url,
     };
 
     return project;
@@ -312,9 +272,7 @@ export class ProjectsService {
 
     // drops projects database
     if (!this.databaseService.removeProjectDatabase(id)) {
-      throw new InternalServerErrorException(
-        'Could not delete the project! Retry later...',
-      );
+      throw new InternalServerErrorException('Could not delete the project! Retry later...');
     }
 
     // removes admins relation to the project
@@ -340,53 +298,37 @@ export class ProjectsService {
     await this.mediaService.CDNremoveFile(logo.path);
   }
 
-  async invite(
-    projectPhysicalName: string,
-    inviteDto: InviteDto,
-    admin: Admin,
-  ) {
+  async invite(projectPhysicalName: string, inviteDto: InviteDto, admin: Admin) {
     const [project] = await this.databaseService
       .connection<Project>(constants.database.tables.main.projects)
       .where({ physical_name: projectPhysicalName });
 
     if (!project) throw new NotFoundException(['project not found']);
 
-    const [isAlreadyInvited] = await this.databaseService
-      .connection(constants.database.tables.main.invites)
-      .where({
-        receiver_email: inviteDto.receiver_email,
-        project_id: +project.id,
-      });
+    const [isAlreadyInvited] = await this.databaseService.connection(constants.database.tables.main.invites).where({
+      receiver_email: inviteDto.receiver_email,
+      project_id: +project.id,
+    });
 
-    if (isAlreadyInvited)
-      throw new ConflictException('The user has already been invited');
+    if (isAlreadyInvited) throw new ConflictException('The user has already been invited');
 
     const [hasAlreadyJoined] = await this.databaseService
       .connection(constants.database.tables.main.project_admins)
-      .join(
-        constants.database.tables.main.admins,
-        'admins.id',
-        'project_admins.admin_id',
-      )
+      .join(constants.database.tables.main.admins, 'admins.id', 'project_admins.admin_id')
       .where({ project_id: +project.id })
       .where('admins.email', inviteDto.receiver_email);
 
-    if (hasAlreadyJoined)
-      throw new ConflictException(
-        'The user to be invited is already part of the project',
-      );
+    if (hasAlreadyJoined) throw new ConflictException('The user to be invited is already part of the project');
 
     const token = v4();
 
     try {
-      await this.databaseService
-        .connection(constants.database.tables.main.invites)
-        .insert({
-          token,
-          receiver_email: inviteDto.receiver_email,
-          sender_id: +admin.id,
-          project_id: +project.id,
-        });
+      await this.databaseService.connection(constants.database.tables.main.invites).insert({
+        token,
+        receiver_email: inviteDto.receiver_email,
+        sender_id: +admin.id,
+        project_id: +project.id,
+      });
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
@@ -400,17 +342,11 @@ export class ProjectsService {
 
     const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.${this.configService.get<string>(
       'app_url',
-    )}/join?token=${token}" target="_blank" > here </a> 
-      to accept the invitation or copy and paste the following link into your browser search bar: 
-      https://www.${this.configService.get<string>(
-        'app_url',
-      )}/join?token=${token}`;
+    )}/join?token=${token}" target="_blank" > here </a>
+      to accept the invitation or copy and paste the following link into your browser search bar:
+      https://www.${this.configService.get<string>('app_url')}/join?token=${token}`;
 
-    this.mailService.sendMail(
-      inviteDto.receiver_email,
-      'ChowCMS - Join a project',
-      message,
-    );
+    this.mailService.sendMail(inviteDto.receiver_email, 'ChowCMS - Join a project', message);
   }
 
   async acceptInvite(acceptInviteDto: AcceptInviteDto, admin: Admin) {
@@ -429,9 +365,7 @@ export class ProjectsService {
           project_id: +invite.project_id,
         });
 
-        await trx(constants.database.tables.main.invites)
-          .del()
-          .where({ id: +invite.id });
+        await trx(constants.database.tables.main.invites).del().where({ id: +invite.id });
       });
     } catch (error) {
       console.log(error);
@@ -446,10 +380,6 @@ export class ProjectsService {
 
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
-    this.mailService.sendMail(
-      admin.email,
-      'ChowCMS - Invitation accepted',
-      message,
-    );
+    this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
   }
 }

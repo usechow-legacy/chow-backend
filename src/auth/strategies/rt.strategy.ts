@@ -4,7 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Payload } from '../dto';
 import { Admin } from '../../admins/entities';
-import { Request } from 'express';
+import { FastifyRequest } from 'fastify';
 import { DatabaseService } from 'src/database/database.service';
 import constants from '../../constants';
 import * as bcrypt from 'bcrypt';
@@ -23,7 +23,7 @@ export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
     });
   }
 
-  async validate(req: Request, payload: Payload): Promise<Admin> {
+  async validate(req: FastifyRequest, payload: Payload): Promise<Admin> {
     const refresh_token = req.headers['authorization'].split(' ')[1];
 
     const [result] = await this.database

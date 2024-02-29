@@ -1,4 +1,4 @@
-import { Length, ValidateIf } from 'class-validator';
+import { IsOptional, Length, ValidateIf } from 'class-validator';
 
 export class UpdateProjectDto {
   @Length(3, 63)
@@ -8,4 +8,7 @@ export class UpdateProjectDto {
   @Length(3, 63)
   @ValidateIf((object) => !object.physical_name || object.logical_name)
   logical_name: string;
+
+  @IsOptional()
+  file_name: string;
 }
