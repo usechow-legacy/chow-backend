@@ -1,14 +1,18 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
-import { Request, Response, NextFunction } from 'express';
+import { FastifyRequest, FastifyReply } from 'fastify';
 import { clamp } from 'lodash';
 
-interface PaginationRequest extends Request {
+interface PaginationRequest extends FastifyRequest {
   pagination: object;
+  query: {
+    skip: string;
+    limit: string;
+  };
 }
 
 @Injectable()
 export class PaginationMiddleware implements NestMiddleware {
-  use(req: PaginationRequest, res: Response, next: NextFunction) {
+  use(req: PaginationRequest, res: FastifyReply, next: () => void) {
     let skip;
     let limit;
 

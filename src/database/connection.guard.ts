@@ -31,20 +31,14 @@ export class ConnectionGuard implements CanActivate {
       const projectPhysicalName = request.headers.project;
 
       if (!projectPhysicalName) {
-        throw new BadRequestException([
-          'project physical name must be present in the header',
-        ]);
+        throw new BadRequestException(['project physical name must be present in the header']);
       }
 
       const adminId = request.user.id;
       [project] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .select('projects.*')
-        .join(
-          constants.database.tables.main.project_admins,
-          'project_admins.project_id',
-          'projects.id',
-        )
+        .join(constants.database.tables.main.project_admins, 'project_admins.project_id', 'projects.id')
         .where('project_admins.admin_id', adminId)
         .where('projects.physical_name', projectPhysicalName);
     }
@@ -57,7 +51,8 @@ export class ConnectionGuard implements CanActivate {
     if (!connection) {
       throw new InternalServerErrorException();
     }
-    request.connection = connection;
+
+    request.knex = connection;
     request.project = project;
 
     return true;

@@ -9,10 +9,8 @@ export type ConnectionDecoratorType = {
 
 export const ConnectionDecorator = createParamDecorator(
   (data: string | null, ctx: ExecutionContext): ConnectionDecoratorType => {
-    const { connection, project }: ConnectionDecoratorType = ctx
-      .switchToHttp()
-      .getRequest();
+    const { knex, project }: { knex: Knex; project: Project } = ctx.switchToHttp().getRequest();
 
-    return { connection, project };
+    return { connection: knex, project };
   },
 );
