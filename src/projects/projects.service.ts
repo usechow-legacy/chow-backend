@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { v4 } from 'uuid';
@@ -19,16 +18,17 @@ import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class ProjectsService {
-  private readonly logger = new Logger(MediaService.name);
-
   constructor(
     private readonly configService: ConfigService,
     private databaseService: DatabaseService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
+    @InjectPinoLogger(ProjectsService.name)
+    private readonly logger: PinoLogger,
   ) {}
 
   /**
@@ -50,7 +50,7 @@ export class ProjectsService {
       throw new BadRequestException(['logo must be an image']);
     }
 
-    this.logger.log({
+    this.logger.info({
       action: 'create',
       message: 'creating project',
       data: { createProjectDto, adminId },
@@ -61,7 +61,7 @@ export class ProjectsService {
       .where({ physical_name: createProjectDto.physical_name });
 
     if (project) {
-      this.logger.log({
+      this.logger.info({
         action: 'create',
         message: 'project already exists',
         data: { createProjectDto, adminId },
@@ -80,7 +80,7 @@ export class ProjectsService {
       );
 
       if (!schemaCreated) {
-        this.logger.log({
+        this.logger.error({
           action: 'create',
           message: 'schema not created',
           data: { createProjectDto, adminId },
@@ -135,7 +135,7 @@ export class ProjectsService {
 
       return { ...createdProject, api_key };
     } catch (error) {
-      this.logger.log({
+      this.logger.error({
         action: 'create',
         message: 'creating project',
         data: { createProjectDto, adminId },

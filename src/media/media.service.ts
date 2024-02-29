@@ -33,9 +33,7 @@ export class MediaService {
 
   constructor(private configService: ConfigService) {
     this.s3 = new S3Client({
-      endpoint: `https://${this.configService.get<string>(
-        'spaces.region',
-      )}.digitaloceanspaces.com`,
+      endpoint: `https://${this.configService.get<string>('spaces.region')}.digitaloceanspaces.com`,
       region: this.configService.get<string>('spaces.region'),
       credentials: {
         accessKeyId: this.configService.get<string>('spaces.key.access'),
@@ -63,8 +61,7 @@ export class MediaService {
   }
 
   async findOne(connection: Knex, project: Project, mediaId: number) {
-    if (!mediaId)
-      throw new BadRequestException(['media id must be present in the param']);
+    if (!mediaId) throw new BadRequestException(['media id must be present in the param']);
 
     const [media] = await connection
       .withSchema(project.physical_name)
@@ -86,11 +83,7 @@ export class MediaService {
     return { ...media, url: presignedUrl };
   }
 
-  async create(
-    connection: Knex,
-    project: Project,
-    createMediaDto: CreateMediaDto,
-  ) {
+  async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto) {
     const resourceName = this._generateFileKey(createMediaDto.filename);
 
     try {
@@ -128,12 +121,7 @@ export class MediaService {
     }
   }
 
-  async update(
-    connection: Knex,
-    project: Project,
-    mediaId: number,
-    updateMediaDto: UpdateMediaDto,
-  ) {
+  async update(connection: Knex, project: Project, mediaId: number, updateMediaDto: UpdateMediaDto) {
     const [media] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.media)
@@ -154,9 +142,7 @@ export class MediaService {
         .into(constants.database.tables.tenant.media)
         .update({
           name: updateMediaDto.name ? updateMediaDto.name : undefined,
-          description: updateMediaDto.description
-            ? updateMediaDto.description
-            : undefined,
+          description: updateMediaDto.description ? updateMediaDto.description : undefined,
         })
         .where({ id: mediaId })
         .returning('*');
@@ -193,13 +179,9 @@ export class MediaService {
       throw error;
     }
 
-    await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.media)
-      .del()
-      .where({
-        id: mediaId,
-      });
+    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.media).del().where({
+      id: mediaId,
+    });
   }
 
   /**

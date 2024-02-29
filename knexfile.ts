@@ -1,8 +1,4 @@
 import type { Knex } from 'knex';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const fs = require('fs');
-
-// Update with your config settings.
 
 const config: { [key: string]: Knex.Config } = {
   development: {

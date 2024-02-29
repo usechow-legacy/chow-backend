@@ -15,10 +15,7 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 import { ApiKeyGuard } from 'src/settings/guards';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import {
-  ConnectionDecorator,
-  ConnectionDecoratorType,
-} from 'src/utils/connection.decorator';
+import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { PaginationDecorator } from 'src/utils/pagination.decorator';
 
 @ApiTags('content')
@@ -34,12 +31,7 @@ export class ContentController {
     @Param('modelFieldId') modelFieldId: number,
     @PaginationDecorator() pagination,
   ) {
-    return this.contentService.findAllByRelationId(
-      connection,
-      project,
-      +modelFieldId,
-      pagination,
-    );
+    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination);
   }
 
   @Get()
@@ -73,12 +65,7 @@ export class ContentController {
       throw new BadRequestException(['model id must be present in the header']);
     }
 
-    return this.contentService.create(
-      connection,
-      project,
-      model,
-      createContentDto,
-    );
+    return this.contentService.create(connection, project, model, createContentDto);
   }
 
   @Patch(':contentId')
@@ -89,13 +76,7 @@ export class ContentController {
     @Param('contentId') contentId: number,
     @Body() updateContentDto: UpdateContentDto,
   ) {
-    return this.contentService.update(
-      connection,
-      project,
-      model,
-      contentId,
-      updateContentDto,
-    );
+    return this.contentService.update(connection, project, model, contentId, updateContentDto);
   }
 
   @Delete(':contentId')
