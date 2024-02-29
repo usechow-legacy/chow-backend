@@ -9,8 +9,6 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  UseInterceptors,
-  UploadedFile,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import {
@@ -25,7 +23,6 @@ import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Admin } from 'src/admins/entities';
 
 @Controller('projects')
@@ -55,15 +52,13 @@ export class ProjectsController {
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Create, subject: Project })
   create(
-    @UploadedFile() logo: Express.Multer.File,
     @Body() createProjectDto: CreateProjectDto,
     @AdminDecorator('id') adminId: number,
   ) {
-    return this.projectsService.create(logo, createProjectDto, adminId);
+    return this.projectsService.create(createProjectDto, adminId);
   }
 
   @Get()
@@ -80,19 +75,13 @@ export class ProjectsController {
   }
 
   @Patch(':projectPhysicalName')
-  @UseInterceptors(FileInterceptor('logo'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @UploadedFile() logo: Express.Multer.File,
     @Param('projectPhysicalName') projectPhysicalName: string,
     @Body() updateProjectDto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(
-      projectPhysicalName,
-      updateProjectDto,
-      logo,
-    );
+    return this.projectsService.update(projectPhysicalName, updateProjectDto);
   }
 
   @Delete(':projectPhysicalName')

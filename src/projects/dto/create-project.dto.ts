@@ -1,4 +1,4 @@
-import { Length } from 'class-validator';
+import { IsNotEmpty, Length } from 'class-validator';
 
 export class CreateProjectDto {
   @Length(3, 63)
@@ -6,4 +6,8 @@ export class CreateProjectDto {
 
   @Length(3, 63)
   logical_name: string;
+
+  @IsNotEmpty()
+  @Length(3, 63)
+  file_name: string;
 }
