@@ -4,18 +4,11 @@ import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 
 async function bootstrap() {
   // const app = await NestFactory.create(AppModule, { bufferLogs: true });
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter(),
-    { bufferLogs: true },
-  );
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { bufferLogs: true });
 
   const config = new DocumentBuilder()
     .setTitle('Chow')
@@ -37,7 +30,7 @@ async function bootstrap() {
   });
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe());
-  await app.listen(8080);
+  await app.listen(8080, '0.0.0.0');
 }
 
 process.on('uncaughtException', (err) => {
