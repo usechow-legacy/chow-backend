@@ -30,7 +30,7 @@ async function bootstrap() {
   });
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe());
-  await app.listen(8080, '0.0.0.0');
+  await app.listen(8080, '::');
 }
 
 process.on('uncaughtException', (err) => {
