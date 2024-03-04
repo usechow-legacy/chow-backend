@@ -31,4 +31,6 @@ RUN yarn
 
 COPY --from=builder /app/dist ./dist
 
+EXPOSE 8080
+
 CMD ["doppler", "run", "--", "node", "dist/src/main.js"]
