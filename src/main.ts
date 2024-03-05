@@ -30,7 +30,13 @@ async function bootstrap() {
   });
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe());
-  await app.listen(8080, '0.0.0.0');
+  await app.listen(8080, '0.0.0.0', (err, address) => {
+    if (err) {
+      console.error({ err }, 'Error starting server');
+      process.exit(1);
+    }
+    console.log({ address }, 'Server started');
+  });
 }
 
 process.on('uncaughtException', (err) => {
