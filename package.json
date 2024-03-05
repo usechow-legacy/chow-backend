@@ -40,7 +40,6 @@
     "@nestjs/passport": "^10.0.0",
     "@nestjs/platform-fastify": "^10.3.3",
     "@nestjs/swagger": "^7.0.3",
-    "@nestjs/throttler": "^4.1.0",
     "@types/mime-types": "^2.1.4",
     "bcrypt": "^5.1.0",
     "class-transformer": "^0.5.1",

@@ -1,12 +1,5 @@
-import { APP_GUARD } from '@nestjs/core';
-import {
-  MiddlewareConsumer,
-  Module,
-  NestModule,
-  RequestMethod,
-} from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import pino from 'pino';
 import { ModelsModule } from './models/models.module';
 import { DatabaseModule } from './database/database.module';
@@ -41,10 +34,6 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
       load: [configuration],
       isGlobal: true,
     }),
-    ThrottlerModule.forRoot({
-      ttl: 60,
-      limit: 500,
-    }),
     ModelsModule,
     ContentModule,
     DatabaseModule,
@@ -58,12 +47,6 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
     SectionsModule,
     SettingsModule,
     PagesModule,
-  ],
-  providers: [
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
   ],
 })
 export class AppModule implements NestModule {
