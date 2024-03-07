@@ -1,6 +1,3 @@
-# syntax=docker/dockerfile:1
-
-
 FROM node:20.11.1-alpine3.18 as builder
 
 ENV NODE_ENV=production
