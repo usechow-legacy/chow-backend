@@ -129,5 +129,6 @@
       "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
       "prettier --write \"src/**/*.ts\" \"test/**/*.ts\""
     ]
-  }
+  },
+  "packageManager": "yarn@4.1.1"
 }

@@ -1,36 +1,38 @@
 # syntax=docker/dockerfile:1
 
-FROM node:18.16.1-alpine3.18 as builder
+
+FROM node:20.11.1-alpine3.18 as builder
+
+ENV NODE_ENV=production
+ENV YARN_VERSION=4.1.1
+RUN corepack enable && corepack prepare yarn@${YARN_VERSION}
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
 COPY . .
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn ./.yarn
 
 RUN wget -q -t3 'https://packages.doppler.com/public/cli/rsa.8004D9FF50437357.key' -O /etc/apk/keys/cli@doppler-8004D9FF50437357.rsa.pub && \
   echo 'https://packages.doppler.com/public/cli/alpine/any-version/main' | tee -a /etc/apk/repositories && \
   apk add doppler
 
-RUN yarn
-
+RUN yarn install --immutable
 RUN yarn build
 
-FROM node:18.16.1-alpine3.18
+FROM node:20.11.1-alpine3.18
+WORKDIR /app
 
 ENV NODE_ENV=production
 
-WORKDIR /app
-
-COPY package.json yarn.lock ./
+COPY --from=builder /app/dist ./dist
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY .yarn ./.yarn
+RUN yarn
 
 RUN wget -q -t3 'https://packages.doppler.com/public/cli/rsa.8004D9FF50437357.key' -O /etc/apk/keys/cli@doppler-8004D9FF50437357.rsa.pub && \
   echo 'https://packages.doppler.com/public/cli/alpine/any-version/main' | tee -a /etc/apk/repositories && \
   apk add doppler
 
-RUN yarn
-
-COPY --from=builder /app/dist ./dist
-
 EXPOSE 8080
-
 CMD ["doppler", "run", "--", "node", "dist/src/main.js"]
