@@ -100,6 +100,7 @@ export class MediaService {
           resource_name: resourceName,
           description: createMediaDto.description,
           media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
+          size: createMediaDto.size,
         })
         .returning('*');
 
@@ -143,6 +144,7 @@ export class MediaService {
         .update({
           name: updateMediaDto.name ? updateMediaDto.name : undefined,
           description: updateMediaDto.description ? updateMediaDto.description : undefined,
+          size: updateMediaDto.size ? updateMediaDto.size : undefined,
         })
         .where({ id: mediaId })
         .returning('*');
