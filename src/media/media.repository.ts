@@ -9,6 +9,7 @@ class Media {
   resource_name: string;
   description: string;
   media_type_id: number;
+  size: number;
   created_at: Date;
   updated_at: Date;
 }
