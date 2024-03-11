@@ -347,7 +347,7 @@ export class ContentService {
               });
 
             if (!isArray(contentData) || !contentData.every(Number.isInteger))
-              throw new BadRequestException(['relation field must be an array of integers']);
+              throw new BadRequestException(['relation field value must be an array of integers']);
 
             if (relation_definition.relation_type !== 'NxN' && contentData.length != 1)
               throw new UnprocessableEntityException(
@@ -357,7 +357,7 @@ export class ContentService {
             const hasDuplicates = contentData.length !== new Set(contentData).size;
 
             if (hasDuplicates)
-              throw new UnprocessableEntityException('in relations fields array cannot contain duplicates');
+              throw new UnprocessableEntityException('relations fields array cannot contain duplicates');
 
             dataToAdd[field.physicalName] = await Promise.all(
               (contentData as Array<number>).map(async (value) => {
@@ -535,6 +535,19 @@ export class ContentService {
               .where({
                 field_id: field.id,
               });
+
+            if (!isArray(contentData) || !contentData.every(Number.isInteger))
+              throw new BadRequestException(['relation field value must be an array of integers']);
+
+            if (relation_definition.relation_type !== 'NxN' && contentData.length != 1)
+              throw new UnprocessableEntityException(
+                'in 1xN and 1x1 relations fields, only array of length 1 are accepted',
+              );
+
+            const hasDuplicates = contentData.length !== new Set(contentData).size;
+
+            if (hasDuplicates)
+              throw new UnprocessableEntityException('relations fields array cannot contain duplicates');
 
             dataToAdd[field.physicalName] = await Promise.all(
               (contentData as Array<number>).map(async (value) => {
