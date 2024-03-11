@@ -20,7 +20,7 @@ import { Project } from 'src/projects/entities';
 
 type DataToAddType = {
   field?: ModelFieldType;
-  value?: string | number | boolean | { [key: string]: any } | Array<number>;
+  value?: string | number | boolean | { [key: string]: unknown } | Array<number>;
 };
 
 @Injectable()
