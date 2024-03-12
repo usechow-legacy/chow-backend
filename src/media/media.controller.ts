@@ -1,10 +1,23 @@
-import { Controller, Get, Post, Patch, Body, Param, Delete, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
-import { CreateMediaDto, UpdateMediaDto } from './dto/index';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  UseInterceptors,
+} from '@nestjs/common';
+import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
 import { MediaService } from './media.service';
 import { ApiKeyGuard } from 'src/settings/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor, MemoryStorageFile, UploadedFile } from '@blazity/nest-file-fastify';
 
 @ApiTags('media')
 @ApiSecurity('x-api-key')
@@ -24,10 +37,24 @@ export class MediaController {
     return this.mediaService.findOne(connection, project, +mediaId);
   }
 
-  @Post()
+  @Post('/internal')
   @UseGuards(ApiKeyGuard, ConnectionGuard)
-  create(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Body() mediaDto: CreateMediaDto) {
-    return this.mediaService.create(connection, project, mediaDto);
+  create_internal(
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @Body() mediaDto: CreateMediaInternalDto,
+  ) {
+    return this.mediaService.create_internal(connection, project, mediaDto);
+  }
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file'))
+  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  create(
+    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @Body() mediaDto: CreateMediaDto,
+    @UploadedFile() file: MemoryStorageFile,
+  ) {
+    return this.mediaService.create(connection, project, mediaDto, file);
   }
 
   @Patch(':id')
