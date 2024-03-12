@@ -74,7 +74,7 @@ export class Model {
       section_id: model.sectionId,
       created_at: model.createdAt,
       updated_at: model.updatedAt,
-      fields: !!model.fields
+      fields: model.fields
         ? model.fields.map((field) => ModelField.toJson(field))
         : undefined,
     };
