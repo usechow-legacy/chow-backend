@@ -74,7 +74,7 @@ export class Page {
       section_id: page.sectionId,
       created_at: page.createdAt,
       updated_at: page.updatedAt,
-      fields: !!page.fields
+      fields: page.fields
         ? page.fields.map((field) => PageField.toJson(field))
         : undefined,
     };

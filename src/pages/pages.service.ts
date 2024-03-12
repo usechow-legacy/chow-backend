@@ -75,7 +75,7 @@ export class PagesService {
       throw new NotFoundException(['Section with provided id not found']);
 
     if (sectionExists.section_for !== 'page')
-      throw new BadRequestException(["This section wasn't mean for page!"]);
+      throw new BadRequestException(['This section wasn\'t mean for page!']);
 
     try {
       let insertedPage;
@@ -217,7 +217,7 @@ export class PagesService {
           !createFieldDto.relation_type.toLowerCase().includes('nxn'))
       ) {
         throw new BadRequestException([
-          "relation_type must be '1x1', '1xN' or 'NxN'",
+          'relation_type must be \'1x1\', \'1xN\' or \'NxN\'',
         ]);
       }
       createFieldDto.relation_type =
@@ -246,7 +246,7 @@ export class PagesService {
 
       if (!labelMf)
         throw new NotFoundException([
-          `relation_label_field_id provided is invalid`,
+          'relation_label_field_id provided is invalid',
         ]);
 
       if (labelMf.model_id != createFieldDto.relation_model_id)
@@ -256,7 +256,7 @@ export class PagesService {
 
       if (labelMf.type != 0 && labelMf.type != 2)
         throw new BadRequestException([
-          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
+          'relation_label_field_id field-type can only be \'Testo\' or \'Email\'',
         ]);
     }
 
@@ -274,7 +274,7 @@ export class PagesService {
     if (fieldType.id === 6) {
       if (createFieldDto.multiple_values === undefined)
         throw new BadRequestException([
-          `field 'multiple_values' must be provided in case of field type 'media'`,
+          'field \'multiple_values\' must be provided in case of field type \'media\'',
         ]);
 
       pageFieldRecord['multiple_values'] = createFieldDto.multiple_values;

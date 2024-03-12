@@ -36,7 +36,7 @@ export const createModelTable = async (
         table.timestamps(false, true);
       });
   } catch (error) {
-    throw new Error("Error creating model's table");
+    throw new Error('Error creating model\'s table');
   }
 };
 
