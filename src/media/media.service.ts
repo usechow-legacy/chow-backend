@@ -124,8 +124,7 @@ export class MediaService {
   }
 
   async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto, file: MemoryStorageFile) {
-    // TODO: Check the _generateFileKey for possible optimizaiton updates
-    const resourceName = this._generateFileKey('');
+    const resourceName = v4();
 
     try {
       const [mediaTypeMatched] = await connection
@@ -145,9 +144,9 @@ export class MediaService {
         })
         .returning('*');
 
-      // TODO: Use a try/catch
       this.CDNuploadFile(file, `projects/${project.physical_name}/media/${resourceName}`);
 
+      // Generate the url for accessing to the resource and return it
       const presignedUrl = await this.getPresignedUrl(
         new GetObjectCommand({
           Bucket: this.configService.get<string>('spaces.bucket'),
