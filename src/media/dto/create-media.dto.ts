@@ -1,19 +1,11 @@
-import { IsNotEmpty, IsString, Length, IsNumber } from 'class-validator';
+import { IsNotEmpty, IsString, Length } from 'class-validator';
 
 export class CreateMediaDto {
   @IsString()
   @Length(3, 100)
-    name: string;
+  name: string;
 
   @IsString()
   @IsNotEmpty()
-    filename: string;
-
-  @IsString()
-  @IsNotEmpty()
-    description: string;
-
-  @IsNumber()
-  @IsNotEmpty()
-    size: number;
+  description: string;
 }
