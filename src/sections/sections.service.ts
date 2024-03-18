@@ -70,7 +70,7 @@ export class SectionsService {
       createSectionDto.section_for !== 'model' &&
       createSectionDto.section_for !== 'page'
     )
-      throw new BadRequestException(["section_for must be 'model' or 'page'"]);
+      throw new BadRequestException(['section_for must be \'model\' or \'page\'']);
 
     const [section] = await connection
       .withSchema(project.physical_name)

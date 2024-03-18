@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CreateMediaDto, UpdateMediaDto } from './dto';
+import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
 import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
@@ -25,6 +25,7 @@ import { Knex } from 'knex';
 import { v4 } from 'uuid';
 import { lookup } from 'mime-types';
 import { Project } from 'src/projects/entities';
+import { MemoryStorageFile } from '@blazity/nest-file-fastify';
 
 @Injectable()
 export class MediaService {
@@ -83,7 +84,7 @@ export class MediaService {
     return { ...media, url: presignedUrl };
   }
 
-  async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto) {
+  async create_internal(connection: Knex, project: Project, createMediaDto: CreateMediaInternalDto) {
     const resourceName = this._generateFileKey(createMediaDto.filename);
 
     try {
@@ -100,6 +101,7 @@ export class MediaService {
           resource_name: resourceName,
           description: createMediaDto.description,
           media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
+          size: createMediaDto.size,
         })
         .returning('*');
 
@@ -114,6 +116,47 @@ export class MediaService {
       return {
         ...media,
         url,
+      };
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Database error');
+    }
+  }
+
+  async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto, file: MemoryStorageFile) {
+    const resourceName = v4();
+
+    try {
+      const [mediaTypeMatched] = await connection
+        .from(constants.database.tables.main.media_types)
+        .select('*')
+        .where({ mimetype: file.mimetype });
+
+      const [media] = await connection
+        .withSchema(project.physical_name)
+        .into(constants.database.tables.tenant.media)
+        .insert({
+          name: createMediaDto.name,
+          resource_name: resourceName,
+          description: createMediaDto.description,
+          media_type_id: mediaTypeMatched ? mediaTypeMatched.id : undefined,
+          size: file.size,
+        })
+        .returning('*');
+
+      this.CDNuploadFile(file, `projects/${project.physical_name}/media/${resourceName}`);
+
+      // Generate the url for accessing to the resource and return it
+      const presignedUrl = await this.getPresignedUrl(
+        new GetObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `projects/${project.physical_name}/media/${media.resource_name}`,
+        }),
+      );
+
+      return {
+        ...media,
+        url: presignedUrl,
       };
     } catch (error) {
       console.log(error);
@@ -143,6 +186,7 @@ export class MediaService {
         .update({
           name: updateMediaDto.name ? updateMediaDto.name : undefined,
           description: updateMediaDto.description ? updateMediaDto.description : undefined,
+          size: updateMediaDto.size ? updateMediaDto.size : undefined,
         })
         .where({ id: mediaId })
         .returning('*');
@@ -191,10 +235,10 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async CDNuploadFile(file: File, path: string) {
+  async CDNuploadFile(file: MemoryStorageFile, path: string) {
     const params: PutObjectCommandInput = {
       Bucket: this.configService.get<string>('spaces.bucket'),
-      Body: file.stream(),
+      Body: file.buffer,
       ACL: 'public-read',
       Key: path,
     };
@@ -274,9 +318,7 @@ export class MediaService {
    * @returns The generated key
    */
   _generateFileKey = (filename: string) => {
-    const ts = new Date().getTime().toString(16);
-
-    return `${v4()}_${ts}_${filename.replace(/[^a-zA-Z0-9_.]/g, '')}`;
+    return `${v4()}_${filename.replace(/[^a-zA-Z0-9_.]/g, '')}`;
   };
 
   /**

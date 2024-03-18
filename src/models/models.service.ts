@@ -103,7 +103,7 @@ export class ModelsService {
     }
 
     if (sectionExists.section_for !== 'model') {
-      throw new BadRequestException(["This section wasn't mean for model!"]);
+      throw new BadRequestException(['This section wasn\'t mean for model!']);
     }
     try {
       let insertedModel;
@@ -301,7 +301,7 @@ export class ModelsService {
           !createFieldDto.relation_type.toLowerCase().includes('nxn'))
       ) {
         throw new BadRequestException([
-          "relation_type must be '1x1', '1xN' or 'NxN'",
+          'relation_type must be \'1x1\', \'1xN\' or \'NxN\'',
         ]);
       }
       createFieldDto.relation_type =
@@ -335,7 +335,7 @@ export class ModelsService {
 
       if (!labelMf)
         throw new NotFoundException([
-          `relation_label_field_id provided is invalid`,
+          'relation_label_field_id provided is invalid',
         ]);
 
       if (labelMf.model_id != createFieldDto.relation_model_id)
@@ -345,7 +345,7 @@ export class ModelsService {
 
       if (labelMf.type != 0 && labelMf.type != 2)
         throw new BadRequestException([
-          `relation_label_field_id field-type can only be 'Testo' or 'Email'`,
+          'relation_label_field_id field-type can only be \'Testo\' or \'Email\'',
         ]);
     }
 
@@ -362,7 +362,7 @@ export class ModelsService {
     if (fieldType.id === FieldTypeEnum.MEDIA) {
       if (createFieldDto.multiple_values === undefined)
         throw new BadRequestException([
-          `field 'multiple_values' must be provided in case of field type 'media'`,
+          'field \'multiple_values\' must be provided in case of field type \'media\'',
         ]);
 
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
