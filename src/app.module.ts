@@ -19,6 +19,7 @@ import { PagesModule } from './pages/pages.module';
 import { PaginationMiddleware } from './middlewares/pagination.middleware';
 import { CacheModule } from '@nestjs/cache-manager';
 import { redisStore } from 'cache-manager-redis-yet';
+import { MetricsModule } from './metrics/metrics.module';
 
 @Module({
   imports: [
@@ -38,12 +39,12 @@ import { redisStore } from 'cache-manager-redis-yet';
     }),
     CacheModule.registerAsync({
       isGlobal: true,
-      useFactory: async (config) => {
+      useFactory: async (configService: ConfigService) => {
         const store = await redisStore({
-          ttl: config.get('redis.ttl'),
+          ttl: configService.get('redis.ttl'),
           socket: {
-            host: config.get('redis.host'),
-            port: config.get('redis.port'),
+            host: configService.get('redis.host'),
+            port: configService.get('redis.port'),
           },
         });
 
@@ -64,6 +65,7 @@ import { redisStore } from 'cache-manager-redis-yet';
     SectionsModule,
     SettingsModule,
     PagesModule,
+    MetricsModule,
   ],
 })
 export class AppModule implements NestModule {
