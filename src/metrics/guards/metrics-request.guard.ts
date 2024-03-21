@@ -1,8 +1,9 @@
-import { CanActivate, ExecutionContext } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 import { MetricsService } from '../metrics.service';
 import { APIKey } from 'src/settings/entities';
 
+@Injectable()
 export class MetricsRequestGuard implements CanActivate {
   constructor(private readonly metricsService: MetricsService) {}
 
