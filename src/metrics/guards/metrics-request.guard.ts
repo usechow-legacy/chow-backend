@@ -1,15 +1,27 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 import { MetricsService } from '../metrics.service';
-import { APIKey } from 'src/settings/entities';
+import { APIKey, ApiKeyType } from 'src/settings/entities';
+import { DatabaseService } from 'src/database/database.service';
+import constants from 'src/constants';
 
 @Injectable()
 export class MetricsRequestGuard implements CanActivate {
-  constructor(private readonly metricsService: MetricsService) {}
+  constructor(
+    private readonly metricsService: MetricsService,
+    private readonly databaseService: DatabaseService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: FastifyRequest & { user: APIKey } = context.switchToHttp().getRequest();
     const { project_name }: { project_name: string } = request.user.payload;
+
+    // If the requester is Chow (ApiKeyType == SYSTEM), skip the checks
+    const [isApiKeyTypeUser] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
+      api_key: APIKey.encode(request.user),
+      type: ApiKeyType.USER,
+    });
+    if (!isApiKeyTypeUser) return true;
 
     const reqCount = await this.metricsService.getRequestNumber(project_name);
 
