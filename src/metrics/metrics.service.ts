@@ -12,11 +12,11 @@ export class MetricsService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: RedisCache,
   ) {}
 
-  async getRequestNumber(projectPhysicalName: string) {
+  async getRequestNumber(projectPhysicalName: string): Promise<number> {
     const key = `request_count:${projectPhysicalName}`;
 
     try {
-      const reqCount = await this.cacheManager.get(key);
+      const reqCount: number = await this.cacheManager.get(key);
 
       return reqCount || 0;
     } catch (error) {
@@ -24,21 +24,21 @@ export class MetricsService {
     }
   }
 
-  async incrementRequestNumber(projectPhysicalName: string) {
+  async incrementRequestNumber(projectPhysicalName: string): Promise<number> {
     const key = `request_count:${projectPhysicalName}`;
 
     try {
-      await this.cacheManager.store.client.incr(key);
+      return await this.cacheManager.store.client.incr(key);
     } catch (error) {
       throw new InternalServerErrorException(this.generalErrorMessage);
     }
   }
 
-  async getUsedStorageSpace(projectPhysicalName: string) {
+  async getUsedStorageSpace(projectPhysicalName: string): Promise<number> {
     const key = `storage_space:${projectPhysicalName}`;
 
     try {
-      const storageSpace = await this.cacheManager.get(key);
+      const storageSpace: number = await this.cacheManager.get(key);
 
       return storageSpace || 0;
     } catch (error) {
@@ -46,17 +46,17 @@ export class MetricsService {
     }
   }
 
-  async addUsedStorageSpace(projectPhysicalName: string, bytes: number) {
+  async addUsedStorageSpace(projectPhysicalName: string, bytes: number): Promise<number> {
     const key = `storage_space:${projectPhysicalName}`;
 
     try {
-      await this.cacheManager.store.client.incrBy(key, bytes);
+      return await this.cacheManager.store.client.incrBy(key, bytes);
     } catch (error) {
       throw new InternalServerErrorException(this.generalErrorMessage);
     }
   }
 
-  async removeUsedStorageSpace(projectPhysicalName: string, bytes: number) {
+  async removeUsedStorageSpace(projectPhysicalName: string, bytes: number): Promise<number> {
     const key = `storage_space:${projectPhysicalName}`;
 
     try {
@@ -64,6 +64,7 @@ export class MetricsService {
       if (bytesLeft < 0) {
         await this.cacheManager.set(key, 0);
       }
+      return bytesLeft < 0 ? 0 : bytesLeft;
     } catch (error) {
       throw new InternalServerErrorException(this.generalErrorMessage);
     }

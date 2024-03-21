@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Inject,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Inject, UnauthorizedException } from '@nestjs/common';
 import { FastifyRequest } from 'fastify';
 import constants from 'src/constants';
 import { DatabaseService } from 'src/database/database.service';
@@ -30,7 +25,7 @@ export class ApiKeyGuard implements CanActivate {
       });
     if (!apikeyFound) throw new UnauthorizedException('invalid api key');
 
-    (request as any).user = APIKey.decode(String(api_key));
+    (request as FastifyRequest & { user: APIKey }).user = APIKey.decode(String(api_key));
 
     return true;
   }
