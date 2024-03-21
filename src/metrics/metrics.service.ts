@@ -13,7 +13,7 @@ export class MetricsService {
   ) {}
 
   async getRequestNumber(projectPhysicalName: string) {
-    const key = `reqCount_${projectPhysicalName}`;
+    const key = `request_count:${projectPhysicalName}`;
 
     try {
       const reqCount = await this.cacheManager.get(key);
@@ -25,7 +25,7 @@ export class MetricsService {
   }
 
   async incrementRequestNumber(projectPhysicalName: string) {
-    const key = `reqCount_${projectPhysicalName}`;
+    const key = `request_count:${projectPhysicalName}`;
 
     try {
       await this.cacheManager.store.client.incr(key);
@@ -35,7 +35,7 @@ export class MetricsService {
   }
 
   async getUsedStorageSpace(projectPhysicalName: string) {
-    const key = `storageSpace_${projectPhysicalName}`;
+    const key = `storage_space:${projectPhysicalName}`;
 
     try {
       const storageSpace = await this.cacheManager.get(key);
@@ -47,7 +47,7 @@ export class MetricsService {
   }
 
   async addUsedStorageSpace(projectPhysicalName: string, bytes: number) {
-    const key = `storageSpace_${projectPhysicalName}`;
+    const key = `storage_space:${projectPhysicalName}`;
 
     try {
       await this.cacheManager.store.client.incrBy(key, bytes);
@@ -57,7 +57,7 @@ export class MetricsService {
   }
 
   async removeUsedStorageSpace(projectPhysicalName: string, bytes: number) {
-    const key = `storageSpace_${projectPhysicalName}`;
+    const key = `storage_space:${projectPhysicalName}`;
 
     try {
       const bytesLeft = await this.cacheManager.store.client.decrBy(key, bytes);
