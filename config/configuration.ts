@@ -34,4 +34,10 @@ export default () => ({
       secret: process.env.SPACES_SECRET_KEY,
     },
   },
+  payments: {
+    stripe: {
+      public: process.env.STRIPE_PUBLIC_KEY,
+      private: process.env.STRIPE_PRIVATE_KEY,
+    },
+  },
 });
