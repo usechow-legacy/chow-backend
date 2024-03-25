@@ -14,7 +14,7 @@ export class MetricsRequestGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: FastifyRequest & { user: APIKey } = context.switchToHttp().getRequest();
-    const { project_name }: { project_name: string } = request.user.payload;
+    const { project_name } = request.user.payload as { project_name: string };
 
     // If the requester is Chow (ApiKeyType == SYSTEM), skip the checks
     const [isApiKeyTypeUser] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
