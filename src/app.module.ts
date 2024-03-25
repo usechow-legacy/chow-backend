@@ -17,6 +17,7 @@ import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
 import { PaginationMiddleware } from './middlewares/pagination.middleware';
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { PaginationMiddleware } from './middlewares/pagination.middleware';
     SectionsModule,
     SettingsModule,
     PagesModule,
+    PaymentsModule,
   ],
 })
 export class AppModule implements NestModule {
