@@ -30,13 +30,40 @@ export class PaymentsService {
     }
   }
 
-  async createPaymentIntent() {
-    const paymentIntent = await this.stripe.paymentIntents.create({
-      amount: 1990,
-      currency: 'usd',
-      automatic_payment_methods: {
-        enabled: true,
-      },
-    });
+  async getPlan(id: string) {
+    try {
+      const plan = await this.stripe.products.retrieve(id, {
+        expand: ['default_price'],
+      });
+
+      return {
+        id: plan.id,
+        name: plan.name,
+        price: (plan.default_price as Stripe.Price).unit_amount,
+      };
+    } catch (error) {
+      this.logger.error(error.message);
+      throw error;
+    }
+  }
+
+  async createPaymentIntent(id: string) {
+    try {
+      const plan = await this.getPlan(id);
+      const paymentIntent = await this.stripe.paymentIntents.create({
+        amount: plan.price,
+        currency: 'eur',
+        automatic_payment_methods: {
+          enabled: true,
+        },
+      });
+
+      return {
+        client_secret: paymentIntent.client_secret,
+      };
+    } catch (error) {
+      this.logger.error(error.message);
+      throw error;
+    }
   }
 }
