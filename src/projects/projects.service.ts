@@ -19,12 +19,14 @@ import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { PaymentsService } from 'src/payments/payments.service';
 
 @Injectable()
 export class ProjectsService {
   constructor(
     private readonly configService: ConfigService,
     private databaseService: DatabaseService,
+    private readonly paymentsService: PaymentsService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
     @InjectPinoLogger(ProjectsService.name)
@@ -37,11 +39,11 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(createProjectDto: CreateProjectDto, adminId: number) {
+  async create(createProjectDto: CreateProjectDto, admin: Admin) {
     this.logger.info({
       action: 'create',
       message: 'creating project',
-      data: { createProjectDto, adminId },
+      data: { createProjectDto, admin: admin.id },
     });
 
     const [project] = await this.databaseService
@@ -52,14 +54,12 @@ export class ProjectsService {
       this.logger.info({
         action: 'create',
         message: 'project already exists',
-        data: { createProjectDto, adminId },
+        data: { createProjectDto, admin: admin.id },
       });
       throw new ConflictException();
     }
 
     try {
-      const databaseName = v4();
-
       const ts = new Date().getTime().toString(16);
       const filename = `${ts}-${createProjectDto.file_name}`;
       const path = `logos/${filename}`;
@@ -69,7 +69,7 @@ export class ProjectsService {
         this.logger.error({
           action: 'create',
           message: 'schema not created',
-          data: { createProjectDto, adminId },
+          data: { createProjectDto, admin: admin.id },
         });
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
@@ -90,19 +90,31 @@ export class ProjectsService {
         })
         .returning('*');
 
+      const payment = await this.paymentsService.createSubscription(createProjectDto.price_id, admin.email);
+
+      if (!payment.success) {
+        this.logger.error({
+          action: 'create',
+          message: 'payment not created',
+          data: { createProjectDto, admin: admin.id },
+        });
+        throw new InternalServerErrorException('Could not create the project! Retry later...');
+      }
+
       const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
-          key: databaseName,
           logo_id: createdLogo.id,
+          active: false,
+          stripe_subscription_id: payment.data.session,
         })
         .returning('*');
 
       await this.databaseService.connection(constants.database.tables.main.project_admins).insert({
         project_id: createdProject.id,
-        admin_id: adminId,
+        admin_id: admin.id,
       });
 
       const payload: { project_id: number; project_name: string } = {
@@ -119,12 +131,12 @@ export class ProjectsService {
         type: ApiKeyType.SYSTEM,
       });
 
-      return { ...createdProject, api_key, url };
+      return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
       this.logger.error({
         action: 'create',
         message: 'creating project',
-        data: { createProjectDto, adminId },
+        data: { createProjectDto, admin: admin.id },
         error,
       });
 
@@ -389,12 +401,5 @@ export class ProjectsService {
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
-  }
-
-  async updatePaymentInfo(projectPhysicalName: string, active: boolean, sessionId: string) {
-    await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .where({ physical_name: projectPhysicalName })
-      .update({ active, stripe_product_id: sessionId });
   }
 }

@@ -22,6 +22,6 @@ export class PaymentsController {
   @Post('subscription')
   @UseGuards(AtGuard)
   async createSubscription(@Body() body: CreateSubscription) {
-    return this.paymentsService.createSubscription(body.project_physical_name, body.price_id, body.email);
+    return this.paymentsService.createSubscription(body.price_id, body.email);
   }
 }

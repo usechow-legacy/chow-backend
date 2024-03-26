@@ -15,7 +15,6 @@ export async function up(knex: Knex): Promise<void> {
       table.increments('id');
       table.string('logical_name', 255).notNullable();
       table.string('physical_name', 255).notNullable().unique();
-      table.string('database_name', 255).notNullable().unique();
       table.timestamps(false, true);
     })
     .createTable('project_admins', (table) => {
@@ -29,8 +28,5 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  return knex.schema
-    .dropTable('project_admins')
-    .dropTable('projects')
-    .dropTable('admins');
+  return knex.schema.dropTable('project_admins').dropTable('projects').dropTable('admins');
 }

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ProjectsService } from 'src/projects/projects.service';
 import Stripe from 'stripe';
 
 @Injectable()
@@ -8,10 +7,7 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private stripe: Stripe;
 
-  constructor(
-    private readonly configService: ConfigService,
-    private readonly projectService: ProjectsService,
-  ) {
+  constructor(private readonly configService: ConfigService) {
     this.stripe = new Stripe(configService.get('payments.stripe.private'));
   }
 
@@ -51,23 +47,29 @@ export class PaymentsService {
     }
   }
 
-  async createSubscription(projectPhysicalName: string, priceId: string, email: string) {
-    const session = await this.stripe.checkout.sessions.create({
-      mode: 'subscription',
-      line_items: [
-        {
-          price: priceId,
-          quantity: 1,
-        },
-      ],
-      payment_method_types: ['card'],
-      allow_promotion_codes: true,
-      customer_email: email,
-      success_url: 'http://localhost:3000?status=success&session_id={CHECKOUT_SESSION_ID}',
-      cancel_url: 'http://localhost:3000?status=cancel',
-    });
-    await this.projectService.updatePaymentInfo(projectPhysicalName, true, session.id);
+  async createSubscription(priceId: string, email: string) {
+    try {
+      const session = await this.stripe.checkout.sessions.create({
+        mode: 'subscription',
+        line_items: [
+          {
+            price: priceId,
+            quantity: 1,
+          },
+        ],
+        payment_method_types: ['card'],
+        allow_promotion_codes: true,
+        customer_email: email,
+        success_url: 'http://localhost:3000?status=success&session_id={CHECKOUT_SESSION_ID}',
+        cancel_url: 'http://localhost:3000?status=cancel',
+      });
 
-    return { url: session.url };
+      console.log({ url: session.url, session: session.id });
+
+      return { success: true, data: { url: session.url, session: session.id } };
+    } catch (error) {
+      this.logger.error({ message: 'Error creating subscription', error: error.message });
+      return { success: false, error: 'Error creating subscription' };
+    }
   }
 }
