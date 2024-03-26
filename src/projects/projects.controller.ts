@@ -43,6 +43,12 @@ export class ProjectsController {
     return this.projectsService.create(createProjectDto, admin);
   }
 
+  @Post('activate')
+  @UseGuards(AtGuard)
+  activate(@Body('session_id') sessionId: string) {
+    return this.projectsService.activateProject(sessionId);
+  }
+
   @Get()
   @UseGuards(AtGuard)
   findAll(@AdminDecorator('id') adminId: number) {

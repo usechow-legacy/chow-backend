@@ -60,7 +60,7 @@ export class PaymentsService {
         payment_method_types: ['card'],
         allow_promotion_codes: true,
         customer_email: email,
-        success_url: 'http://localhost:3000?status=success&session_id={CHECKOUT_SESSION_ID}',
+        success_url: 'http://localhost:3000/activate?session_id={CHECKOUT_SESSION_ID}',
         cancel_url: 'http://localhost:3000?status=cancel',
       });
 

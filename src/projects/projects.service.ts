@@ -144,6 +144,32 @@ export class ProjectsService {
     }
   }
 
+  async activateProject(sessionId: string) {
+    try {
+      const [activatedProject] = await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .where({ stripe_subscription_id: sessionId })
+        .update({
+          active: true,
+        })
+        .returning('*');
+
+      if (!activatedProject) {
+        throw new NotFoundException('Project not found');
+      }
+
+      return activatedProject;
+    } catch (error) {
+      this.logger.error({
+        action: 'activateProject',
+        message: 'activating project',
+        data: { sessionId },
+        error,
+      });
+      throw new InternalServerErrorException('Could not activate the project! Retry later...');
+    }
+  }
+
   async findAll(adminId: number) {
     const projectsList = await this.databaseService
       .connection(constants.database.tables.main.projects)
