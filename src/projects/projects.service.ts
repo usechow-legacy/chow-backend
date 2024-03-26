@@ -105,7 +105,7 @@ export class ProjectsService {
         admin_id: adminId,
       });
 
-      const payload: any = {
+      const payload: { project_id: number; project_name: string } = {
         project_id: createdProject.id,
         project_name: createdProject.physical_name,
       };
@@ -168,6 +168,7 @@ export class ProjectsService {
           ),
         },
         admins: adminsList,
+        active: p.active,
       };
 
       return project;
@@ -388,5 +389,12 @@ export class ProjectsService {
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
+  }
+
+  async updatePaymentInfo(projectPhysicalName: string, active: boolean, sessionId: string) {
+    await this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName })
+      .update({ active, stripe_product_id: sessionId });
   }
 }
