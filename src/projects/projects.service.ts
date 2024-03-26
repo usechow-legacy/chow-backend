@@ -242,6 +242,7 @@ export class ProjectsService {
       physical_name: projectQueryResult.physical_name,
       logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
       admins: adminsList,
+      active: projectQueryResult.active,
     };
 
     const [system_api_key] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
