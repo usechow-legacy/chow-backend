@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { AtGuard } from 'src/auth/guards';
-import { CreatePaymentIntentDto } from './dto/create-payment-Intent.dto';
+import { CreateSubscription } from './dto/create-susbscription.dto';
 
 @Controller('payments')
 export class PaymentsController {
@@ -19,9 +19,9 @@ export class PaymentsController {
     return this.paymentsService.getPlan(id);
   }
 
-  @Post('payment-intent')
+  @Post('subscription')
   @UseGuards(AtGuard)
-  async createPaymentIntent(@Body() body: CreatePaymentIntentDto) {
-    return this.paymentsService.createPaymentIntent(body.plan_id);
+  async createSubscription(@Body() body: CreateSubscription) {
+    return this.paymentsService.createSubscription(body.price_id, body.email);
   }
 }

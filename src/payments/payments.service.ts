@@ -47,23 +47,22 @@ export class PaymentsService {
     }
   }
 
-  async createPaymentIntent(id: string) {
-    try {
-      const plan = await this.getPlan(id);
-      const paymentIntent = await this.stripe.paymentIntents.create({
-        amount: plan.price,
-        currency: 'eur',
-        automatic_payment_methods: {
-          enabled: true,
+  async createSubscription(priceId: string, email: string) {
+    const session = await this.stripe.checkout.sessions.create({
+      mode: 'subscription',
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
         },
-      });
+      ],
+      payment_method_types: ['card'],
+      allow_promotion_codes: true,
+      customer_email: email,
+      success_url: 'http://localhost:3000?status=success&session_id={CHECKOUT_SESSION_ID}',
+      cancel_url: 'http://localhost:3000?status=cancel',
+    });
 
-      return {
-        client_secret: paymentIntent.client_secret,
-      };
-    } catch (error) {
-      this.logger.error(error.message);
-      throw error;
-    }
+    return { url: session.url };
   }
 }
