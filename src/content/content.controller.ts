@@ -17,6 +17,7 @@ import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { PaginationDecorator } from 'src/utils/pagination.decorator';
+import { MetricsRequestGuard } from 'src/metrics/guards';
 
 @ApiTags('content')
 @ApiSecurity('x-api-key')
@@ -25,7 +26,7 @@ export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
   @Get('relation/:modelFieldId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAllByRelationId(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('modelFieldId') modelFieldId: number,
@@ -35,7 +36,7 @@ export class ContentController {
   }
 
   @Get()
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAll(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
@@ -45,7 +46,7 @@ export class ContentController {
   }
 
   @Get(':contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findOne(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
@@ -55,7 +56,7 @@ export class ContentController {
   }
 
   @Post()
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   create(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
@@ -69,7 +70,7 @@ export class ContentController {
   }
 
   @Patch(':contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   update(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
@@ -80,7 +81,7 @@ export class ContentController {
   }
 
   @Delete(':contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   remove(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,

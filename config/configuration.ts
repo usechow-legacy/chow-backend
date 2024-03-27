@@ -10,6 +10,11 @@ export default () => ({
     user: process.env.PGUSER,
     certificate: process.env.DB_CERT,
   },
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    ttl: parseInt(process.env.REDIS_TTL),
+  },
   jwt: {
     at: {
       secret: process.env.JWT_AT_SECRET,
