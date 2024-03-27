@@ -1,7 +1,5 @@
-const b64decode = (str: string): string =>
-  Buffer.from(str, 'base64').toString('binary');
-const b64encode = (str: string): string =>
-  Buffer.from(str, 'binary').toString('base64');
+const b64decode = (str: string): string => Buffer.from(str, 'base64').toString('binary');
+const b64encode = (str: string): string => Buffer.from(str, 'binary').toString('base64');
 
 export enum ApiKeyType {
   SYSTEM = 'system',
@@ -12,7 +10,7 @@ export class APIKey {
   constructor(
     readonly randomNumber: number,
     readonly timestamp: number,
-    readonly payload: any,
+    readonly payload: unknown,
   ) {}
 
   /**
@@ -20,7 +18,7 @@ export class APIKey {
    * @param payload The payload of the token
    * @returns The `APIKey` object
    */
-  static create(payload: any) {
+  static create(payload: unknown) {
     return new APIKey(Math.round(Math.random() * 15), Date.now(), payload);
   }
 
@@ -31,10 +29,7 @@ export class APIKey {
    */
   static encode(apiKey: APIKey): string {
     return (
-      apiKey.randomNumber.toString(16) +
-      apiKey.timestamp.toString(16) +
-      '.' +
-      b64encode(JSON.stringify(apiKey.payload))
+      apiKey.randomNumber.toString(16) + apiKey.timestamp.toString(16) + '.' + b64encode(JSON.stringify(apiKey.payload))
     );
   }
 
@@ -45,7 +40,7 @@ export class APIKey {
    */
   static decode(apiKey: string): APIKey {
     const randomNumber = Number.parseInt(apiKey[0], 16);
-    const timestamp = Number.parseInt(apiKey.split('.')[0].substring(1));
+    const timestamp = Number.parseInt(apiKey.split('.')[0].substring(1), 16);
     const payload = JSON.parse(b64decode(apiKey.split('.')[1]));
 
     return new APIKey(randomNumber, timestamp, payload);
