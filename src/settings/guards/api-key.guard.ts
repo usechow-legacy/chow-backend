@@ -25,7 +25,7 @@ export class ApiKeyGuard implements CanActivate {
       });
     if (!apikeyFound) throw new UnauthorizedException('invalid api key');
 
-    (request as unknown as { [key: string]: unknown }).user = APIKey.decode(String(api_key));
+    (request as FastifyRequest & { user: APIKey }).user = APIKey.decode(String(api_key));
 
     return true;
   }

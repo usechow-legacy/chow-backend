@@ -1,5 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { CacheModule } from '@nestjs/cache-manager';
+import { redisStore } from 'cache-manager-redis-yet';
 import pino from 'pino';
 import { ModelsModule } from './models/models.module';
 import { DatabaseModule } from './database/database.module';
@@ -18,6 +20,7 @@ import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
 import { PaginationMiddleware } from './middlewares/pagination.middleware';
 import { PaymentsModule } from './payments/payments.module';
+import { MetricsModule } from './metrics/metrics.module';
 
 @Module({
   imports: [
@@ -35,6 +38,21 @@ import { PaymentsModule } from './payments/payments.module';
       load: [configuration],
       isGlobal: true,
     }),
+    CacheModule.registerAsync({
+      isGlobal: true,
+      useFactory: async (configService: ConfigService) => {
+        const store = await redisStore({
+          ttl: configService.get('redis.ttl'),
+          socket: {
+            host: configService.get('redis.host'),
+            port: configService.get('redis.port'),
+          },
+        });
+
+        return { store };
+      },
+      inject: [ConfigService],
+    }),
     ModelsModule,
     ContentModule,
     DatabaseModule,
@@ -49,6 +67,7 @@ import { PaymentsModule } from './payments/payments.module';
     SettingsModule,
     PagesModule,
     PaymentsModule,
+    MetricsModule,
   ],
 })
 export class AppModule implements NestModule {
