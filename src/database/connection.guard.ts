@@ -47,6 +47,10 @@ export class ConnectionGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
+    if (!project.active) {
+      throw new ForbiddenException('project is not active');
+    }
+
     const connection = this.databaseService.connection;
     if (!connection) {
       throw new InternalServerErrorException();

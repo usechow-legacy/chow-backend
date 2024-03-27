@@ -1,22 +1,6 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
-import {
-  CreateProjectDto,
-  UpdateProjectDto,
-  InviteDto,
-  AcceptInviteDto,
-} from './dto/index';
+import { CreateProjectDto, UpdateProjectDto, InviteDto, AcceptInviteDto } from './dto/index';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
 import { Project } from './entities/project.entity';
@@ -32,10 +16,7 @@ export class ProjectsController {
   @Post('accept-invite')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard)
-  acceptInvite(
-    @Body() acceptInviteDto: AcceptInviteDto,
-    @AdminDecorator() admin: Admin,
-  ) {
+  acceptInvite(@Body() acceptInviteDto: AcceptInviteDto, @AdminDecorator() admin: Admin) {
     return this.projectsService.acceptInvite(acceptInviteDto, admin);
   }
 
@@ -57,8 +38,15 @@ export class ProjectsController {
   create(
     @Body() createProjectDto: CreateProjectDto,
     @AdminDecorator('id') adminId: number,
+    @AdminDecorator() admin: Admin,
   ) {
-    return this.projectsService.create(createProjectDto, adminId);
+    return this.projectsService.create(createProjectDto, admin);
+  }
+
+  @Post('activate')
+  @UseGuards(AtGuard)
+  activate(@Body('session_id') sessionId: string) {
+    return this.projectsService.activateProject(sessionId);
   }
 
   @Get()
@@ -77,10 +65,7 @@ export class ProjectsController {
   @Patch(':projectPhysicalName')
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  update(
-    @Param('projectPhysicalName') projectPhysicalName: string,
-    @Body() updateProjectDto: UpdateProjectDto,
-  ) {
+  update(@Param('projectPhysicalName') projectPhysicalName: string, @Body() updateProjectDto: UpdateProjectDto) {
     return this.projectsService.update(projectPhysicalName, updateProjectDto);
   }
 
