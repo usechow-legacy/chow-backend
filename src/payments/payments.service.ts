@@ -47,7 +47,9 @@ export class PaymentsService {
     }
   }
 
-  async createSubscription(priceId: string, email: string) {
+  async createSubscription(projectPhysicalName: string, priceId: string, email: string) {
+    console.log({ cancel: `${this.configService.get('app_url')}/cancel?project=${projectPhysicalName}` });
+
     try {
       const session = await this.stripe.checkout.sessions.create({
         mode: 'subscription',
@@ -60,11 +62,9 @@ export class PaymentsService {
         payment_method_types: ['card'],
         allow_promotion_codes: true,
         customer_email: email,
-        success_url: 'http://localhost:3000/activate?session_id={CHECKOUT_SESSION_ID}',
-        cancel_url: 'http://localhost:3000?status=cancel',
+        success_url: `${this.configService.get('app_url')}/activate?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${this.configService.get('app_url')}/cancel?project=${projectPhysicalName}`,
       });
-
-      console.log({ url: session.url, session: session.id });
 
       return { success: true, data: { url: session.url, session: session.id } };
     } catch (error) {

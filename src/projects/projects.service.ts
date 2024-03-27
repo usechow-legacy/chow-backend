@@ -90,7 +90,11 @@ export class ProjectsService {
         })
         .returning('*');
 
-      const payment = await this.paymentsService.createSubscription(createProjectDto.price_id, admin.email);
+      const payment = await this.paymentsService.createSubscription(
+        createProjectDto.physical_name,
+        createProjectDto.price_id,
+        admin.email,
+      );
 
       if (!payment.success) {
         this.logger.error({
