@@ -16,7 +16,7 @@ export abstract class MetricsStorageBaseGuard implements CanActivate {
     const fileLen = await this.getFileLength(context);
     const usedSpace = await this.metricsService.getUsedStorageSpace(project_name);
 
-    if (usedSpace + fileLen > 1024 * 1024 * 1024 /* 1 GB */) return;
+    if (usedSpace + fileLen > 1024 * 1024 * 1024 /* 1 GB */) return false;
 
     return true;
   }
