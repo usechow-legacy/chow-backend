@@ -21,10 +21,13 @@ export class SettingsService {
 
     if (!project) throw new NotFoundException(['project not found']);
 
-    const api_keys = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
-      project_id: project.id,
-      type: ApiKeyType.USER,
-    });
+    const api_keys = await this.databaseService
+      .connection(constants.database.tables.main.api_keys)
+      .where({
+        project_id: project.id,
+        type: ApiKeyType.USER,
+      })
+      .select(['id', 'name', 'description', 'api_key', 'created_at', 'updated_at']);
 
     return api_keys;
   }
