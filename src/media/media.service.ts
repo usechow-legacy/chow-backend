@@ -26,13 +26,17 @@ import { v4 } from 'uuid';
 import { lookup } from 'mime-types';
 import { Project } from 'src/projects/entities';
 import { MemoryStorageFile } from '@blazity/nest-file-fastify';
+import { MetricsService } from 'src/metrics/metrics.service';
 
 @Injectable()
 export class MediaService {
   private readonly logger = new Logger(MediaService.name);
   private s3: S3Client;
 
-  constructor(private configService: ConfigService) {
+  constructor(
+    private configService: ConfigService,
+    private metricsService: MetricsService,
+  ) {
     this.s3 = new S3Client({
       endpoint: `https://${this.configService.get<string>('spaces.region')}.digitaloceanspaces.com`,
       region: this.configService.get<string>('spaces.region'),
@@ -112,7 +116,7 @@ export class MediaService {
           ACL: 'public-read',
         }),
       );
-
+      await this.metricsService.addUsedStorageSpace(project.physical_name, createMediaDto.size);
       return {
         ...media,
         url,
@@ -144,7 +148,8 @@ export class MediaService {
         })
         .returning('*');
 
-      this.CDNuploadFile(file, `projects/${project.physical_name}/media/${resourceName}`);
+      await this.CDNuploadFile(file, `projects/${project.physical_name}/media/${resourceName}`);
+      await this.metricsService.addUsedStorageSpace(project.physical_name, file.size);
 
       // Generate the url for accessing to the resource and return it
       const presignedUrl = await this.getPresignedUrl(
@@ -218,6 +223,7 @@ export class MediaService {
     try {
       const resourcePath = `projects/${project.physical_name}/media/${media.resource_name}`;
       await this.CDNremoveFile(resourcePath);
+      await this.metricsService.removeUsedStorageSpace(project.physical_name, media.size);
     } catch (error) {
       console.log(error);
       throw error;
