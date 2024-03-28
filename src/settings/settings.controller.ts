@@ -1,55 +1,37 @@
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
 import { SettingsService } from './settings.service';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
+import { CreateApiKeyDto } from './dto/create-api-key.dto';
 
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
-  // API Keys
-
-  // Only allow to get all api keys of one project at time
-  @Get('apikeys/:projectPhysicalName')
+  @Get('api-keys/:projectPhysicalName')
   @UseGuards(AtGuard)
-  apikeys_findAll(
-    @AdminDecorator('id') adminId: number,
-    @Param('projectPhysicalName') projectPhysicalName: string,
-  ) {
-    return this.settingsService.apikeys_findAll(adminId, projectPhysicalName);
+  findAllApiKey(@AdminDecorator('id') adminId: number, @Param('projectPhysicalName') projectPhysicalName: string) {
+    return this.settingsService.findAllApiKey(adminId, projectPhysicalName);
   }
 
-  @Post('apikeys/:projectPhysicalName')
+  @Post('api-keys/:projectPhysicalName')
   @UseGuards(AtGuard)
-  apikeys_create(
+  createApiKey(
     @AdminDecorator('id') adminId: number,
     @Param('projectPhysicalName') projectPhysicalName: string,
+    @Body() body: CreateApiKeyDto,
   ) {
-    return this.settingsService.apikeys_create(adminId, projectPhysicalName);
+    return this.settingsService.createApiKey(adminId, projectPhysicalName, body);
   }
 
-  @Delete('apikeys/:projectPhysicalName/:id')
+  @Delete('api-keys/:projectPhysicalName/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard)
-  apikeys_remove(
+  removeApiKey(
     @AdminDecorator('id') adminId: number,
     @Param('projectPhysicalName') projectPhysicalName: string,
     @Param('id') apiKeyId: number,
   ) {
-    return this.settingsService.apikeys_remove(
-      projectPhysicalName,
-      adminId,
-      +apiKeyId,
-    );
+    return this.settingsService.removeApiKey(projectPhysicalName, adminId, +apiKeyId);
   }
-  ///////////////////////////////
 }
