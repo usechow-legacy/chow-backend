@@ -254,7 +254,19 @@ export class ProjectsService {
       type: ApiKeyType.SYSTEM,
     });
 
-    return { ...project, api_key: system_api_key.api_key };
+    return {
+      ...project,
+      api_key: system_api_key.api_key,
+      logo: {
+        ...logo,
+        path: await this.mediaService.getPresignedUrl(
+          new GetObjectCommand({
+            Bucket: this.configService.get<string>('spaces.bucket'),
+            Key: logo.path,
+          }),
+        ),
+      },
+    };
   }
 
   async update(projectPhysicalName: string, updateProjectDto: UpdateProjectDto) {
