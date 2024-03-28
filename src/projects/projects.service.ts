@@ -133,6 +133,8 @@ export class ProjectsService {
         api_key,
         project_id: createdProject.id,
         type: ApiKeyType.SYSTEM,
+        name: 'system',
+        description: 'system api key',
       });
 
       return { logo_url: url, stripe_url: payment.data.url };
