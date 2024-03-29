@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { SettingsService } from './settings.service';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
@@ -22,6 +22,12 @@ export class SettingsController {
     @Body() body: CreateApiKeyDto,
   ) {
     return this.settingsService.createApiKey(adminId, projectPhysicalName, body);
+  }
+
+  @Patch('api-keys/:projectPhysicalName/:id')
+  @UseGuards(AtGuard)
+  updateApiKey(@Param('id') apiKeyId: number, @Body() body: CreateApiKeyDto) {
+    return this.settingsService.updateApiKey(+apiKeyId, body);
   }
 
   @Delete('api-keys/:projectPhysicalName/:id')

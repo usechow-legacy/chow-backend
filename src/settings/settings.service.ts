@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from 'src/database/database.service';
 import { APIKey, ApiKeyType } from './entities';
@@ -6,9 +6,10 @@ import { CreateApiKeyDto } from './dto/create-api-key.dto';
 
 @Injectable()
 export class SettingsService {
+  private readonly logger = new Logger(SettingsService.name);
+
   constructor(private readonly databaseService: DatabaseService) {}
 
-  // API Keys
   async findAllApiKey(adminId: number, projectPhysicalName: string) {
     const [project] = await this.databaseService
       .connection(constants.database.tables.main.projects)
@@ -61,6 +62,35 @@ export class SettingsService {
     });
 
     return { api_key };
+  }
+
+  async updateApiKey(apiKeyId: number, createApiKeyDto: CreateApiKeyDto) {
+    try {
+      const updatedApiKey = await this.databaseService
+        .connection(constants.database.tables.main.api_keys)
+        .update({
+          name: createApiKeyDto.name,
+          description: createApiKeyDto.description,
+        })
+        .where({
+          id: apiKeyId,
+        })
+        .returning(['id', 'name', 'description', 'api_key', 'created_at', 'updated_at']);
+
+      if (!updatedApiKey) {
+        this.logger.log({
+          message: 'Error during editApiKey',
+          error: 'api key not found',
+          data: { id: apiKeyId, dto: createApiKeyDto },
+        });
+        throw new NotFoundException('api key not found');
+      }
+
+      return updatedApiKey;
+    } catch (error) {
+      this.logger.error({ message: 'Error during editApiKey', error: error.message, stack: error.stack });
+      throw error;
+    }
   }
 
   async removeApiKey(projectPhysicalName: string, adminId: number, apiKeyId: number) {
