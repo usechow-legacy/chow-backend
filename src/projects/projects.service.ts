@@ -447,4 +447,27 @@ export class ProjectsService {
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
   }
+
+  async findAdmins(projectPhysicalName: string) {
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!project) throw new NotFoundException(['project not found']);
+
+    const admins = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select(
+        'admins.id',
+        'admins.firstname',
+        'admins.lastname',
+        'admins.email',
+        'admins.created_at',
+        'admins.updated_at',
+      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', project.id);
+
+    return admins;
+  }
 }
