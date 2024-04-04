@@ -13,7 +13,7 @@ import { Project } from './entities/project.entity';
 import constants from '../constants';
 import { Admin } from 'src/admins/entities';
 import { MediaService } from 'src/media/media.service';
-import { ApiKeyType } from 'src/settings/entities';
+import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
@@ -123,7 +123,21 @@ export class ProjectsService {
         admin_id: admin.id,
       });
 
-      await this.settingsService.apikeys_create(admin.id, createdProject.physical_name);
+      const payload: { project_id: number; project_name: string } = {
+        project_id: createdProject.id,
+        project_name: createdProject.physical_name,
+      };
+
+      const api_key_obj = APIKey.create(payload);
+      const api_key = APIKey.encode(api_key_obj);
+
+      await this.databaseService.connection(constants.database.tables.main.api_keys).insert({
+        api_key,
+        project_id: createdProject.id,
+        type: ApiKeyType.SYSTEM,
+        name: 'system',
+        description: 'system api key',
+      });
 
       return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
@@ -435,5 +449,28 @@ export class ProjectsService {
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
+  }
+
+  async findAdmins(projectPhysicalName: string) {
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!project) throw new NotFoundException(['project not found']);
+
+    const admins = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select(
+        'admins.id',
+        'admins.firstname',
+        'admins.lastname',
+        'admins.email',
+        'admins.created_at',
+        'admins.updated_at',
+      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', project.id);
+
+    return admins;
   }
 }

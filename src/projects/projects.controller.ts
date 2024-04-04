@@ -76,4 +76,11 @@ export class ProjectsController {
   remove(@Param('projectPhysicalName') projectPhysicalName: string) {
     return this.projectsService.remove(projectPhysicalName);
   }
+
+  @Get(':projectPhysicalName/admins')
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  getAdmins(@Param('projectPhysicalName') projectPhysicalName: string) {
+    return this.projectsService.findAdmins(projectPhysicalName);
+  }
 }
