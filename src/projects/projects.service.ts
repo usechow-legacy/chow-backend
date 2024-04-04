@@ -133,6 +133,8 @@ export class ProjectsService {
         api_key,
         project_id: createdProject.id,
         type: ApiKeyType.SYSTEM,
+        name: 'system',
+        description: 'system api key',
       });
 
       return { logo_url: url, stripe_url: payment.data.url };
@@ -444,5 +446,28 @@ export class ProjectsService {
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
+  }
+
+  async findAdmins(projectPhysicalName: string) {
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!project) throw new NotFoundException(['project not found']);
+
+    const admins = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select(
+        'admins.id',
+        'admins.firstname',
+        'admins.lastname',
+        'admins.email',
+        'admins.created_at',
+        'admins.updated_at',
+      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', project.id);
+
+    return admins;
   }
 }
