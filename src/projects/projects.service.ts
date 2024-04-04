@@ -13,13 +13,14 @@ import { Project } from './entities/project.entity';
 import constants from '../constants';
 import { Admin } from 'src/admins/entities';
 import { MediaService } from 'src/media/media.service';
-import { APIKey, ApiKeyType } from 'src/settings/entities';
+import { ApiKeyType } from 'src/settings/entities';
 import { AcceptInviteDto, InviteDto } from './dto';
 import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { PaymentsService } from 'src/payments/payments.service';
+import { SettingsService } from 'src/settings/settings.service';
 
 @Injectable()
 export class ProjectsService {
@@ -29,6 +30,7 @@ export class ProjectsService {
     private readonly paymentsService: PaymentsService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
+    private readonly settingsService: SettingsService,
     @InjectPinoLogger(ProjectsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -121,22 +123,11 @@ export class ProjectsService {
         admin_id: admin.id,
       });
 
-      const payload: { project_id: number; project_name: string } = {
-        project_id: createdProject.id,
-        project_name: createdProject.physical_name,
-      };
-
-      const api_key_obj = APIKey.create(payload);
-      const api_key = APIKey.encode(api_key_obj);
-
-      await this.databaseService.connection(constants.database.tables.main.api_keys).insert({
-        api_key,
-        project_id: createdProject.id,
-        type: ApiKeyType.SYSTEM,
-      });
+      await this.settingsService.apikeys_create(admin.id, createdProject.physical_name);
 
       return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
+      console.log(error);
       this.logger.error({
         action: 'create',
         message: 'creating project',

@@ -48,8 +48,6 @@ export class PaymentsService {
   }
 
   async createSubscription(projectPhysicalName: string, priceId: string, email: string) {
-    console.log({ cancel: `${this.configService.get('app_url')}/cancel?project=${projectPhysicalName}` });
-
     try {
       const session = await this.stripe.checkout.sessions.create({
         mode: 'subscription',
