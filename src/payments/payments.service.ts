@@ -49,6 +49,9 @@ export class PaymentsService {
 
   async createSubscription(projectPhysicalName: string, priceId: string, email: string) {
     try {
+      const customer = await this.createCustomer(projectPhysicalName, email);
+      console.log(customer);
+
       const session = await this.stripe.checkout.sessions.create({
         mode: 'subscription',
         line_items: [
@@ -57,17 +60,34 @@ export class PaymentsService {
             quantity: 1,
           },
         ],
+        metadata: {
+          project: projectPhysicalName,
+        },
+        customer: customer.id,
         payment_method_types: ['card'],
         allow_promotion_codes: true,
-        customer_email: email,
         success_url: `${this.configService.get('app_url')}/activate?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${this.configService.get('app_url')}/cancel?project=${projectPhysicalName}`,
       });
 
-      return { success: true, data: { url: session.url, session: session.id } };
+      return { success: true, data: { url: session.url, customer: customer.id } };
     } catch (error) {
       this.logger.error({ message: 'Error creating subscription', error: error.message });
       return { success: false, error: 'Error creating subscription' };
+    }
+  }
+
+  async createCustomer(project: string, email: string) {
+    try {
+      const customer = await this.stripe.customers.create({
+        name: project,
+        email,
+      });
+
+      return customer;
+    } catch (error) {
+      this.logger.error(error.message);
+      throw error;
     }
   }
 }

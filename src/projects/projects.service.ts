@@ -114,7 +114,7 @@ export class ProjectsService {
           logical_name: createProjectDto.logical_name,
           logo_id: createdLogo.id,
           active: false,
-          stripe_subscription_id: payment.data.session,
+          stripe_subscription_id: payment.data.customer,
         })
         .returning('*');
 
@@ -141,7 +141,6 @@ export class ProjectsService {
 
       return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
-      console.log(error);
       this.logger.error({
         action: 'create',
         message: 'creating project',
