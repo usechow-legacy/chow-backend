@@ -90,4 +90,9 @@ export class PaymentsService {
       throw error;
     }
   }
+
+  async getCustomerBySessionId(sessionId: string) {
+    const session = await this.stripe.checkout.sessions.retrieve(sessionId);
+    return session.customer;
+  }
 }

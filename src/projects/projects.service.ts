@@ -154,9 +154,11 @@ export class ProjectsService {
 
   async activateProject(sessionId: string) {
     try {
+      const customer = await this.paymentsService.getCustomerBySessionId(sessionId);
+
       const [activatedProject] = await this.databaseService
         .connection(constants.database.tables.main.projects)
-        .where({ stripe_subscription_id: sessionId })
+        .where({ stripe_subscription_id: customer })
         .update({
           active: true,
         })
