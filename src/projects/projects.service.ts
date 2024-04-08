@@ -93,7 +93,7 @@ export class ProjectsService {
         .returning('*');
 
       const payment = await this.paymentsService.createSubscription(
-        createProjectDto.physical_name,
+        createProjectDto.logical_name,
         createProjectDto.price_id,
         admin.email,
       );
@@ -114,7 +114,7 @@ export class ProjectsService {
           logical_name: createProjectDto.logical_name,
           logo_id: createdLogo.id,
           active: false,
-          stripe_subscription_id: payment.data.customer,
+          stripe_customer_id: payment.data.customer,
         })
         .returning('*');
 
@@ -158,7 +158,7 @@ export class ProjectsService {
 
       const [activatedProject] = await this.databaseService
         .connection(constants.database.tables.main.projects)
-        .where({ stripe_subscription_id: customer })
+        .where({ stripe_customer_id: customer })
         .update({
           active: true,
         })

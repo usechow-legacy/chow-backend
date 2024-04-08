@@ -17,4 +17,10 @@ export class PaymentsController {
   async getPlan(@Param('id') id: string) {
     return this.paymentsService.getPlan(id);
   }
+
+  @Get('portal/:project')
+  @UseGuards(AtGuard)
+  async getCustomerPortal(@Param('project') project: string) {
+    return this.paymentsService.getCustomerPortal(project);
+  }
 }
