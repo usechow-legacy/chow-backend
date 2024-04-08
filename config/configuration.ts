@@ -1,7 +1,7 @@
 export default () => ({
   port: parseInt(process.env.PORT) || 8080,
   env: process.env.NODE_ENV,
-  app_url: process.env.URL,
+  app_url: process.env.APP_URL,
   database: {
     name: process.env.PGDATABASE,
     host: process.env.PGHOST,
@@ -9,6 +9,11 @@ export default () => ({
     port: parseInt(process.env.PGPORT),
     user: process.env.PGUSER,
     certificate: process.env.DB_CERT,
+  },
+  redis: {
+    host: process.env.REDIS_HOST,
+    port: process.env.REDIS_PORT,
+    ttl: parseInt(process.env.REDIS_TTL),
   },
   jwt: {
     at: {
@@ -32,6 +37,12 @@ export default () => ({
     key: {
       access: process.env.SPACES_ACCESS_KEY,
       secret: process.env.SPACES_SECRET_KEY,
+    },
+  },
+  payments: {
+    stripe: {
+      public: process.env.STRIPE_PUBLIC_KEY,
+      private: process.env.STRIPE_PRIVATE_KEY,
     },
   },
 });

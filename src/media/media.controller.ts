@@ -18,6 +18,7 @@ import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor, MemoryStorageFile, UploadedFile } from '@blazity/nest-file-fastify';
+import { MetricsStorageGuard, MetricsStorageInternalGuard } from 'src/metrics/guards';
 
 @ApiTags('media')
 @ApiSecurity('x-api-key')
@@ -38,7 +39,7 @@ export class MediaController {
   }
 
   @Post('/internal')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsStorageInternalGuard)
   create_internal(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() mediaDto: CreateMediaInternalDto,
@@ -48,7 +49,7 @@ export class MediaController {
 
   @Post()
   @UseInterceptors(FileInterceptor('file'))
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsStorageGuard)
   create(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() mediaDto: CreateMediaDto,

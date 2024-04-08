@@ -19,14 +19,18 @@ import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { PaymentsService } from 'src/payments/payments.service';
+import { SettingsService } from 'src/settings/settings.service';
 
 @Injectable()
 export class ProjectsService {
   constructor(
     private readonly configService: ConfigService,
     private databaseService: DatabaseService,
+    private readonly paymentsService: PaymentsService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
+    private readonly settingsService: SettingsService,
     @InjectPinoLogger(ProjectsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -37,11 +41,11 @@ export class ProjectsService {
    * @param createProjectDto Project data
    * @returns The created project
    */
-  async create(createProjectDto: CreateProjectDto, adminId: number) {
+  async create(createProjectDto: CreateProjectDto, admin: Admin) {
     this.logger.info({
       action: 'create',
       message: 'creating project',
-      data: { createProjectDto, adminId },
+      data: { createProjectDto, admin: admin.id },
     });
 
     const [project] = await this.databaseService
@@ -52,14 +56,12 @@ export class ProjectsService {
       this.logger.info({
         action: 'create',
         message: 'project already exists',
-        data: { createProjectDto, adminId },
+        data: { createProjectDto, admin: admin.id },
       });
       throw new ConflictException();
     }
 
     try {
-      const databaseName = v4();
-
       const ts = new Date().getTime().toString(16);
       const filename = `${ts}-${createProjectDto.file_name}`;
       const path = `logos/${filename}`;
@@ -69,7 +71,7 @@ export class ProjectsService {
         this.logger.error({
           action: 'create',
           message: 'schema not created',
-          data: { createProjectDto, adminId },
+          data: { createProjectDto, admin: admin.id },
         });
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
@@ -90,22 +92,38 @@ export class ProjectsService {
         })
         .returning('*');
 
+      const payment = await this.paymentsService.createSubscription(
+        createProjectDto.logical_name,
+        createProjectDto.price_id,
+        admin.email,
+      );
+
+      if (!payment.success) {
+        this.logger.error({
+          action: 'create',
+          message: 'payment not created',
+          data: { createProjectDto, admin: admin.id },
+        });
+        throw new InternalServerErrorException('Could not create the project! Retry later...');
+      }
+
       const [createdProject]: Project[] = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
-          key: databaseName,
           logo_id: createdLogo.id,
+          active: false,
+          stripe_customer_id: payment.data.customer,
         })
         .returning('*');
 
       await this.databaseService.connection(constants.database.tables.main.project_admins).insert({
         project_id: createdProject.id,
-        admin_id: adminId,
+        admin_id: admin.id,
       });
 
-      const payload: any = {
+      const payload: { project_id: number; project_name: string } = {
         project_id: createdProject.id,
         project_name: createdProject.physical_name,
       };
@@ -117,18 +135,48 @@ export class ProjectsService {
         api_key,
         project_id: createdProject.id,
         type: ApiKeyType.SYSTEM,
+        name: 'system',
+        description: 'system api key',
       });
 
-      return { ...createdProject, api_key, url };
+      return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
       this.logger.error({
         action: 'create',
         message: 'creating project',
-        data: { createProjectDto, adminId },
+        data: { createProjectDto, admin: admin.id },
         error,
       });
 
       throw error;
+    }
+  }
+
+  async activateProject(sessionId: string) {
+    try {
+      const customer = await this.paymentsService.getCustomerBySessionId(sessionId);
+
+      const [activatedProject] = await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .where({ stripe_customer_id: customer })
+        .update({
+          active: true,
+        })
+        .returning('*');
+
+      if (!activatedProject) {
+        throw new NotFoundException('Project not found');
+      }
+
+      return activatedProject;
+    } catch (error) {
+      this.logger.error({
+        action: 'activateProject',
+        message: 'activating project',
+        data: { sessionId },
+        error,
+      });
+      throw new InternalServerErrorException('Could not activate the project! Retry later...');
     }
   }
 
@@ -168,6 +216,7 @@ export class ProjectsService {
           ),
         },
         admins: adminsList,
+        active: p.active,
       };
 
       return project;
@@ -203,6 +252,7 @@ export class ProjectsService {
       physical_name: projectQueryResult.physical_name,
       logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
       admins: adminsList,
+      active: projectQueryResult.active,
     };
 
     const [system_api_key] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
@@ -210,7 +260,19 @@ export class ProjectsService {
       type: ApiKeyType.SYSTEM,
     });
 
-    return { ...project, api_key: system_api_key.api_key };
+    return {
+      ...project,
+      api_key: system_api_key.api_key,
+      logo: {
+        ...logo,
+        path: await this.mediaService.getPresignedUrl(
+          new GetObjectCommand({
+            Bucket: this.configService.get<string>('spaces.bucket'),
+            Key: logo.path,
+          }),
+        ),
+      },
+    };
   }
 
   async update(projectPhysicalName: string, updateProjectDto: UpdateProjectDto) {
@@ -388,5 +450,28 @@ export class ProjectsService {
     const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
 
     this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
+  }
+
+  async findAdmins(projectPhysicalName: string) {
+    const [project] = await this.databaseService
+      .connection<Project>(constants.database.tables.main.projects)
+      .where({ physical_name: projectPhysicalName });
+
+    if (!project) throw new NotFoundException(['project not found']);
+
+    const admins = await this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select(
+        'admins.id',
+        'admins.firstname',
+        'admins.lastname',
+        'admins.email',
+        'admins.created_at',
+        'admins.updated_at',
+      )
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', project.id);
+
+    return admins;
   }
 }

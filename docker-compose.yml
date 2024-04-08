@@ -11,6 +11,12 @@ services:
     volumes:
       - db:/data
 
+  cache:
+    image: redis:7.2.4-alpine3.19
+    restart: always
+    ports:
+      - 6379:6379
+
 volumes:
   db:
     driver: local
