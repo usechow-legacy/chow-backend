@@ -20,6 +20,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { PaymentsService } from 'src/payments/payments.service';
+import { SettingsService } from 'src/settings/settings.service';
 
 @Injectable()
 export class ProjectsService {
@@ -29,6 +30,7 @@ export class ProjectsService {
     private readonly paymentsService: PaymentsService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
+    private readonly settingsService: SettingsService,
     @InjectPinoLogger(ProjectsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -91,7 +93,7 @@ export class ProjectsService {
         .returning('*');
 
       const payment = await this.paymentsService.createSubscription(
-        createProjectDto.physical_name,
+        createProjectDto.logical_name,
         createProjectDto.price_id,
         admin.email,
       );
@@ -112,7 +114,7 @@ export class ProjectsService {
           logical_name: createProjectDto.logical_name,
           logo_id: createdLogo.id,
           active: false,
-          stripe_subscription_id: payment.data.session,
+          stripe_customer_id: payment.data.customer,
         })
         .returning('*');
 
@@ -152,9 +154,11 @@ export class ProjectsService {
 
   async activateProject(sessionId: string) {
     try {
+      const customer = await this.paymentsService.getCustomerBySessionId(sessionId);
+
       const [activatedProject] = await this.databaseService
         .connection(constants.database.tables.main.projects)
-        .where({ stripe_subscription_id: sessionId })
+        .where({ stripe_customer_id: customer })
         .update({
           active: true,
         })
