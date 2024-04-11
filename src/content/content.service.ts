@@ -15,9 +15,9 @@ import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
-import { isArray, pickBy } from 'lodash';
+import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
-import { Pagination } from 'src/types/pagination.types';
+import { Pagination, Sorting } from 'src/types/pagination.types';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -31,7 +31,13 @@ export class ContentService {
     private configService: ConfigService,
   ) {}
 
-  async findAllByRelationId(connection: Knex, project: Project, modelFieldId: number, pagination: Pagination) {
+  async findAllByRelationId(
+    connection: Knex,
+    project: Project,
+    modelFieldId: number,
+    pagination: Pagination,
+    sorting: Sorting,
+  ) {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.relation_definitions)
@@ -43,10 +49,10 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
 
-    return this.findAll(connection, project, model.id, pagination);
+    return this.findAll(connection, project, model.id, pagination, sorting);
   }
 
-  async findAll(connection: Knex, project: Project, modelId: number, pagination: Pagination) {
+  async findAll(connection: Knex, project: Project, modelId: number, pagination: Pagination, sorting: Sorting) {
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
     const [model] = await connection
@@ -65,13 +71,30 @@ export class ContentService {
         model_id: modelId,
       });
 
-    let contents = await connection
+    let query = connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .select('*')
       .offset(pagination.page * pagination.limit)
-      .limit(pagination.limit + 1)
-      .orderBy('id', 'asc');
+      .limit(pagination.limit + 1);
+
+    const differenceFields = difference(
+      sorting.map((sort) => sort.field),
+      [...modelFields.map((field) => field.physical_name), 'id', 'created_at', 'updated_at'],
+    );
+
+    if (differenceFields.length > 0) {
+      throw new UnprocessableEntityException(differenceFields, 'Sorting field not found in model fields');
+    }
+    if (sorting.length > 0) {
+      sorting.forEach((sort) => {
+        query = query.orderBy(sort.field, sort.order.toLowerCase());
+      });
+    } else {
+      query = query.orderBy('id', 'asc');
+    }
+
+    let contents = await query;
 
     let hasMore = false;
     if (contents.length > pagination.limit) {

@@ -16,7 +16,7 @@ import { ApiKeyGuard } from 'src/settings/guards';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
-import { PaginationDecorator } from 'src/utils/pagination.decorator';
+import { ContentQueryDecorator } from 'src/utils/content-query.decorator';
 import { MetricsRequestGuard } from 'src/metrics/guards';
 
 @ApiTags('content')
@@ -30,9 +30,9 @@ export class ContentController {
   findAllByRelationId(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('modelFieldId') modelFieldId: number,
-    @PaginationDecorator() pagination,
+    @ContentQueryDecorator() { pagination, sorting },
   ) {
-    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination);
+    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination, sorting);
   }
 
   @Get()
@@ -40,9 +40,9 @@ export class ContentController {
   findAll(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
-    @PaginationDecorator() pagination,
+    @ContentQueryDecorator() { pagination, sorting },
   ) {
-    return this.contentService.findAll(connection, project, model, pagination);
+    return this.contentService.findAll(connection, project, model, pagination, sorting);
   }
 
   @Get(':contentId')
