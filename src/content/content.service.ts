@@ -58,22 +58,20 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    // Get all fields of this model
     const modelFields = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.model_fields)
       .where({
         model_id: modelId,
       });
-    ////////////////////////////////
 
-    // Get all contents of the model and do changes if needed
     let contents = await connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .select('*')
       .offset(pagination.page * pagination.limit)
-      .limit(pagination.limit + 1);
+      .limit(pagination.limit + 1)
+      .orderBy('id', 'asc');
 
     let hasMore = false;
     if (contents.length > pagination.limit) {
