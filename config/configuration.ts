@@ -1,5 +1,6 @@
 export default () => ({
   port: parseInt(process.env.PORT) || 8080,
+  host: process.env.HOST,
   env: process.env.NODE_ENV,
   app_url: process.env.APP_URL,
   database: {

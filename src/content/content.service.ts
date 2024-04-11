@@ -72,8 +72,14 @@ export class ContentService {
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .select('*')
-      .offset(pagination.offset)
-      .limit(pagination.limit);
+      .offset(pagination.page * pagination.limit)
+      .limit(pagination.limit + 1);
+
+    let hasMore = false;
+    if (contents.length > pagination.limit) {
+      contents.pop();
+      hasMore = true;
+    }
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
@@ -159,7 +165,20 @@ export class ContentService {
     });
 
     try {
-      return Promise.all(contents);
+      return {
+        data: await Promise.all(contents),
+        pagination: {
+          ...pagination,
+          has_more: hasMore,
+          prev:
+            pagination.page > 0
+              ? `${this.configService.get('host')}/v1/content?page=${pagination.page - 1}&limit=${pagination.limit}`
+              : null,
+          next: hasMore
+            ? `${this.configService.get('host')}/v1/content?page=${pagination.page + 1}&limit=${pagination.limit}`
+            : null,
+        },
+      };
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
