@@ -17,6 +17,7 @@ import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
 import { isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
+import { Pagination } from 'src/types/pagination.types';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -30,12 +31,7 @@ export class ContentService {
     private configService: ConfigService,
   ) {}
 
-  async findAllByRelationId(
-    connection: Knex,
-    project: Project,
-    modelFieldId: number,
-    pagination: { skip: number; limit: number },
-  ) {
+  async findAllByRelationId(connection: Knex, project: Project, modelFieldId: number, pagination: Pagination) {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.relation_definitions)
@@ -50,7 +46,7 @@ export class ContentService {
     return this.findAll(connection, project, model.id, pagination);
   }
 
-  async findAll(connection: Knex, project: Project, modelId: number, pagination: { skip: number; limit: number }) {
+  async findAll(connection: Knex, project: Project, modelId: number, pagination: Pagination) {
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
     const [model] = await connection
@@ -76,7 +72,7 @@ export class ContentService {
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .select('*')
-      .offset(pagination.limit * pagination.skip)
+      .offset(pagination.offset)
       .limit(pagination.limit);
 
     for (const field of modelFields) {
