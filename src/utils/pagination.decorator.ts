@@ -6,11 +6,11 @@ export const PaginationDecorator = createParamDecorator((data: string | null, ct
   const req = ctx.switchToHttp().getRequest() as PaginationRequest;
 
   const params = qs.parse(req.query);
-  const offset = Number.parseInt(params.offset as string);
+  const page = Number.parseInt(params.page as string);
   const limit = Number.parseInt(params.limit as string);
 
   if (params.offset || params.limit) {
-    if (isNaN(offset) || isNaN(limit) || offset < 0 || limit < 1) {
+    if (isNaN(page) || isNaN(limit) || page < 0 || limit < 1) {
       throw new UnprocessableEntityException('Invalid pagination parameters');
     }
     if (limit > 50) {
@@ -18,5 +18,5 @@ export const PaginationDecorator = createParamDecorator((data: string | null, ct
     }
   }
 
-  return { offset: offset || 0, limit: limit || 20 } as Pagination;
+  return { page: page || 0, limit: limit || 20 } as Pagination;
 });

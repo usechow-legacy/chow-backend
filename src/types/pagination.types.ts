@@ -1,14 +1,14 @@
 import { FastifyRequest } from 'fastify';
 
 export type Pagination = {
-  offset: number;
+  page: number;
   limit: number;
 };
 
 export interface PaginationRequest extends FastifyRequest {
   pagination: Pagination;
   query: {
-    offset: string;
+    page: string;
     limit: string;
   };
 }
