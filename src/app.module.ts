@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheModule } from '@nestjs/cache-manager';
+import type { RedisClientOptions } from 'redis';
 import { redisStore } from 'cache-manager-redis-yet';
 import pino from 'pino';
 import { ModelsModule } from './models/models.module';
@@ -37,7 +38,7 @@ import { MetricsModule } from './metrics/metrics.module';
       load: [configuration],
       isGlobal: true,
     }),
-    CacheModule.registerAsync({
+    CacheModule.registerAsync<RedisClientOptions>({
       isGlobal: true,
       useFactory: async (configService: ConfigService) => {
         const store = await redisStore({
@@ -46,6 +47,8 @@ import { MetricsModule } from './metrics/metrics.module';
             host: configService.get('redis.host'),
             port: configService.get('redis.port'),
           },
+          username: configService.get('redis.username'),
+          password: configService.get('redis.password'),
         });
 
         return { store };
