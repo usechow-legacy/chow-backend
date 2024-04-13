@@ -3,7 +3,13 @@ export type Pagination = {
   limit: number;
 };
 
-export type Sorting = Array<{
+export type Sorts = Array<{
   field: string;
   order: 'ASC' | 'DESC';
+}>;
+
+export type Filters = Array<{
+  field: string;
+  filter: string;
+  value: string;
 }>;

@@ -17,7 +17,7 @@ import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
 import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
-import { Pagination, Sorting } from 'src/types/pagination.types';
+import { Filters, Pagination, Sorts } from 'src/types/pagination.types';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -36,7 +36,8 @@ export class ContentService {
     project: Project,
     modelFieldId: number,
     pagination: Pagination,
-    sorting: Sorting,
+    sorts: Sorts,
+    filters: Filters,
   ) {
     const [model] = await connection
       .withSchema(project.physical_name)
@@ -49,10 +50,18 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
 
-    return this.findAll(connection, project, model.id, pagination, sorting);
+    return this.findAll(connection, project, model.id, pagination, sorts, filters);
   }
 
-  async findAll(connection: Knex, project: Project, modelId: number, pagination: Pagination, sorting: Sorting) {
+  async findAll(
+    connection: Knex,
+    project: Project,
+    modelId: number,
+    pagination: Pagination,
+    sorts: Sorts,
+    filters: Filters,
+  ) {
+    console.log(filters);
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
     const [model] = await connection
@@ -79,15 +88,15 @@ export class ContentService {
       .limit(pagination.limit + 1);
 
     const differenceFields = difference(
-      sorting.map((sort) => sort.field),
+      sorts.map((sort) => sort.field),
       [...modelFields.map((field) => field.physical_name), 'id', 'created_at', 'updated_at'],
     );
 
     if (differenceFields.length > 0) {
       throw new UnprocessableEntityException(differenceFields, 'Sorting field not found in model fields');
     }
-    if (sorting.length > 0) {
-      sorting.forEach((sort) => {
+    if (sorts.length > 0) {
+      sorts.forEach((sort) => {
         query = query.orderBy(sort.field, sort.order.toLowerCase());
       });
     } else {

@@ -5,27 +5,25 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import * as qs from 'qs';
-import { Pagination, Sorting } from 'src/types/pagination.types';
+import { Filters, Pagination, Sorts } from 'src/types/pagination.types';
 
 export const ContentQueryDecorator = createParamDecorator((data: string | null, ctx: ExecutionContext) => {
   try {
     const req = ctx.switchToHttp().getRequest();
-
     const params = qs.parse(req.query);
 
-    const { sorting } = Object.keys(params).reduce(
+    const { sorts, filters } = Object.keys(params).reduce(
       (acc, key) => {
         if (key !== 'page' && key !== 'limit') {
-          if (params[key]['sort']?.toLowerCase() !== 'asc' && params[key]['sort']?.toLowerCase() !== 'desc') {
-            throw new UnprocessableEntityException('Invalid sorting order');
-          }
+          const { sorting, filters } = buildSortsAndFilters(key, params[key]);
 
-          acc['sorting'] = [...acc['sorting'], { field: key, order: params[key]['sort'] }];
+          acc['sorts'] = [...acc['sorts'], ...sorting];
+          acc['filters'] = [...acc['filters'], ...filters];
         }
 
         return acc;
       },
-      { sorting: [] },
+      { sorts: [], filters: [] },
     );
 
     const page = Number.parseInt(params.page as string);
@@ -42,10 +40,32 @@ export const ContentQueryDecorator = createParamDecorator((data: string | null, 
 
     return {
       pagination: { page: page || 0, limit: limit || 20 } as Pagination,
-      sorting: sorting as Sorting,
+      sorts: sorts as Sorts,
+      filters: filters as Filters,
     };
   } catch (error) {
     console.log(error);
     throw new InternalServerErrorException('Error parsing query parameters');
   }
 });
+
+const buildSortsAndFilters = (key: string, params: string | qs.ParsedQs | string[] | qs.ParsedQs[]) => {
+  const { sorting, filters } = Object.keys(params).reduce(
+    (acc, filterKey) => {
+      if (filterKey === 'sort') {
+        if (params[filterKey]?.toLowerCase() !== 'asc' && params[filterKey]?.toLowerCase() !== 'desc') {
+          throw new UnprocessableEntityException('Invalid sorting order');
+        }
+
+        acc.sorting = [...acc.sorting, { field: key, order: params[filterKey] }];
+      } else {
+        acc.filters = [...acc.filters, { field: key, filter: filterKey, value: params[filterKey] }];
+      }
+
+      return acc;
+    },
+    { sorting: [], filters: [] },
+  );
+
+  return { sorting, filters };
+};

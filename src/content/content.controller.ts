@@ -30,9 +30,9 @@ export class ContentController {
   findAllByRelationId(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Param('modelFieldId') modelFieldId: number,
-    @ContentQueryDecorator() { pagination, sorting },
+    @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination, sorting);
+    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination, sorts, filters);
   }
 
   @Get()
@@ -40,9 +40,9 @@ export class ContentController {
   findAll(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Headers('model') model: number,
-    @ContentQueryDecorator() { pagination, sorting },
+    @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAll(connection, project, model, pagination, sorting);
+    return this.contentService.findAll(connection, project, model, pagination, sorts, filters);
   }
 
   @Get(':contentId')
