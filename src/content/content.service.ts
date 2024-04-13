@@ -24,6 +24,10 @@ type DataToAddType = {
   value?: string | number | boolean | { [key: string]: unknown } | Array<number>;
 };
 
+const filtersMapping = {
+  co: (query: Knex, field: string, value: string) => query.where(field, 'like', `%${value}%`),
+};
+
 @Injectable()
 export class ContentService {
   constructor(
@@ -61,7 +65,6 @@ export class ContentService {
     sorts: Sorts,
     filters: Filters,
   ) {
-    console.log(filters);
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
     const [model] = await connection
@@ -102,6 +105,17 @@ export class ContentService {
     } else {
       query = query.orderBy('id', 'asc');
     }
+
+    console.log(filters);
+
+    filters.forEach((filter) => {
+      const action = filtersMapping[filter.filter];
+      if (!action) {
+        throw new UnprocessableEntityException([`filter '${filter.filter}' not supported`]);
+      }
+
+      action(query, filter.field, filter.value);
+    });
 
     let contents = await query;
 
