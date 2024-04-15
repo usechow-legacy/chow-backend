@@ -24,8 +24,25 @@ type DataToAddType = {
   value?: string | number | boolean | { [key: string]: unknown } | Array<number>;
 };
 
+type FilterInput = {
+  query: Knex;
+  field: string;
+  value: string;
+};
+
 const filtersMapping = {
-  co: (query: Knex, field: string, value: string) => query.where(field, 'like', `%${value}%`),
+  eq: (input: FilterInput) => input.query.where(input.field, input.value),
+  neq: (input: FilterInput) => input.query.whereNot(input.field, input.value),
+  co: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}%`),
+  nco: (input: FilterInput) => input.query.whereNot(input.field, 'like', `%${input.value}%`),
+  sw: (input: FilterInput) => input.query.where(input.field, 'like', `${input.value}%`),
+  ew: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}`),
+  ex: (input: FilterInput) =>
+    input.value === 'true' ? input.query.whereNotNull(input.field) : input.query.whereNull(input.field),
+  gt: (input: FilterInput) => input.query.where(input.field, '>', input.value),
+  gte: (input: FilterInput) => input.query.where(input.field, '>=', input.value),
+  lt: (input: FilterInput) => input.query.where(input.field, '<', input.value),
+  lte: (input: FilterInput) => input.query.where(input.field, '<=', input.value),
 };
 
 @Injectable()
@@ -106,15 +123,13 @@ export class ContentService {
       query = query.orderBy('id', 'asc');
     }
 
-    console.log(filters);
-
     filters.forEach((filter) => {
       const action = filtersMapping[filter.filter];
       if (!action) {
         throw new UnprocessableEntityException([`filter '${filter.filter}' not supported`]);
       }
 
-      action(query, filter.field, filter.value);
+      action({ query, field: filter.field, value: filter.value });
     });
 
     let contents = await query;
