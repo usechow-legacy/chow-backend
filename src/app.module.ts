@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheModule } from '@nestjs/cache-manager';
 import type { RedisClientOptions } from 'redis';
@@ -19,7 +19,6 @@ import { MediaModule } from './media/media.module';
 import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
-import { PaginationMiddleware } from './middlewares/pagination.middleware';
 import { PaymentsModule } from './payments/payments.module';
 import { MetricsModule } from './metrics/metrics.module';
 
@@ -73,12 +72,4 @@ import { MetricsModule } from './metrics/metrics.module';
     MetricsModule,
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(PaginationMiddleware).forRoutes({
-      path: '/content',
-      method: RequestMethod.GET,
-      version: ['1'],
-    });
-  }
-}
+export class AppModule {}

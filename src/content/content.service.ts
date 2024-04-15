@@ -15,8 +15,10 @@ import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
-import { isArray, pickBy } from 'lodash';
+import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
+import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
+import { filtersMapping } from './utils';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -34,7 +36,9 @@ export class ContentService {
     connection: Knex,
     project: Project,
     modelFieldId: number,
-    pagination: { skip: number; limit: number },
+    pagination: Pagination,
+    sorts: Sorts,
+    filters: Filters,
   ) {
     const [model] = await connection
       .withSchema(project.physical_name)
@@ -47,10 +51,17 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
 
-    return this.findAll(connection, project, model.id, pagination);
+    return this.findAll(connection, project, model.id, pagination, sorts, filters);
   }
 
-  async findAll(connection: Knex, project: Project, modelId: number, pagination: { skip: number; limit: number }) {
+  async findAll(
+    connection: Knex,
+    project: Project,
+    modelId: number,
+    pagination: Pagination,
+    sorts: Sorts,
+    filters: Filters,
+  ) {
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
     const [model] = await connection
@@ -62,22 +73,52 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model not found']);
 
-    // Get all fields of this model
     const modelFields = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.model_fields)
       .where({
         model_id: modelId,
       });
-    ////////////////////////////////
 
-    // Get all contents of the model and do changes if needed
-    let contents = await connection
+    let query = connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .select('*')
-      .offset(pagination.limit * pagination.skip)
-      .limit(pagination.limit);
+      .offset(pagination.page * pagination.limit)
+      .limit(pagination.limit + 1);
+
+    const differenceFields = difference(
+      sorts.map((sort) => sort.field),
+      [...modelFields.map((field) => field.physical_name), 'id', 'created_at', 'updated_at'],
+    );
+
+    if (differenceFields.length > 0) {
+      throw new UnprocessableEntityException(differenceFields, 'Sorting field not found in model fields');
+    }
+    if (sorts.length > 0) {
+      sorts.forEach((sort) => {
+        query = query.orderBy(sort.field, sort.order.toLowerCase());
+      });
+    } else {
+      query = query.orderBy('id', 'asc');
+    }
+
+    filters.forEach((filter) => {
+      const action = filtersMapping[filter.filter];
+      if (!action) {
+        throw new UnprocessableEntityException([`filter '${filter.filter}' not supported`]);
+      }
+
+      action({ query, field: filter.field, value: filter.value });
+    });
+
+    let contents = await query;
+
+    let hasMore = false;
+    if (contents.length > pagination.limit) {
+      contents.pop();
+      hasMore = true;
+    }
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
@@ -163,7 +204,20 @@ export class ContentService {
     });
 
     try {
-      return Promise.all(contents);
+      return {
+        data: await Promise.all(contents),
+        pagination: {
+          ...pagination,
+          has_more: hasMore,
+          prev:
+            pagination.page > 0
+              ? `${this.configService.get('host')}/v1/content?page=${pagination.page - 1}&limit=${pagination.limit}`
+              : null,
+          next: hasMore
+            ? `${this.configService.get('host')}/v1/content?page=${pagination.page + 1}&limit=${pagination.limit}`
+            : null,
+        },
+      };
     } catch (error) {
       console.log(error);
       throw new InternalServerErrorException();
