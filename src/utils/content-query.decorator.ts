@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import * as qs from 'qs';
-import { Filters, Pagination, Sorts } from 'src/types/pagination.types';
+import { Filters, Pagination, Sorts } from 'src/types/content.types';
 
 export const ContentQueryDecorator = createParamDecorator((data: string | null, ctx: ExecutionContext) => {
   try {

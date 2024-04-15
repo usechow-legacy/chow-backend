@@ -17,7 +17,7 @@ import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
 import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
-import { Filters, Pagination, Sorts } from 'src/types/pagination.types';
+import { Filters, Pagination, Sorts } from 'src/types/content.types';
 
 type DataToAddType = {
   field?: ModelFieldType;
