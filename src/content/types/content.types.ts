@@ -1,3 +1,5 @@
+import { Knex } from 'knex';
+
 export type Pagination = {
   page: number;
   limit: number;
@@ -13,3 +15,9 @@ export type Filters = Array<{
   filter: string;
   value: string;
 }>;
+
+export type FilterInput = {
+  query: Knex;
+  field: string;
+  value: string;
+};
