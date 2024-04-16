@@ -3,20 +3,15 @@ import { ModelsService } from './models.service';
 import { ModelsRepository } from './models.repository';
 import { DatabaseService } from 'src/database/database.service';
 import { ConfigService } from '@nestjs/config';
-import { clearDatabase, setup, teardown } from 'test/setup';
+import { clearDatabase, setup } from 'test/setup';
 import { Knex } from 'knex';
 
 describe('ModelService', () => {
-  let module: TestingModule;
   let service: ModelsService;
   let connection: Knex;
 
   beforeAll(async () => {
     connection = await setup();
-  });
-
-  afterAll(async () => {
-    await teardown({ connection });
   });
 
   beforeEach(async () => {
@@ -35,7 +30,6 @@ describe('ModelService', () => {
   });
 
   afterEach(async () => {
-    await module.close();
     await clearDatabase({ connection });
   });
 

@@ -16,10 +16,6 @@ export const setup = async () => {
   });
 };
 
-export const teardown = async ({ connection }: { connection: Knex }) => {
-  await connection.destroy();
-};
-
 export const clearDatabase = async ({ connection }: { connection: Knex }) => {
   const tableNames = await connection
     .select('table_name')

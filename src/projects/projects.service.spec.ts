@@ -10,7 +10,7 @@ import { getLoggerToken } from 'nestjs-pino';
 import { MetricsService } from 'src/metrics/metrics.service';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Knex } from 'knex';
-import { clearDatabase, setup, teardown } from 'test/setup';
+import { clearDatabase, setup } from 'test/setup';
 
 describe('ProjectsService', () => {
   let service: ProjectsService;
@@ -19,10 +19,6 @@ describe('ProjectsService', () => {
 
   beforeAll(async () => {
     connection = await setup();
-  });
-
-  afterAll(async () => {
-    await teardown({ connection });
   });
 
   beforeEach(async () => {
