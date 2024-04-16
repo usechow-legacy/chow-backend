@@ -23,6 +23,7 @@
     "migrate:up": "doppler run --command=\"knex migrate:up\"",
     "migrate:down": "doppler run --command=\"knex migrate:down\"",
     "migrate:latest": "doppler run --command=\"knex migrate:latest\"",
+    "migrate:test": "doppler run --command=\"knex migrate:latest --env test\"",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "prettier": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "prepare": "husky"
@@ -121,7 +122,10 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "setupFilesAfterEnv": [
+      "<rootDir>/test/setup.ts"
+    ]
   },
   "husky": {
     "hooks": {
