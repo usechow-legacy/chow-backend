@@ -9,11 +9,21 @@ import { ConfigService } from '@nestjs/config';
 import { getLoggerToken } from 'nestjs-pino';
 import { MetricsService } from 'src/metrics/metrics.service';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { databaseConnection } from 'test/setup';
+import { Knex } from 'knex';
+import { clearDatabase, setup, teardown } from 'test/setup';
 
 describe('ProjectsService', () => {
   let service: ProjectsService;
   let module: TestingModule;
+  let connection: Knex;
+
+  beforeAll(async () => {
+    connection = await setup();
+  });
+
+  afterAll(async () => {
+    await teardown({ connection });
+  });
 
   beforeEach(async () => {
     module = await Test.createTestingModule({
@@ -36,12 +46,17 @@ describe('ProjectsService', () => {
       .overrideProvider(DatabaseService)
       .useValue({
         get connection() {
-          return databaseConnection;
+          return connection;
         },
       })
       .compile();
 
     service = module.get<ProjectsService>(ProjectsService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+    await clearDatabase({ connection });
   });
 
   it('should be defined', () => {

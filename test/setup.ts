@@ -1,9 +1,7 @@
 import knex, { Knex } from 'knex';
 
-let databaseConnection: Knex;
-
-beforeAll(async () => {
-  databaseConnection = knex({
+export const setup = async () => {
+  return knex({
     client: 'pg',
     connection: {
       host: 'localhost',
@@ -16,25 +14,21 @@ beforeAll(async () => {
       extension: 'ts',
     },
   });
-});
+};
 
-afterAll(async () => {
-  await databaseConnection.destroy();
-});
+export const teardown = async ({ connection }: { connection: Knex }) => {
+  await connection.destroy();
+};
 
-beforeEach(async () => {});
-
-afterEach(async () => {
-  const tableNames = await databaseConnection
+export const clearDatabase = async ({ connection }: { connection: Knex }) => {
+  const tableNames = await connection
     .select('table_name')
     .from('information_schema.tables')
     .where('table_schema', 'public');
 
   await Promise.resolve(
     tableNames.forEach(async ({ table_name }) => {
-      await databaseConnection.raw(`TRUNCATE TABLE ${table_name} CASCADE`);
+      await connection.raw(`TRUNCATE TABLE ${table_name} CASCADE`);
     }),
   );
-});
-
-export { databaseConnection };
+};
