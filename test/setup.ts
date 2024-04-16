@@ -1,20 +1,5 @@
-import knex, { Knex } from 'knex';
-
-export const setup = async () => {
-  return knex({
-    client: 'pg',
-    connection: {
-      host: 'localhost',
-      user: 'postgres',
-      password: 'postgres',
-      database: 'test',
-    },
-    pool: { min: 0, max: 7 },
-    migrations: {
-      extension: 'ts',
-    },
-  });
-};
+import { Knex } from 'knex';
+import { getConnection } from './connection';
 
 export const clearDatabase = async ({ connection }: { connection: Knex }) => {
   const tableNames = await connection
@@ -27,4 +12,8 @@ export const clearDatabase = async ({ connection }: { connection: Knex }) => {
       await connection.raw(`TRUNCATE TABLE ${table_name} CASCADE`);
     }),
   );
+};
+
+export default async () => {
+  getConnection();
 };
