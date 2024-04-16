@@ -27,9 +27,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       pool: { min: 0, max: 7 },
     });
 
-    const projects: Project[] = await this._connection(
-      constants.database.tables.main.projects,
-    ).select('*');
+    const projects: Project[] = await this._connection(constants.database.tables.main.projects).select('*');
 
     // TODO: gestire il risultato di executeMigrationsOnSchema in caso di false (errore durante la migrazione)
     projects.forEach(async (project) => {
@@ -59,16 +57,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
    * @param databaseName Database name
    */
   async removeProjectDatabase(id: number) {
-    const [project] = await this.connection<Project>(
-      constants.database.tables.main.projects,
-    ).where({ id });
+    const [project] = await this.connection<Project>(constants.database.tables.main.projects).where({ id });
 
     if (!project) return false;
 
     try {
-      await this._connection.raw(
-        `DROP SCHEMA IF EXISTS ${project.physical_name}`,
-      );
+      await this._connection.raw(`DROP SCHEMA IF EXISTS ${project.physical_name}`);
     } catch (err) {
       return false;
     }
@@ -83,18 +77,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   _getMainConfig = (): any => {
     const connectionConfig = {};
 
-    console.log(
-      `Try to connect to database: ${this.configService.get<string>(
-        'database.host',
-      )}`,
-    );
+    console.log(`Try to connect to database: ${this.configService.get<string>('database.host')}`);
 
     connectionConfig['host'] = this.configService.get<string>('database.host');
     connectionConfig['user'] = this.configService.get<string>('database.user');
-    connectionConfig['password'] =
-      this.configService.get<string>('database.password');
-    connectionConfig['database'] =
-      this.configService.get<string>('database.name');
+    connectionConfig['password'] = this.configService.get<string>('database.password');
+    connectionConfig['database'] = this.configService.get<string>('database.name');
 
     if (
       isEqual(this.configService.get<string>('env'), 'production') ||
