@@ -80,12 +80,7 @@ export class ContentService {
         model_id: modelId,
       });
 
-    let query = connection
-      .withSchema(project.physical_name)
-      .from(`m_${model.physical_name}`)
-      .select('*')
-      .offset(pagination.page * pagination.limit)
-      .limit(pagination.limit + 1);
+    let query = connection.withSchema(project.physical_name).from(`m_${model.physical_name}`).select('*');
 
     const differenceFields = difference(
       sorts.map((sort) => sort.field),
@@ -111,6 +106,8 @@ export class ContentService {
 
       action({ query, field: filter.field, value: filter.value });
     });
+
+    query.offset(pagination.page * pagination.limit).limit(pagination.limit + 1);
 
     let contents = await query;
 
