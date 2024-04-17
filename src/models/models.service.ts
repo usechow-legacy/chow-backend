@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
@@ -17,6 +18,7 @@ import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class ModelsService {
+  private readonly logger = new Logger(ModelsService.name);
   constructor(private modelsRepository: ModelsRepository) {}
 
   findFieldTypes(): FieldType[] {
@@ -115,7 +117,7 @@ export class ModelsService {
 
       return Model.toJson(insertedModel);
     } catch (error) {
-      console.log(error);
+      this.logger.error({ error: error.message, stack: error.stack });
       throw new InternalServerErrorException(error);
     }
   }
@@ -222,11 +224,12 @@ export class ModelsService {
           .from('models')
           .del()
           .where({ id: model.id })
-          .returning('*');
+          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
       });
 
       return deletedModel;
     } catch (error) {
+      this.logger.error({ error: error.message, stack: error.stack });
       throw new InternalServerErrorException(error);
     }
   }

@@ -229,4 +229,35 @@ describe('ModelService', () => {
       });
     });
   });
+
+  describe('remove', () => {
+    it('should remove a model', async () => {
+      await service.create(
+        getConnection(),
+        data.projects.test.project,
+        Model.fromCreateModelDto({
+          logical_name: 'Remove model test',
+          physical_name: 'remove_model_test',
+          description: 'Remove model test description',
+          section_id: 1,
+        }),
+      );
+
+      const removed = await service.remove(getConnection(), data.projects.test.project, 'remove_model_test');
+
+      expect(removed).toEqual({
+        description: 'Remove model test description',
+        id: 5,
+        logical_name: 'Remove model test',
+        physical_name: 'remove_model_test',
+        section_id: 1,
+      });
+    });
+
+    it('should throw model not found exception', async () => {
+      await expect(service.remove(getConnection(), data.projects.test.project, 'not_found')).rejects.toThrow(
+        new NotFoundException(['Model not found']),
+      );
+    });
+  });
 });
