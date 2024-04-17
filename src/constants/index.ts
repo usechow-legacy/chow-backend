@@ -13,6 +13,7 @@ export default {
         tokens: 'tokens',
         api_keys: 'api_keys',
         invites: 'invites',
+        notifications: 'notifications',
       },
       tenant: {
         models: 'models',
