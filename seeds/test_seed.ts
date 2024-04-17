@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import { executeMigrationsOnSchema } from '../src/database/migrations.service';
+import { FieldTypeEnum } from '../src/constants/fieldTypes';
 
 export const seedData = {
   projects: {
@@ -61,11 +62,32 @@ export const seedData = {
           logical_name: 'Text',
           physical_name: 'text',
           description: 'Text field',
-          type: 0,
+          type: FieldTypeEnum.TEXT,
           model_id: 2,
           required: true,
           multiple_values: false,
           placeholder: 'Text placeholder',
+        },
+        {
+          id: 2,
+          logical_name: 'Relation',
+          physical_name: 'relation',
+          description: 'Relation field',
+          type: FieldTypeEnum.RELATION,
+          model_id: 2,
+          required: true,
+          multiple_values: false,
+        },
+        {
+          id: 3,
+          logical_name: 'Relation label',
+          physical_name: 'relation_label',
+          description: 'Relation label field',
+          type: FieldTypeEnum.TEXT,
+          model_id: 3,
+          required: true,
+          multiple_values: false,
+          placeholder: 'Relation label placeholder',
         },
       ],
     },
@@ -108,4 +130,20 @@ export async function seed(knex: Knex): Promise<void> {
     .withSchema(seedData.projects.test.project.physical_name)
     .table('model_fields')
     .insert(seedData.projects.test.fields);
+
+  await knex.withSchema(seedData.projects.test.project.physical_name).table('relation_definitions').del();
+  await knex
+    .withSchema(seedData.projects.test.project.physical_name)
+    .table('relation_definitions')
+    .insert([
+      {
+        id: 1,
+        source: 2,
+        model: 3,
+        field_id: 2,
+        relation_type: '1xN',
+        relation_for: 'model',
+        relation_label_field_id: 3,
+      },
+    ]);
 }

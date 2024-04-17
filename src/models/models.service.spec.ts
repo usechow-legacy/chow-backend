@@ -53,7 +53,40 @@ describe('ModelService', () => {
     it('should return a model with fields', async () => {
       const model = await service.findOne(getConnection(), data.projects.test.project, 'test_model_2');
 
-      expect(model).toEqual({ ...data.projects.test.models[1], fields: data.projects.test.fields });
+      expect(model).toEqual({
+        ...data.projects.test.models[1],
+        fields: [
+          {
+            id: 2,
+            logical_name: 'Relation',
+            physical_name: 'relation',
+            description: 'Relation field',
+            type: 7,
+            required: true,
+            placeholder: null,
+            model_id: 2,
+            multiple_values: false,
+            relation: {
+              id: 3,
+              physical_name: 'relation_label',
+              relation_label_field_id: 3,
+              relation_model_id: 3,
+              relation_type: '1xN',
+            },
+          },
+          {
+            id: 1,
+            logical_name: 'Text',
+            physical_name: 'text',
+            description: 'Text field',
+            type: 0,
+            required: true,
+            placeholder: 'Text placeholder',
+            model_id: 2,
+            multiple_values: false,
+          },
+        ],
+      });
     });
 
     it('should throw not found exception', async () => {
