@@ -115,6 +115,7 @@ export class ModelsService {
 
       return Model.toJson(insertedModel);
     } catch (error) {
+      console.log(error);
       throw new InternalServerErrorException(error);
     }
   }
@@ -174,7 +175,7 @@ export class ModelsService {
           .from(constants.database.tables.tenant.models)
           .where({ physical_name: modelPhysicalName })
           .update({ ...modelChanges })
-          .returning('*');
+          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
       });
 
       return modelUpdated;

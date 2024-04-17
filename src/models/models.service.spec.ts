@@ -5,8 +5,9 @@ import { DatabaseService } from 'src/database/database.service';
 import { ConfigService } from '@nestjs/config';
 import { getConnection } from 'test/connection';
 import { seedData as data } from 'seeds/test_seed';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
+import { Model } from './entities';
 
 describe('ModelService', () => {
   let service: ModelsService;
@@ -162,6 +163,70 @@ describe('ModelService', () => {
       await expect(service.findOne(getConnection(), data.projects.test.project, 'not found')).rejects.toThrow(
         new NotFoundException(['Model not found']),
       );
+    });
+  });
+
+  describe('create', () => {
+    const model = {
+      logical_name: 'New model',
+      physical_name: 'new_model',
+      description: 'New description',
+      section_id: 1,
+    };
+
+    it('should create a new model', async () => {
+      const newModel = await service.create(
+        getConnection(),
+        data.projects.test.project,
+        Model.fromCreateModelDto(model),
+      );
+
+      expect(newModel).toEqual({ ...model, id: newModel.id });
+    });
+
+    it('should throw conflict exception', async () => {
+      await expect(
+        service.create(getConnection(), data.projects.test.project, Model.fromCreateModelDto(model)),
+      ).rejects.toThrow(new ConflictException(['Model already exists']));
+    });
+
+    it('should throw section not found exception', async () => {
+      await expect(
+        service.create(
+          getConnection(),
+          data.projects.test.project,
+          Model.fromCreateModelDto({ ...model, physical_name: 'section_not_found', section_id: 0 }),
+        ),
+      ).rejects.toThrow(new NotFoundException(['Section with provided id not found']));
+    });
+
+    it('should throw section not for models exception', async () => {
+      await expect(
+        service.create(
+          getConnection(),
+          data.projects.test.project,
+          Model.fromCreateModelDto({ ...model, physical_name: 'section_not_for_model', section_id: 4 }),
+        ),
+        // eslint-disable-next-line quotes
+      ).rejects.toThrow(new BadRequestException(["This section wasn't mean for model!"]));
+    });
+  });
+
+  describe('update', () => {
+    it('should update a model', async () => {
+      const model = await service.update(getConnection(), data.projects.test.project, 'test_model_1', {
+        logical_name: 'Updated model',
+        description: 'Updated description',
+        section_id: 2,
+      });
+
+      expect(model).toEqual({
+        id: model.id,
+        logical_name: 'Updated model',
+        physical_name: model.physical_name,
+        description: 'Updated description',
+        section_id: 2,
+      });
     });
   });
 });

@@ -32,6 +32,12 @@ export const seedData = {
           physical_name: 'test_section_3',
           section_for: 'model',
         },
+        {
+          id: 4,
+          logical_name: 'Test section 4',
+          physical_name: 'test_section_4',
+          section_for: 'page',
+        },
       ],
       models: [
         {
@@ -105,6 +111,8 @@ export const seedData = {
 };
 
 export async function seed(knex: Knex): Promise<void> {
+  await knex.raw(`DROP SCHEMA IF EXISTS ${seedData.projects.test.project.physical_name} cascade`);
+
   await knex.raw(`CREATE SCHEMA IF NOT EXISTS ${seedData.projects.test.project.physical_name}`);
   await executeMigrationsOnSchema(knex, seedData.projects.test.project.physical_name);
 
@@ -123,7 +131,12 @@ export async function seed(knex: Knex): Promise<void> {
   await knex
     .withSchema(seedData.projects.test.project.physical_name)
     .table('models')
-    .insert(seedData.projects.test.models);
+    .insert(
+      seedData.projects.test.models.map((model) => {
+        delete model.id;
+        return model;
+      }),
+    );
 
   await knex.withSchema(seedData.projects.test.project.physical_name).table('model_fields').del();
   await knex
