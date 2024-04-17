@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { getConnection } from 'test/connection';
 import { seedData as data } from 'seeds/test_seed';
 import { NotFoundException } from '@nestjs/common';
+import { FieldTypeEnum } from 'src/constants/fieldTypes';
 
 describe('ModelService', () => {
   let service: ModelsService;
@@ -27,6 +28,74 @@ describe('ModelService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('findFieldTypes', () => {
+    it('should return all field types', () => {
+      const fieldTypes = service.findFieldTypes();
+      expect(fieldTypes).toEqual([
+        {
+          id: FieldTypeEnum.TEXT,
+          physicalName: 'TEXT',
+          logicalName: 'Testo',
+          jsVarType: 'string',
+        },
+        {
+          id: FieldTypeEnum.FORMATTED_TEXT,
+          physicalName: 'JSONB',
+          logicalName: 'Testo formattato',
+          jsVarType: 'string',
+        },
+        {
+          id: FieldTypeEnum.EMAIL,
+          physicalName: 'VARCHAR(255)',
+          logicalName: 'Email',
+          jsVarType: 'string',
+        },
+        {
+          id: FieldTypeEnum.HIDDEN_TEXT,
+          physicalName: 'TEXT',
+          logicalName: 'Testo Nascosto',
+          jsVarType: 'string',
+        },
+        {
+          id: FieldTypeEnum.NUMBER,
+          physicalName: 'INTEGER',
+          logicalName: 'Numero Intero',
+          jsVarType: 'number',
+        },
+        {
+          id: FieldTypeEnum.DATE,
+          physicalName: 'DATE',
+          logicalName: 'Data',
+          jsVarType: 'string',
+        },
+        {
+          id: FieldTypeEnum.MEDIA,
+          physicalName: 'INTEGER[]',
+          logicalName: 'Media',
+          jsVarType: 'object',
+        },
+        {
+          id: FieldTypeEnum.RELATION,
+          physicalName: 'INTEGER',
+          logicalName: 'Relazione',
+          jsVarType: 'object',
+        },
+        {
+          id: FieldTypeEnum.DECIMAL_NUMBER,
+          physicalName: 'DECIMAL(128, 64)',
+          logicalName: 'Numero Decimale',
+          jsVarType: 'number',
+        },
+        {
+          id: FieldTypeEnum.BOOLEAN,
+          physicalName: 'BOOLEAN',
+          logicalName: 'Booleano',
+          jsVarType: 'boolean',
+        },
+      ]);
+    });
   });
 
   describe('findAll', () => {
