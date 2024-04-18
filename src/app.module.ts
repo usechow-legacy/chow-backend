@@ -25,14 +25,21 @@ import { MetricsModule } from './metrics/metrics.module';
 @Module({
   imports: [
     LoggerModule.forRoot({
-      pinoHttp: {
-        name: 'Chow Backend',
-        level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
-        stream: pino.destination({
-          minLength: 4096, // Buffer before writing
-          sync: false, // Asynchronous logging
-        }),
-      },
+      pinoHttp:
+        process.env.NODE_ENV === 'development'
+          ? {
+              transport: {
+                target: 'pino-pretty',
+              },
+            }
+          : {
+              name: 'Chow Backend',
+              level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+              stream: pino.destination({
+                minLength: 4096,
+                sync: false,
+              }),
+            },
     }),
     ConfigModule.forRoot({
       load: [configuration],

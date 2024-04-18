@@ -381,7 +381,7 @@ export class ContentService {
                 value: hash,
               };
             } catch (error) {
-              console.log(error);
+              this.logger.error(error);
               throw new InternalServerErrorException('Error during text hashing');
             }
             break;
@@ -659,8 +659,6 @@ export class ContentService {
           updatedContent = rowsAdded[0];
         }
 
-        console.log(updatedContent);
-
         if (!updatedContent && Object.keys(updatedContent).length === 0 && !data && Object.keys(data).length === 0)
           throw new NotFoundException(['content to be updated not found']);
 
@@ -741,7 +739,6 @@ export class ContentService {
               } else {
                 updatedContent[field.physicalName] = await Promise.all(
                   updatedContent[field.physicalName].map(async (id: number) => {
-                    console.log(await this.mediaService.findOne(connection, project, id));
                     return await this.mediaService.findOne(connection, project, id);
                   }),
                 );
@@ -756,7 +753,7 @@ export class ContentService {
       return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      console.log({ message: 'ERRORE_UPDATE', error });
+      this.logger.error(error);
       throw new InternalServerErrorException();
     }
   }
