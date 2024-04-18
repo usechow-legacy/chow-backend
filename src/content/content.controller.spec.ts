@@ -3,6 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseService } from '../database/database.service';
 import { ContentController } from './content.controller';
 import { ContentService } from './content.service';
+import { MediaService } from 'src/media/media.service';
+import { MetricsService } from 'src/metrics/metrics.service';
+import { getLoggerToken } from 'nestjs-pino';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 
 describe('ContentController', () => {
   let controller: ContentController;
@@ -10,7 +14,18 @@ describe('ContentController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContentController],
-      providers: [ContentService, DatabaseService, ConfigService],
+      providers: [
+        ContentService,
+        DatabaseService,
+        ConfigService,
+        MediaService,
+        MetricsService,
+        {
+          provide: getLoggerToken('ProjectsService'),
+          useValue: {},
+        },
+        { provide: CACHE_MANAGER, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<ContentController>(ContentController);

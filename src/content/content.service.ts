@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -27,6 +28,8 @@ type DataToAddType = {
 
 @Injectable()
 export class ContentService {
+  private readonly logger = new Logger(ContentService.name);
+
   constructor(
     private mediaService: MediaService,
     private configService: ConfigService,
@@ -80,12 +83,7 @@ export class ContentService {
         model_id: modelId,
       });
 
-    let query = connection
-      .withSchema(project.physical_name)
-      .from(`m_${model.physical_name}`)
-      .select('*')
-      .offset(pagination.page * pagination.limit)
-      .limit(pagination.limit + 1);
+    let query = connection.withSchema(project.physical_name).from(`m_${model.physical_name}`).select('*');
 
     const differenceFields = difference(
       sorts.map((sort) => sort.field),
@@ -111,6 +109,8 @@ export class ContentService {
 
       action({ query, field: filter.field, value: filter.value });
     });
+
+    query.offset(pagination.page * pagination.limit).limit(pagination.limit + 1);
 
     let contents = await query;
 
@@ -219,7 +219,7 @@ export class ContentService {
         },
       };
     } catch (error) {
-      console.log(error);
+      this.logger.error(error);
       throw new InternalServerErrorException();
     }
   }
@@ -381,7 +381,7 @@ export class ContentService {
                 value: hash,
               };
             } catch (error) {
-              console.log(error);
+              this.logger.error(error);
               throw new InternalServerErrorException('Error during text hashing');
             }
             break;
@@ -486,7 +486,7 @@ export class ContentService {
       return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      console.log(error);
+      this.logger.error(error);
       throw new InternalServerErrorException();
     }
   }
@@ -659,8 +659,6 @@ export class ContentService {
           updatedContent = rowsAdded[0];
         }
 
-        console.log(updatedContent);
-
         if (!updatedContent && Object.keys(updatedContent).length === 0 && !data && Object.keys(data).length === 0)
           throw new NotFoundException(['content to be updated not found']);
 
@@ -741,7 +739,6 @@ export class ContentService {
               } else {
                 updatedContent[field.physicalName] = await Promise.all(
                   updatedContent[field.physicalName].map(async (id: number) => {
-                    console.log(await this.mediaService.findOne(connection, project, id));
                     return await this.mediaService.findOne(connection, project, id);
                   }),
                 );
@@ -756,7 +753,7 @@ export class ContentService {
       return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      console.log({ message: 'ERRORE_UPDATE', error });
+      this.logger.error(error);
       throw new InternalServerErrorException();
     }
   }

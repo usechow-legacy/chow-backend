@@ -19,9 +19,7 @@ export const validateMediaFieldIds = async (
       return typeof element === 'number';
     })
   )
-    throw new BadRequestException([
-      `field '${modelFieldDetails.physicalName}' must contain a numeric array`,
-    ]);
+    throw new BadRequestException([`field '${modelFieldDetails.physicalName}' must contain a numeric array`]);
 
   if (mediaIds.length !== new Set(mediaIds).size)
     throw new BadRequestException([
@@ -29,31 +27,20 @@ export const validateMediaFieldIds = async (
     ]);
 
   if (!modelFieldDetails.multiple && mediaIds.length > 1)
-    throw new BadRequestException([
-      `field '${modelFieldDetails.physicalName}' does not accept multiple values`,
-    ]);
+    throw new BadRequestException([`field '${modelFieldDetails.physicalName}' does not accept multiple values`]);
 
-  const existingMedia = await projectDatabase
-    .from(constants.database.tables.tenant.media)
-    .whereIn('id', mediaIds);
+  const existingMedia = await projectDatabase.from(constants.database.tables.tenant.media).whereIn('id', mediaIds);
 
   if (existingMedia.length !== mediaIds.length)
-    throw new NotFoundException([
-      `field '${modelFieldDetails.physicalName}' must contain only existing media ids`,
-    ]);
+    throw new NotFoundException([`field '${modelFieldDetails.physicalName}' must contain only existing media ids`]);
 };
 
-export const validateContentDtoField = (
-  modelField: ModelFieldType,
-  fieldValue: unknown,
-) => {
+export const validateContentDtoField = (modelField: ModelFieldType, fieldValue: unknown) => {
   const fieldType = getFieldTypeById(+modelField.typeId);
 
   if (typeof fieldValue !== fieldType.jsVarType)
     throw new BadRequestException([
-      `${modelField.physicalName} data-type must be '${
-        fieldType.jsVarType
-      }', not '${typeof fieldValue}'`,
+      `${modelField.physicalName} data-type must be '${fieldType.jsVarType}', not '${typeof fieldValue}'`,
     ]);
 
   switch (fieldType.id) {
@@ -63,31 +50,23 @@ export const validateContentDtoField = (
       } catch (e) {
         console.log(e);
 
-        throw new BadRequestException([
-          `'${modelField.physicalName}' value must be a JSON string`,
-        ]);
+        throw new BadRequestException([`'${modelField.physicalName}' value must be a JSON string`]);
       }
       break;
 
     case FieldTypeEnum.EMAIL:
       if (!EmailValidator.validate(fieldValue as string))
-        throw new BadRequestException([
-          `'${modelField.physicalName}' value must be a email string`,
-        ]);
+        throw new BadRequestException([`'${modelField.physicalName}' value must be a email string`]);
       break;
 
     case FieldTypeEnum.NUMBER:
       if (!Number.isInteger(fieldValue))
-        throw new BadRequestException([
-          `'${modelField.physicalName}' value must be a INTEGER number`,
-        ]);
+        throw new BadRequestException([`'${modelField.physicalName}' value must be a INTEGER number`]);
       break;
 
     case FieldTypeEnum.DATE:
       if (!moment(fieldValue, 'YYYY-MM-DD', true).isValid())
-        throw new BadRequestException([
-          `'${modelField.physicalName}' value must be a valid YYYY-MM-DD date.`,
-        ]);
+        throw new BadRequestException([`'${modelField.physicalName}' value must be a valid YYYY-MM-DD date.`]);
       break;
 
     default:
