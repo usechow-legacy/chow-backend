@@ -170,7 +170,7 @@ export class ContentService {
       let newRow = { ...row };
       await Promise.all(
         modelFields.map(async (field) => {
-          if (field.type === 6) {
+          if (field.type === FieldTypeEnum.MEDIA) {
             if (row[field.physical_name] === null) {
               newRow = { ...newRow, [field.physical_name]: [] };
             } else {
@@ -781,9 +781,10 @@ export class ContentService {
 
     if (!deletedContent) throw new NotFoundException(['content not found']);
 
-    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
-      id_1: deletedContent.id,
-    });
+    // TODO: elimina righe di altre relazioni
+    // await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
+    //   id_1: deletedContent.id,
+    // });
 
     return deletedContent;
   }

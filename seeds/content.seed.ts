@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import { executeMigrationsOnSchema } from '../src/database/migrations.service';
-import { FieldTypeEnum } from 'src/constants/fieldTypes';
+import { FieldTypeEnum } from '../src/constants/fieldTypes';
 
 export const contentSeedData = {
   project: {
@@ -39,6 +39,13 @@ export const contentSeedData = {
       logical_name: 'Test model 3',
       physical_name: 'test_model_3',
       description: 'Test description',
+      section_id: 1,
+    },
+    {
+      id: 4,
+      logical_name: 'Test model empty',
+      physical_name: 'test_model_empty',
+      description: 'Test description empty',
       section_id: 1,
     },
   ],
@@ -82,6 +89,61 @@ export const contentSeedData = {
       physical_name: 'text',
       description: 'Text field',
       type: FieldTypeEnum.TEXT,
+      model_id: 2,
+      required: true,
+      multiple_values: false,
+      placeholder: 'Text placeholder',
+    },
+    {
+      id: 5,
+      logical_name: 'Single Media',
+      physical_name: 'single_media',
+      description: 'Single Media field',
+      type: FieldTypeEnum.MEDIA,
+      model_id: 2,
+      required: true,
+      multiple_values: false,
+      placeholder: 'Single Media placeholder',
+    },
+    {
+      id: 6,
+      logical_name: 'Multiple Media',
+      physical_name: 'multiple_media',
+      description: 'Multiple Media field',
+      type: FieldTypeEnum.MEDIA,
+      model_id: 2,
+      required: true,
+      multiple_values: true,
+      placeholder: 'Multiple Media placeholder',
+    },
+    {
+      id: 9,
+      logical_name: 'Empty Media',
+      physical_name: 'empty_media',
+      description: 'Empty Media field',
+      type: FieldTypeEnum.MEDIA,
+      model_id: 2,
+      required: false,
+      multiple_values: false,
+      placeholder: 'Empty Media placeholder',
+    },
+    {
+      id: 7,
+      logical_name: 'Relation 1xN',
+      physical_name: 'relation_1xn',
+      description: 'Relation 1xN field',
+      type: FieldTypeEnum.RELATION,
+      model_id: 2,
+      required: true,
+      multiple_values: false,
+      placeholder: 'Relation 1xN placeholder',
+    },
+    {
+      id: 8,
+      logical_name: 'Text',
+      physical_name: 'text',
+      description: 'Text field',
+      type: FieldTypeEnum.TEXT,
       model_id: 3,
       required: true,
       multiple_values: false,
@@ -89,6 +151,34 @@ export const contentSeedData = {
     },
   ],
   data: {
+    media: [
+      {
+        id: 1,
+        name: 'media_name',
+        resource_name: 'media_test_1.png',
+        description: 'media_description',
+        media_type_id: 5,
+        size: 26166,
+      },
+      {
+        id: 2,
+        name: 'media_name',
+        resource_name: 'media_test_2.png',
+        description: 'media_description',
+        media_type_id: 5,
+        size: 26166,
+      },
+    ],
+    relation_definitions: [
+      {
+        source: 2,
+        model: 1,
+        field_id: 7,
+        relation_type: '1xN',
+        relation_for: 'model',
+        relation_label_field_id: 1,
+      },
+    ],
     test_model_1: [
       { id: 1, text: 'banana pineapple', number: 73, optional: null },
       { id: 2, text: 'strawberry kiwi', number: 42, optional: null },
@@ -126,7 +216,16 @@ export const contentSeedData = {
       { id: 24, text: 'watermelon kiwi', number: 84, optional: null },
       { id: 25, text: 'peach orange', number: 81, optional: null },
     ],
+    test_model_2: [{ text: 'banana pineapple', single_media: [1], multiple_media: [1, 2] }],
     test_model_3: [{ text: 'banana pineapple' }],
+    relations: [
+      {
+        id: 1,
+        id_1: 1, // riga che inserisco
+        id_2: 2, // riga dell'altra tabella
+        relation_definition_id: 1,
+      },
+    ],
   },
 };
 
@@ -158,20 +257,35 @@ export async function seed(knex: Knex): Promise<void> {
     contentSeedData.fields.map(async (field) => {
       return knex.schema
         .withSchema(contentSeedData.project.physical_name)
-        .alterTable(`m_${contentSeedData.models.find((m) => m.id === field.model_id)!.physical_name}`, (table) => {
-          switch (field.type) {
-            case FieldTypeEnum.TEXT:
-              field.required ? table.string(field.physical_name).notNullable() : table.string(field.physical_name);
-              break;
-            case FieldTypeEnum.NUMBER:
-              field.required ? table.integer(field.physical_name).notNullable() : table.integer(field.physical_name);
-              break;
-            default:
-              break;
-          }
-        });
+        .alterTable(
+          `m_${contentSeedData.models.find((m) => m.id === field.model_id)!.physical_name}`,
+          async (table) => {
+            switch (field.type) {
+              case FieldTypeEnum.TEXT:
+                field.required ? table.string(field.physical_name).notNullable() : table.string(field.physical_name);
+                break;
+              case FieldTypeEnum.NUMBER:
+                field.required ? table.integer(field.physical_name).notNullable() : table.integer(field.physical_name);
+                break;
+              case FieldTypeEnum.MEDIA:
+                table.specificType(field.physical_name, 'INTEGER[]');
+                break;
+              case FieldTypeEnum.RELATION:
+                await knex
+                  .withSchema(contentSeedData.project.physical_name)
+                  .table('relation_definitions')
+                  .insert(contentSeedData.data.relation_definitions[0]);
+                break;
+              default:
+                break;
+            }
+          },
+        );
     }),
   );
+
+  await knex.withSchema(contentSeedData.project.physical_name).table('media').del();
+  await knex.withSchema(contentSeedData.project.physical_name).table('media').insert(contentSeedData.data.media);
 
   await knex.withSchema(contentSeedData.project.physical_name).table('m_test_model_1').del();
   await knex
@@ -179,9 +293,21 @@ export async function seed(knex: Knex): Promise<void> {
     .table('m_test_model_1')
     .insert(contentSeedData.data.test_model_1);
 
+  await knex.withSchema(contentSeedData.project.physical_name).table('m_test_model_2').del();
+  await knex
+    .withSchema(contentSeedData.project.physical_name)
+    .table('m_test_model_2')
+    .insert(contentSeedData.data.test_model_2);
+
   await knex.withSchema(contentSeedData.project.physical_name).table('m_test_model_3').del();
   await knex
     .withSchema(contentSeedData.project.physical_name)
     .table('m_test_model_3')
     .insert(contentSeedData.data.test_model_3);
+
+  await knex.withSchema(contentSeedData.project.physical_name).table('relations').del();
+  await knex
+    .withSchema(contentSeedData.project.physical_name)
+    .table('relations')
+    .insert(contentSeedData.data.relations);
 }
