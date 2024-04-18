@@ -13,11 +13,11 @@ export type Sorts = Array<{
 export type Filters = Array<{
   field: string;
   filter: string;
-  value: string;
+  value: string | number | boolean;
 }>;
 
 export type FilterInput = {
   query: Knex;
   field: string;
-  value: string;
+  value: string | number | boolean;
 };

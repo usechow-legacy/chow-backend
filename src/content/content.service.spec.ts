@@ -1,4 +1,4 @@
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseService } from '../database/database.service';
 import { ContentService } from './content.service';
@@ -6,16 +6,29 @@ import { MediaService } from 'src/media/media.service';
 import { MetricsService } from 'src/metrics/metrics.service';
 import { getLoggerToken } from 'nestjs-pino';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { getConnection } from 'test/connection';
+import { contentSeedData } from 'seeds/content.seed';
 
 describe('ContentService', () => {
   let service: ContentService;
 
+  beforeAll(async () => {
+    await getConnection().seed.run({
+      directory: 'seeds',
+      specific: 'content.seed.ts',
+    });
+  });
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forFeature(async () => ({
+          host: 'http://localhost:8080',
+        })),
+      ],
       providers: [
         ContentService,
         DatabaseService,
-        ConfigService,
         MediaService,
         ConfigService,
         MetricsService,
@@ -25,12 +38,670 @@ describe('ContentService', () => {
         },
         { provide: CACHE_MANAGER, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideProvider(DatabaseService)
+      .useValue({
+        get connection() {
+          return getConnection();
+        },
+      })
+      .compile();
 
     service = module.get<ContentService>(ContentService);
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('findAll', () => {
+    it('should return an empty array of content', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        2,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [],
+        [],
+      );
+      expect(result).toStrictEqual({
+        data: [],
+        pagination: { has_more: false, limit: 10, next: null, page: 0, prev: null },
+      });
+    });
+
+    it('should return an array of the first 10 elements', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [],
+        [],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1.slice(0, 10).map((item) => ({
+          ...item,
+          created_at: expect.any(Date),
+          updated_at: expect.any(Date),
+        })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return an array of the seconf page of 10 elements', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 1,
+        },
+        [],
+        [],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1.slice(10, 20).map((item) => ({
+          ...item,
+          created_at: expect.any(Date),
+          updated_at: expect.any(Date),
+        })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=2&limit=10',
+          page: 1,
+          prev: 'http://localhost:8080/v1/content?page=0&limit=10',
+        },
+      });
+    });
+
+    it('should return ASC sorted data', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return DESC sorted data', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'DESC',
+          },
+        ],
+        [],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => b.number - a.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with eq and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'text',
+            filter: 'eq',
+            value: 'watermelon kiwi',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(1);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.text === 'watermelon kiwi')
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with neq and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'text',
+            filter: 'neq',
+            value: 'watermelon kiwi',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.text !== 'watermelon kiwi')
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with co and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'text',
+            filter: 'co',
+            value: 'banana',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(5);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.text.includes('banana'))
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with sw and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'text',
+            filter: 'sw',
+            value: 'apple',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(3);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.text.startsWith('apple'))
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with ew and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'text',
+            filter: 'ew',
+            value: 'orange',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(3);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.text.endsWith('orange'))
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with ex = true and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'optional',
+            filter: 'ex',
+            value: 'true',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(2);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.optional !== null)
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with ex = false and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'optional',
+            filter: 'ex',
+            value: 'false',
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .filter((item) => item.optional === null)
+          .sort((a, b) => a.number - b.number)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with gt and ASC SORT', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'number',
+            filter: 'gt',
+            value: 5,
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => a.number - b.number)
+          .filter((item) => item.number > 5)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with gte and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'number',
+            filter: 'gte',
+            value: 28,
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => a.number - b.number)
+          .filter((item) => item.number >= 28)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with lt and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'number',
+            filter: 'lt',
+            value: 35,
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(6);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => a.number - b.number)
+          .filter((item) => item.number < 35)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+
+    it('should return first 10 elements with lte and ASC sort', async () => {
+      const result = await service.findAll(
+        getConnection(),
+        contentSeedData.project,
+        1,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [
+          {
+            field: 'number',
+            order: 'ASC',
+          },
+        ],
+        [
+          {
+            field: 'number',
+            filter: 'lte',
+            value: 35,
+          },
+        ],
+      );
+
+      expect(result.data).toHaveLength(7);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1
+          .sort((a, b) => a.number - b.number)
+          .filter((item) => item.number <= 35)
+          .slice(0, 10)
+          .map((item) => ({
+            ...item,
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
   });
 });
