@@ -76,6 +76,17 @@ export const contentSeedData = {
       multiple_values: false,
       placeholder: 'Optional placeholder',
     },
+    {
+      id: 4,
+      logical_name: 'Text',
+      physical_name: 'text',
+      description: 'Text field',
+      type: FieldTypeEnum.TEXT,
+      model_id: 3,
+      required: true,
+      multiple_values: false,
+      placeholder: 'Text placeholder',
+    },
   ],
   data: {
     test_model_1: [
@@ -115,6 +126,7 @@ export const contentSeedData = {
       { id: 24, text: 'watermelon kiwi', number: 84, optional: null },
       { id: 25, text: 'peach orange', number: 81, optional: null },
     ],
+    test_model_2: [],
   },
 };
 

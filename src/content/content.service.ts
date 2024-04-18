@@ -486,7 +486,7 @@ export class ContentService {
       return value;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      console.log(error);
+      this.logger.error(error);
       throw new InternalServerErrorException();
     }
   }

@@ -782,4 +782,66 @@ describe('ContentService', () => {
       });
     });
   });
+
+  describe('findOne', () => {
+    it('should throw model id not present in header', async () => {
+      await expect(service.findOne(getConnection(), contentSeedData.project, undefined, 1)).rejects.toThrow(
+        new BadRequestException(['model id must be present in the header']),
+      );
+    });
+
+    it('should throw model not found', async () => {
+      await expect(service.findOne(getConnection(), contentSeedData.project, 999, 1)).rejects.toThrow(
+        new NotFoundException(['model not found']),
+      );
+    });
+
+    it('should throw content not found', async () => {
+      await expect(service.findOne(getConnection(), contentSeedData.project, 1, 999)).rejects.toThrow(
+        new NotFoundException(['content not found']),
+      );
+    });
+
+    it('should return content', async () => {
+      const result = await service.findOne(getConnection(), contentSeedData.project, 1, 1);
+      expect(result).toStrictEqual({
+        ...contentSeedData.data.test_model_1.find((item) => item.id === 1),
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+    });
+
+    it.todo('should return content with relation and media');
+  });
+
+  describe('create', () => {
+    it.todo('should throw model id not present in header');
+
+    it('should throw model not found', async () => {
+      await expect(service.create(getConnection(), contentSeedData.project, 999, {})).rejects.toThrow(
+        new NotFoundException(['model not found']),
+      );
+    });
+
+    it('should throw validation error', async () => {
+      await expect(service.create(getConnection(), contentSeedData.project, 1, {})).rejects.toThrow(
+        new BadRequestException([]),
+      );
+    });
+
+    it('should create content', async () => {
+      const result = await service.create(getConnection(), contentSeedData.project, 3, {
+        text: 'test',
+        number: 77,
+        optional: null,
+      });
+
+      expect(result).toStrictEqual({
+        id: expect.any(Number),
+        text: 'test',
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+    });
+  });
 });
