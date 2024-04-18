@@ -8,6 +8,7 @@ import { getLoggerToken } from 'nestjs-pino';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { getConnection } from 'test/connection';
 import { contentSeedData } from 'seeds/content.seed';
+import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 describe('ContentService', () => {
   let service: ContentService;
@@ -55,6 +56,38 @@ describe('ContentService', () => {
   });
 
   describe('findAll', () => {
+    it('should throw model id not present in header', async () => {
+      await expect(
+        service.findAll(
+          getConnection(),
+          contentSeedData.project,
+          undefined,
+          {
+            limit: 10,
+            page: 0,
+          },
+          [],
+          [],
+        ),
+      ).rejects.toThrow(new BadRequestException(['model id must be present in the header']));
+    });
+
+    it('should throw model not found', async () => {
+      await expect(
+        service.findAll(
+          getConnection(),
+          contentSeedData.project,
+          4,
+          {
+            limit: 10,
+            page: 0,
+          },
+          [],
+          [],
+        ),
+      ).rejects.toThrow(new NotFoundException(['model not found']));
+    });
+
     it('should return an empty array of content', async () => {
       const result = await service.findAll(
         getConnection(),
@@ -103,7 +136,7 @@ describe('ContentService', () => {
       });
     });
 
-    it('should return an array of the seconf page of 10 elements', async () => {
+    it('should return an array of the second page of 10 elements', async () => {
       const result = await service.findAll(
         getConnection(),
         contentSeedData.project,
@@ -131,6 +164,29 @@ describe('ContentService', () => {
           prev: 'http://localhost:8080/v1/content?page=0&limit=10',
         },
       });
+    });
+
+    it.todo('should return an array of the first 10 elements with relation and media');
+
+    it('should throw sorting field not found', async () => {
+      await expect(() =>
+        service.findAll(
+          getConnection(),
+          contentSeedData.project,
+          1,
+          {
+            limit: 10,
+            page: 0,
+          },
+          [
+            {
+              field: 'not_found',
+              order: 'ASC',
+            },
+          ],
+          [],
+        ),
+      ).rejects.toThrow(new UnprocessableEntityException(['not_found'], 'Sorting field not found in model fields'));
     });
 
     it('should return ASC sorted data', async () => {
@@ -207,6 +263,28 @@ describe('ContentService', () => {
           prev: null,
         },
       });
+    });
+
+    it('should throw filter not found', async () => {
+      await expect(() =>
+        service.findAll(
+          getConnection(),
+          contentSeedData.project,
+          1,
+          {
+            limit: 10,
+            page: 0,
+          },
+          [],
+          [
+            {
+              field: 'text',
+              filter: 'not_found',
+              value: 'test',
+            },
+          ],
+        ),
+      ).rejects.toThrow(new UnprocessableEntityException(['filter "not_found" not supported']));
     });
 
     it('should return first 10 elements with eq and ASC sort', async () => {

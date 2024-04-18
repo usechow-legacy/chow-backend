@@ -17,6 +17,7 @@ const config: Config = {
     '/src/config/',
     '/migrations/',
     '/migrations_projects/',
+    '/seeds/',
     '/jest.config.ts',
     '/knexfile.ts',
     '/configuration.ts',
