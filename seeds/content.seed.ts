@@ -126,7 +126,7 @@ export const contentSeedData = {
       { id: 24, text: 'watermelon kiwi', number: 84, optional: null },
       { id: 25, text: 'peach orange', number: 81, optional: null },
     ],
-    test_model_2: [],
+    test_model_3: [{ text: 'banana pineapple' }],
   },
 };
 
@@ -178,4 +178,10 @@ export async function seed(knex: Knex): Promise<void> {
     .withSchema(contentSeedData.project.physical_name)
     .table('m_test_model_1')
     .insert(contentSeedData.data.test_model_1);
+
+  await knex.withSchema(contentSeedData.project.physical_name).table('m_test_model_3').del();
+  await knex
+    .withSchema(contentSeedData.project.physical_name)
+    .table('m_test_model_3')
+    .insert(contentSeedData.data.test_model_3);
 }

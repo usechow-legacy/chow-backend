@@ -844,4 +844,84 @@ describe('ContentService', () => {
       });
     });
   });
+
+  describe('update', () => {
+    it('should throw model id not present in header', async () => {
+      await expect(service.update(getConnection(), contentSeedData.project, undefined, 1, {})).rejects.toThrow(
+        new BadRequestException(['model id must be present in the header']),
+      );
+    });
+
+    it('should throw model not found', async () => {
+      await expect(service.update(getConnection(), contentSeedData.project, 999, 1, {})).rejects.toThrow(
+        new NotFoundException(['model not found']),
+      );
+    });
+
+    it('should throw content not found', async () => {
+      await expect(service.update(getConnection(), contentSeedData.project, 3, 999, {})).rejects.toThrow(
+        new NotFoundException(['content not found']),
+      );
+    });
+
+    it('should throw content id must be a number', async () => {
+      await expect(
+        service.update(getConnection(), contentSeedData.project, 3, 'test' as unknown as number, {}),
+      ).rejects.toThrow(new BadRequestException(['content id must be a number']));
+    });
+
+    it('should throw validation error', async () => {
+      await expect(service.update(getConnection(), contentSeedData.project, 3, 1, {})).rejects.toThrow(
+        new BadRequestException([]),
+      );
+    });
+
+    it('should update content', async () => {
+      const result = await service.update(getConnection(), contentSeedData.project, 3, 1, {
+        text: 'test',
+      });
+
+      expect(result).toStrictEqual({
+        id: 1,
+        text: 'test',
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+    });
+  });
+
+  describe('remove', () => {
+    it('should throw model id not present in header', async () => {
+      await expect(service.remove(getConnection(), contentSeedData.project, undefined, 1)).rejects.toThrow(
+        new BadRequestException(['model id must be present in the header']),
+      );
+    });
+
+    it('should throw model not found', async () => {
+      await expect(service.remove(getConnection(), contentSeedData.project, 999, 1)).rejects.toThrow(
+        new NotFoundException(['model not found']),
+      );
+    });
+
+    it('should throw content not found', async () => {
+      await expect(service.remove(getConnection(), contentSeedData.project, 3, 999)).rejects.toThrow(
+        new NotFoundException(['content not found']),
+      );
+    });
+
+    it('should remove content', async () => {
+      const result = await service.remove(getConnection(), contentSeedData.project, 3, 1);
+
+      expect(result).toStrictEqual({
+        id: 1,
+        text: 'test',
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+
+      await expect(service.findOne(getConnection(), contentSeedData.project, 3, 1)).rejects.toThrow(
+        new NotFoundException(['content not found']),
+      );
+    });
+  });
 });
