@@ -2,7 +2,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import { Knex } from 'knex';
 import { difference } from 'lodash';
 import { ModelFieldJsonType } from 'src/models/entities';
-import { FilterInput, Filters, Pagination, Sorts } from '../types/content.types';
+import { ContentQueryParams, FilterInput } from '../types/content.types';
 
 export const filtersMapping = {
   eq: (input: FilterInput) => input.query.where(input.field, input.value),
@@ -24,11 +24,15 @@ export type BuildQueryInput = {
   project: string;
   model: string;
   fields: Array<ModelFieldJsonType>;
-  pagination: Pagination;
-  sorts: Sorts;
-  filters: Filters;
+  params: ContentQueryParams;
 };
-export const buildQuery = ({ knex, project, model, fields, pagination, sorts, filters }: BuildQueryInput) => {
+export const buildQuery = ({
+  knex,
+  project,
+  model,
+  fields,
+  params: { pagination, sorts, filters },
+}: BuildQueryInput) => {
   let query = knex.withSchema(project).from(`m_${model}`).select('*');
 
   const differenceFields = difference(
@@ -59,4 +63,40 @@ export const buildQuery = ({ knex, project, model, fields, pagination, sorts, fi
   query.offset(pagination.page * pagination.limit).limit(pagination.limit + 1);
 
   return query;
+};
+
+export const getRelatedContentQuery = async (knex: Knex, project: string, field: number) => {
+  const query = knex.withSchema(project);
+
+  query.from('relation_definitions');
+  // Join to get the target model
+  query.join('models', 'relation_definitions.model', 'models.id');
+  // Join to get relations table
+  query.join('relations', 'relation_definitions.id', 'relations.relation_definition_id');
+  // Join to get the label field
+  query.join('model_fields', 'relation_definitions.relation_label_field_id', 'model_fields.id');
+  query
+    .select(
+      'models.physical_name as target_model',
+      'model_fields.physical_name as label_field',
+      'relations.id_2 as content_id',
+    )
+    .where('relation_definitions.field_id', field);
+
+  return query;
+};
+
+export const getRelatedContent = async (knex: Knex, project: string, field: number) => {
+  const relations = await getRelatedContentQuery(knex, project, field);
+  if (relations.length === 0) return undefined;
+
+  const query = knex.withSchema(project);
+  query.from(`m_${relations[0].target_model}`);
+  query.select('*');
+  query.whereIn(
+    'id',
+    relations.map((relation) => relation.content_id),
+  );
+
+  return { label: relations[0].label_field, values: await query };
 };

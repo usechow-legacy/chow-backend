@@ -133,7 +133,7 @@ describe('ContentService', () => {
       await expect(
         service.findAll(
           contentSeedData.project,
-          999,
+          'not_found',
           {
             limit: 10,
             page: 0,
@@ -147,7 +147,7 @@ describe('ContentService', () => {
     it('should return an empty array of content', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        4,
+        'test_model_empty',
         {
           limit: 10,
           page: 0,
@@ -164,7 +164,7 @@ describe('ContentService', () => {
     it('should return an array of the first 10 elements', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -193,7 +193,7 @@ describe('ContentService', () => {
     it('should return an array of the second page of 10 elements', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 1,
@@ -222,7 +222,7 @@ describe('ContentService', () => {
     it('should return an array of the first 10 elements with relation and media', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        2,
+        'test_model_2',
         {
           limit: 10,
           page: 0,
@@ -287,6 +287,19 @@ describe('ContentService', () => {
               },
             ],
           },
+          relation_nxn: {
+            label: 'text',
+            values: [
+              {
+                id: expect.any(Number),
+                number: 88,
+                optional: null,
+                text: 'apple blueberry',
+                created_at: expect.any(Date),
+                updated_at: expect.any(Date),
+              },
+            ],
+          },
           created_at: expect.any(Date),
           updated_at: expect.any(Date),
         })),
@@ -304,7 +317,7 @@ describe('ContentService', () => {
       await expect(() =>
         service.findAll(
           contentSeedData.project,
-          1,
+          'test_model_1',
           {
             limit: 10,
             page: 0,
@@ -323,7 +336,7 @@ describe('ContentService', () => {
     it('should return ASC sorted data', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -360,7 +373,7 @@ describe('ContentService', () => {
     it('should return DESC sorted data', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -398,7 +411,7 @@ describe('ContentService', () => {
       await expect(() =>
         service.findAll(
           contentSeedData.project,
-          1,
+          'test_model_1',
           {
             limit: 10,
             page: 0,
@@ -418,7 +431,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with eq and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -462,7 +475,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with neq and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -506,7 +519,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with co and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -550,7 +563,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with sw and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -594,7 +607,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with ew and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -638,7 +651,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with ex = true and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -682,7 +695,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with ex = false and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -726,7 +739,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with gt and ASC SORT', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -770,7 +783,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with gte and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -814,7 +827,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with lt and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -858,7 +871,7 @@ describe('ContentService', () => {
     it('should return first 10 elements with lte and ASC sort', async () => {
       const result = await service.findAll(
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,

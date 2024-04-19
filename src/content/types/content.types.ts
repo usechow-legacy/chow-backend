@@ -16,6 +16,12 @@ export type Filters = Array<{
   value: string | number | boolean;
 }>;
 
+export type ContentQueryParams = {
+  pagination: Pagination;
+  sorts: Sorts;
+  filters: Filters;
+};
+
 export type FilterInput = {
   query: Knex;
   field: string;

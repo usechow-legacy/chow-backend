@@ -139,6 +139,17 @@ export const contentSeedData = {
       placeholder: 'Relation 1xN placeholder',
     },
     {
+      id: 10,
+      logical_name: 'Relation NxN',
+      physical_name: 'relation_nxn',
+      description: 'Relation NxN field',
+      type: FieldTypeEnum.RELATION,
+      model_id: 2,
+      required: true,
+      multiple_values: false,
+      placeholder: 'Relation NxN placeholder',
+    },
+    {
       id: 8,
       logical_name: 'Text',
       physical_name: 'text',
@@ -175,6 +186,14 @@ export const contentSeedData = {
         model: 1,
         field_id: 7,
         relation_type: '1xN',
+        relation_for: 'model',
+        relation_label_field_id: 1,
+      },
+      {
+        source: 2,
+        model: 1,
+        field_id: 10,
+        relation_type: 'NxN',
         relation_for: 'model',
         relation_label_field_id: 1,
       },
@@ -225,6 +244,12 @@ export const contentSeedData = {
         id_2: 2, // riga dell'altra tabella
         relation_definition_id: 1,
       },
+      {
+        id: 2,
+        id_1: 1, // riga che inserisco
+        id_2: 3, // riga dell'altra tabella
+        relation_definition_id: 2,
+      },
     ],
   },
 };
@@ -274,7 +299,7 @@ export async function seed(knex: Knex): Promise<void> {
                 await knex
                   .withSchema(contentSeedData.project.physical_name)
                   .table('relation_definitions')
-                  .insert(contentSeedData.data.relation_definitions[0]);
+                  .insert(contentSeedData.data.relation_definitions[field.id === 7 ? 0 : 1]);
                 break;
               default:
                 break;

@@ -39,7 +39,7 @@ export class ContentController {
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAll(
     @ConnectionDecorator() { project }: ConnectionDecoratorType,
-    @Headers('model') model: number,
+    @Headers('model') model: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
     return this.contentService.findAll(project, model, pagination, sorts, filters);
