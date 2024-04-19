@@ -13,20 +13,24 @@ import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
 import { Knex } from 'knex';
-import { ModelsRepository } from './models.repository';
 import { Project } from 'src/projects/entities';
+import { DatabaseService } from 'src/database/database.service';
 
 @Injectable()
 export class ModelsService {
   private readonly logger = new Logger(ModelsService.name);
-  constructor(private modelsRepository: ModelsRepository) {}
+
+  constructor(private databaseService: DatabaseService) {}
 
   findFieldTypes(): FieldType[] {
     return fieldTypes;
   }
 
   async findAll(connection: Knex, project: Project) {
-    return this.modelsRepository.getAll(connection, project.physical_name);
+    return this.databaseService.connection
+      .withSchema(project.physical_name)
+      .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
+      .from(constants.database.tables.tenant.models);
   }
 
   async findOne(connection: Knex, project: Project, modelPhysicalName: string) {
@@ -232,6 +236,56 @@ export class ModelsService {
       this.logger.error({ error: error.message, stack: error.stack });
       throw new InternalServerErrorException(error);
     }
+  }
+
+  async findAllFieldsByModelId(project: Project, modelId: number) {
+    const fields = await this.databaseService.connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.model_fields)
+      .select(
+        'id',
+        'logical_name',
+        'physical_name',
+        'description',
+        'type',
+        'required',
+        'placeholder',
+        'model_id',
+        'multiple_values',
+      )
+      .where({ model_id: modelId });
+
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+
+      if (field.type === FieldTypeEnum.RELATION) {
+        const [relation_field] = await this.databaseService.connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.relation_definitions)
+          .join(
+            constants.database.tables.tenant.model_fields,
+            'relation_definitions.relation_label_field_id',
+            'model_fields.id',
+          )
+          .select(
+            'model_fields.*',
+            'relation_definitions.relation_label_field_id',
+            'relation_definitions.model',
+            'relation_definitions.relation_type',
+          )
+          .where({ field_id: field.id });
+
+        fields[i].relation = {
+          id: relation_field.id,
+          physical_name: relation_field.physical_name,
+          relation_label_field_id: relation_field.relation_label_field_id,
+          relation_model_id: relation_field.model,
+          relation_type: relation_field.relation_type,
+        };
+      }
+    }
+
+    return fields;
   }
 
   async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {

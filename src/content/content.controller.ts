@@ -28,21 +28,21 @@ export class ContentController {
   @Get('relation/:modelFieldId')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAllByRelationId(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('modelFieldId') modelFieldId: number,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination, sorts, filters);
+    return this.contentService.findAllByRelationId(project, +modelFieldId, pagination, sorts, filters);
   }
 
   @Get()
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAll(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Headers('model') model: number,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAll(connection, project, model, pagination, sorts, filters);
+    return this.contentService.findAll(project, model, pagination, sorts, filters);
   }
 
   @Get(':contentId')

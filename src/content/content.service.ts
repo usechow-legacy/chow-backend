@@ -16,10 +16,12 @@ import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
-import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
 import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
-import { filtersMapping } from './utils';
+import { DatabaseService } from 'src/database/database.service';
+import { ModelsService } from 'src/models/models.service';
+import { buildQuery } from './lib/utils';
+import { isArray, pickBy } from 'lodash';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -31,19 +33,20 @@ export class ContentService {
   private readonly logger = new Logger(ContentService.name);
 
   constructor(
+    private databaseService: DatabaseService,
+    private modelsService: ModelsService,
     private mediaService: MediaService,
     private configService: ConfigService,
   ) {}
 
   async findAllByRelationId(
-    connection: Knex,
     project: Project,
     modelFieldId: number,
     pagination: Pagination,
     sorts: Sorts,
     filters: Filters,
   ) {
-    const [model] = await connection
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.relation_definitions)
       .select('models.id')
@@ -54,77 +57,43 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
 
-    return this.findAll(connection, project, model.id, pagination, sorts, filters);
+    return this.findAll(project, model.id, pagination, sorts, filters);
   }
 
-  async findAll(
-    connection: Knex,
-    project: Project,
-    modelId: number,
-    pagination: Pagination,
-    sorts: Sorts,
-    filters: Filters,
-  ) {
+  async findAll(project: Project, modelId: number, pagination: Pagination, sorts: Sorts, filters: Filters) {
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
-    const [model] = await connection
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .where({
         id: modelId,
       });
-
     if (!model) throw new NotFoundException(['model not found']);
 
-    const modelFields = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.model_fields)
-      .where({
-        model_id: modelId,
-      });
+    const modelFields = await this.modelsService.findAllFieldsByModelId(project, modelId);
 
-    let query = connection.withSchema(project.physical_name).from(`m_${model.physical_name}`).select('*');
-
-    const differenceFields = difference(
-      sorts.map((sort) => sort.field),
-      [...modelFields.map((field) => field.physical_name), 'id', 'created_at', 'updated_at'],
-    );
-
-    if (differenceFields.length > 0) {
-      throw new UnprocessableEntityException(differenceFields, 'Sorting field not found in model fields');
-    }
-    if (sorts.length > 0) {
-      sorts.forEach((sort) => {
-        query = query.orderBy(sort.field, sort.order.toLowerCase());
-      });
-    } else {
-      query = query.orderBy('id', 'asc');
-    }
-
-    filters.forEach((filter) => {
-      const action = filtersMapping[filter.filter];
-      if (!action) {
-        throw new UnprocessableEntityException([`filter '${filter.filter}' not supported`]);
-      }
-
-      action({ query, field: filter.field, value: filter.value });
+    let content = await buildQuery({
+      knex: this.databaseService.connection,
+      project: project.physical_name,
+      model: model.physical_name,
+      fields: modelFields,
+      pagination,
+      sorts,
+      filters,
     });
 
-    query.offset(pagination.page * pagination.limit).limit(pagination.limit + 1);
-
-    let contents = await query;
-
     let hasMore = false;
-    if (contents.length > pagination.limit) {
-      contents.pop();
+    if (content.length > pagination.limit) {
+      content.pop();
       hasMore = true;
     }
 
     for (const field of modelFields) {
       // If this field contains a relation (type 7) get the content linked
       if (field.type === FieldTypeEnum.RELATION) {
-        for (const contentRow of contents) {
-          const data = await connection
+        for (const contentRow of content) {
+          const data = await this.databaseService.connection
             .withSchema(project.physical_name)
             .from(constants.database.tables.tenant.relation_definitions)
             .select(
@@ -149,7 +118,7 @@ export class ContentService {
             .where('relation_definitions.field_id', field.id);
 
           if (data.length === 0) continue;
-          const relatedElements = await connection
+          const relatedElements = await this.databaseService.connection
             .withSchema(project.physical_name)
             .from(`m_${data[0].model_physical_name}`)
             .select('*')
@@ -166,7 +135,7 @@ export class ContentService {
       }
     }
 
-    contents = contents.map(async (row) => {
+    content = content.map(async (row) => {
       let newRow = { ...row };
       await Promise.all(
         modelFields.map(async (field) => {
@@ -174,7 +143,7 @@ export class ContentService {
             if (row[field.physical_name] === null) {
               newRow = { ...newRow, [field.physical_name]: [] };
             } else {
-              const medias = await connection
+              const medias = await this.databaseService.connection
                 .withSchema(project.physical_name)
                 .from('media')
                 .select('*')
@@ -205,7 +174,7 @@ export class ContentService {
 
     try {
       return {
-        data: await Promise.all(contents),
+        data: await Promise.all(content),
         pagination: {
           ...pagination,
           has_more: hasMore,

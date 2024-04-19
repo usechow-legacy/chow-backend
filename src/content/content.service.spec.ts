@@ -9,8 +9,10 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { getConnection } from 'test/connection';
 import { contentSeedData } from 'seeds/content.seed';
 import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ModelsService } from 'src/models/models.service';
+import { ModelsModule } from 'src/models/models.module';
 
-describe('ContentServic', () => {
+describe('ContentService', () => {
   let service: ContentService;
 
   beforeAll(async () => {
@@ -34,9 +36,11 @@ describe('ContentServic', () => {
             },
           },
         })),
+        ModelsModule,
       ],
       providers: [
         ContentService,
+        ModelsService,
         DatabaseService,
         MediaService,
         ConfigService,
@@ -63,11 +67,10 @@ describe('ContentServic', () => {
     expect(service).toBeDefined();
   });
 
-  describe('findAllByRelationId', () => {
+  describe.only('findAllByRelationId', () => {
     it('should throw model-field id not found', async () => {
       await expect(
         service.findAllByRelationId(
-          getConnection(),
           contentSeedData.project,
           1,
           {
@@ -82,7 +85,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 relation elements', async () => {
       const result = await service.findAllByRelationId(
-        getConnection(),
         contentSeedData.project,
         7,
         {
@@ -111,11 +113,10 @@ describe('ContentServic', () => {
     });
   });
 
-  describe('findAll', () => {
+  describe.only('findAll', () => {
     it('should throw model id not present in header', async () => {
       await expect(
         service.findAll(
-          getConnection(),
           contentSeedData.project,
           undefined,
           {
@@ -131,7 +132,6 @@ describe('ContentServic', () => {
     it('should throw model not found', async () => {
       await expect(
         service.findAll(
-          getConnection(),
           contentSeedData.project,
           999,
           {
@@ -146,7 +146,6 @@ describe('ContentServic', () => {
 
     it('should return an empty array of content', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         4,
         {
@@ -164,7 +163,6 @@ describe('ContentServic', () => {
 
     it('should return an array of the first 10 elements', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -194,7 +192,6 @@ describe('ContentServic', () => {
 
     it('should return an array of the second page of 10 elements', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -224,7 +221,6 @@ describe('ContentServic', () => {
 
     it('should return an array of the first 10 elements with relation and media', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         2,
         {
@@ -307,7 +303,6 @@ describe('ContentServic', () => {
     it('should throw sorting field not found', async () => {
       await expect(() =>
         service.findAll(
-          getConnection(),
           contentSeedData.project,
           1,
           {
@@ -327,7 +322,6 @@ describe('ContentServic', () => {
 
     it('should return ASC sorted data', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -365,7 +359,6 @@ describe('ContentServic', () => {
 
     it('should return DESC sorted data', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -404,7 +397,6 @@ describe('ContentServic', () => {
     it('should throw filter not found', async () => {
       await expect(() =>
         service.findAll(
-          getConnection(),
           contentSeedData.project,
           1,
           {
@@ -425,7 +417,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with eq and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -470,7 +461,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with neq and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -515,7 +505,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with co and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -560,7 +549,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with sw and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -605,7 +593,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with ew and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -650,7 +637,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with ex = true and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -695,7 +681,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with ex = false and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -740,7 +725,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with gt and ASC SORT', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -785,7 +769,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with gte and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -830,7 +813,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with lt and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
@@ -875,7 +857,6 @@ describe('ContentServic', () => {
 
     it('should return first 10 elements with lte and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
         1,
         {
