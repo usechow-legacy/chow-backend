@@ -48,11 +48,11 @@ export class ContentController {
   @Get(':contentId')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findOne(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
-    @Headers('model') model: number,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @Headers('model') model: string,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.findOne(connection, project, model, contentId);
+    return this.contentService.findOne(project, model, contentId);
   }
 
   @Post()

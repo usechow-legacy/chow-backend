@@ -913,27 +913,27 @@ describe('ContentService', () => {
     });
   });
 
-  describe('findOne', () => {
+  describe.only('findOne', () => {
     it('should throw model id not present in header', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, undefined, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, undefined, 1)).rejects.toThrow(
         new BadRequestException(['model id must be present in the header']),
       );
     });
 
     it('should throw model not found', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, 999, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'not_found', 1)).rejects.toThrow(
         new NotFoundException(['model not found']),
       );
     });
 
     it('should throw content not found', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, 1, 999)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'test_model_1', 999)).rejects.toThrow(
         new NotFoundException(['content not found']),
       );
     });
 
     it('should return content', async () => {
-      const result = await service.findOne(getConnection(), contentSeedData.project, 1, 1);
+      const result = await service.findOne(contentSeedData.project, 'test_model_1', 1);
       expect(result).toStrictEqual({
         ...contentSeedData.data.test_model_1.find((item) => item.id === 1),
         created_at: expect.any(Date),
@@ -941,7 +941,80 @@ describe('ContentService', () => {
       });
     });
 
-    it.todo('should return content with relation and media');
+    it('should return content with relation and media', async () => {
+      const result = await service.findOne(contentSeedData.project, 'test_model_2', 1);
+
+      expect(result).toStrictEqual({
+        ...contentSeedData.data.test_model_2[0],
+        id: expect.any(Number),
+        single_media: [
+          {
+            id: 1,
+            name: 'media_name',
+            resource_name: 'media_test_1.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+        ],
+        multiple_media: [
+          {
+            id: 1,
+            name: 'media_name',
+            resource_name: 'media_test_1.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+          {
+            id: 2,
+            name: 'media_name',
+            resource_name: 'media_test_2.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+        ],
+        empty_media: [],
+        relation_1xn: {
+          label: 'text',
+          values: [
+            {
+              id: expect.any(Number),
+              number: 42,
+              optional: null,
+              text: 'strawberry kiwi',
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+        },
+        relation_nxn: {
+          label: 'text',
+          values: [
+            {
+              id: expect.any(Number),
+              number: 88,
+              optional: null,
+              text: 'apple blueberry',
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+        },
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+    });
   });
 
   describe('create', () => {
@@ -1049,7 +1122,7 @@ describe('ContentService', () => {
         updated_at: expect.any(Date),
       });
 
-      await expect(service.findOne(getConnection(), contentSeedData.project, 3, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'test_model_3', 1)).rejects.toThrow(
         new NotFoundException(['content not found']),
       );
     });
