@@ -48,6 +48,20 @@ const config: { [key: string]: Knex.Config } = {
       extension: 'ts',
     },
   },
+
+  test: {
+    client: 'pg',
+    connection: {
+      host: process.env.PGHOST,
+      user: process.env.PGUSER,
+      password: process.env.PGPASSWORD,
+      database: 'test',
+    },
+    pool: { min: 0, max: 7 },
+    migrations: {
+      extension: 'ts',
+    },
+  },
 };
 
 module.exports = config;

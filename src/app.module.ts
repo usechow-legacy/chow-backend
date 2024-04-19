@@ -1,6 +1,7 @@
-import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CacheModule } from '@nestjs/cache-manager';
+import type { RedisClientOptions } from 'redis';
 import { redisStore } from 'cache-manager-redis-yet';
 import pino from 'pino';
 import { ModelsModule } from './models/models.module';
@@ -18,7 +19,6 @@ import { MediaModule } from './media/media.module';
 import { SectionsModule } from './sections/sections.module';
 import { SettingsModule } from './settings/settings.module';
 import { PagesModule } from './pages/pages.module';
-import { PaginationMiddleware } from './middlewares/pagination.middleware';
 import { PaymentsModule } from './payments/payments.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -26,20 +26,27 @@ import { NotificationsModule } from './notifications/notifications.module';
 @Module({
   imports: [
     LoggerModule.forRoot({
-      pinoHttp: {
-        name: 'Chow Backend',
-        level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
-        stream: pino.destination({
-          minLength: 4096, // Buffer before writing
-          sync: false, // Asynchronous logging
-        }),
-      },
+      pinoHttp:
+        process.env.NODE_ENV === 'development'
+          ? {
+              transport: {
+                target: 'pino-pretty',
+              },
+            }
+          : {
+              name: 'Chow Backend',
+              level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+              stream: pino.destination({
+                minLength: 4096,
+                sync: false,
+              }),
+            },
     }),
     ConfigModule.forRoot({
       load: [configuration],
       isGlobal: true,
     }),
-    CacheModule.registerAsync({
+    CacheModule.registerAsync<RedisClientOptions>({
       isGlobal: true,
       useFactory: async (configService: ConfigService) => {
         const store = await redisStore({
@@ -48,6 +55,8 @@ import { NotificationsModule } from './notifications/notifications.module';
             host: configService.get('redis.host'),
             port: configService.get('redis.port'),
           },
+          username: configService.get('redis.username'),
+          password: configService.get('redis.password'),
         });
 
         return { store };
@@ -72,12 +81,4 @@ import { NotificationsModule } from './notifications/notifications.module';
     NotificationsModule,
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(PaginationMiddleware).forRoutes({
-      path: '/content',
-      method: RequestMethod.GET,
-      version: ['1'],
-    });
-  }
-}
+export class AppModule {}

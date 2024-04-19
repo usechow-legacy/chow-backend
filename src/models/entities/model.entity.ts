@@ -1,11 +1,12 @@
 import { ModelField, ModelFieldType } from '.';
+import { CreateModelDto } from '../dto';
 
 export type ModelType = {
   id?: number;
   logicalName?: string;
   physicalName?: string;
   description?: string;
-  sectionId: number;
+  sectionId?: number;
   fields?: ModelFieldType[];
   createdAt?: string;
   updatedAt?: string;
@@ -32,16 +33,7 @@ export class Model {
   readonly createdAt: string;
   readonly updatedAt: string;
 
-  constructor({
-    id,
-    logicalName,
-    physicalName,
-    description,
-    sectionId,
-    fields,
-    createdAt,
-    updatedAt,
-  }: ModelType) {
+  constructor({ id, logicalName, physicalName, description, sectionId, fields, createdAt, updatedAt }: ModelType) {
     this.id = id;
     this.logicalName = logicalName;
     this.physicalName = physicalName;
@@ -65,6 +57,22 @@ export class Model {
     });
   }
 
+  static fromCreateModelDto(dto: CreateModelDto) {
+    return new Model({
+      logicalName: dto.logical_name,
+      physicalName: dto.physical_name,
+      description: dto.description,
+      sectionId: dto.section_id,
+    });
+  }
+
+  static fromUpdateModelDto(dto: CreateModelDto) {
+    return new Model({
+      logicalName: dto.logical_name,
+      description: dto.description,
+    });
+  }
+
   static toJson(model: ModelType) {
     return {
       id: model.id,
@@ -74,9 +82,7 @@ export class Model {
       section_id: model.sectionId,
       created_at: model.createdAt,
       updated_at: model.updatedAt,
-      fields: model.fields
-        ? model.fields.map((field) => ModelField.toJson(field))
-        : undefined,
+      fields: model.fields ? model.fields.map((field) => ModelField.toJson(field)) : undefined,
     };
   }
 }
