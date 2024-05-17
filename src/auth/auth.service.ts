@@ -172,6 +172,7 @@ export class AuthService {
 
     this.mailService.sendTransactional(email, constants.mail.transactional.verifyAccount, {
       code,
+      email,
     });
   }
 
