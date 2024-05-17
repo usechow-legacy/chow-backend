@@ -28,31 +28,31 @@ export class ContentController {
   @Get('relation/:modelFieldId')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAllByRelationId(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('modelFieldId') modelFieldId: number,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAllByRelationId(connection, project, +modelFieldId, pagination, sorts, filters);
+    return this.contentService.findAllByRelationId(project, +modelFieldId, pagination, sorts, filters);
   }
 
   @Get()
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAll(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
-    @Headers('model') model: number,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @Headers('model') model: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAll(connection, project, model, pagination, sorts, filters);
+    return this.contentService.findAll(project, model, pagination, sorts, filters);
   }
 
   @Get(':contentId')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findOne(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
-    @Headers('model') model: number,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @Headers('model') model: string,
     @Param('contentId') contentId: number,
   ) {
-    return this.contentService.findOne(connection, project, model, contentId);
+    return this.contentService.findOne(project, model, contentId);
   }
 
   @Post()

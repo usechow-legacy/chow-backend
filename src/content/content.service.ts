@@ -16,10 +16,12 @@ import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { ModelField, ModelFieldType } from 'src/models/entities';
-import { difference, isArray, pickBy } from 'lodash';
 import { Project } from 'src/projects/entities';
 import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
-import { filtersMapping } from './utils';
+import { DatabaseService } from 'src/database/database.service';
+import { ModelsService } from 'src/models/models.service';
+import { buildQuery, getRelatedContent } from './lib/utils';
+import { isArray, pickBy } from 'lodash';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -31,22 +33,23 @@ export class ContentService {
   private readonly logger = new Logger(ContentService.name);
 
   constructor(
+    private databaseService: DatabaseService,
+    private modelsService: ModelsService,
     private mediaService: MediaService,
     private configService: ConfigService,
   ) {}
 
   async findAllByRelationId(
-    connection: Knex,
     project: Project,
     modelFieldId: number,
     pagination: Pagination,
     sorts: Sorts,
     filters: Filters,
   ) {
-    const [model] = await connection
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.relation_definitions)
-      .select('models.id')
+      .select('models.physical_name')
       .where({
         field_id: modelFieldId,
       })
@@ -54,127 +57,51 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
 
-    return this.findAll(connection, project, model.id, pagination, sorts, filters);
+    return this.findAll(project, model.physical_name, pagination, sorts, filters);
   }
 
-  async findAll(
-    connection: Knex,
-    project: Project,
-    modelId: number,
-    pagination: Pagination,
-    sorts: Sorts,
-    filters: Filters,
-  ) {
-    if (!modelId) throw new BadRequestException(['model id must be present in the header']);
+  async findAll(project: Project, modelPhysicalName: string, pagination: Pagination, sorts: Sorts, filters: Filters) {
+    if (!modelPhysicalName) throw new BadRequestException(['model must be present in the header']);
+    const model = await this.modelsService.findOne(this.databaseService.connection, project, modelPhysicalName);
 
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .where({
-        id: modelId,
-      });
-
-    if (!model) throw new NotFoundException(['model not found']);
-
-    const modelFields = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.model_fields)
-      .where({
-        model_id: modelId,
-      });
-
-    let query = connection.withSchema(project.physical_name).from(`m_${model.physical_name}`).select('*');
-
-    const differenceFields = difference(
-      sorts.map((sort) => sort.field),
-      [...modelFields.map((field) => field.physical_name), 'id', 'created_at', 'updated_at'],
-    );
-
-    if (differenceFields.length > 0) {
-      throw new UnprocessableEntityException(differenceFields, 'Sorting field not found in model fields');
-    }
-    if (sorts.length > 0) {
-      sorts.forEach((sort) => {
-        query = query.orderBy(sort.field, sort.order.toLowerCase());
-      });
-    } else {
-      query = query.orderBy('id', 'asc');
-    }
-
-    filters.forEach((filter) => {
-      const action = filtersMapping[filter.filter];
-      if (!action) {
-        throw new UnprocessableEntityException([`filter '${filter.filter}' not supported`]);
-      }
-
-      action({ query, field: filter.field, value: filter.value });
+    let content = await buildQuery({
+      knex: this.databaseService.connection,
+      project: project.physical_name,
+      model: model.physical_name,
+      fields: model.fields,
+      params: { pagination, sorts, filters },
     });
 
-    query.offset(pagination.page * pagination.limit).limit(pagination.limit + 1);
-
-    let contents = await query;
-
     let hasMore = false;
-    if (contents.length > pagination.limit) {
-      contents.pop();
+    if (content.length > pagination.limit) {
+      content.pop();
       hasMore = true;
     }
 
-    for (const field of modelFields) {
-      // If this field contains a relation (type 7) get the content linked
+    for (const field of model.fields) {
       if (field.type === FieldTypeEnum.RELATION) {
-        for (const contentRow of contents) {
-          const data = await connection
-            .withSchema(project.physical_name)
-            .from(constants.database.tables.tenant.relation_definitions)
-            .select(
-              'relations.id_1 as content_id',
-              'relations.id_2 as element_id',
-              'models.physical_name as model_physical_name',
-              'models.logical_name as model_logical_name',
-              'model_fields.physical_name as label_field_physical_name',
-            )
-            .join(
-              constants.database.tables.tenant.relations,
-              'relation_definitions.id',
-              'relations.relation_definition_id',
-            )
-            .leftJoin(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
-            .join(
-              constants.database.tables.tenant.model_fields,
-              'relation_definitions.relation_label_field_id',
-              'model_fields.id',
-            )
-            .where('relations.id_1', contentRow.id)
-            .where('relation_definitions.field_id', field.id);
+        for (const contentRow of content) {
+          const relatedContent = await getRelatedContent(
+            this.databaseService.connection,
+            project.physical_name,
+            field.id,
+          );
+          if (!relatedContent) continue;
 
-          if (data.length === 0) continue;
-          const relatedElements = await connection
-            .withSchema(project.physical_name)
-            .from(`m_${data[0].model_physical_name}`)
-            .select('*')
-            .whereIn(
-              'id',
-              data.map((d) => d.element_id),
-            );
-
-          contentRow[field.physical_name] = {
-            label: data[0].label_field_physical_name,
-            values: relatedElements,
-          };
+          contentRow[field.physical_name] = relatedContent;
         }
       }
     }
 
-    contents = contents.map(async (row) => {
+    content = content.map(async (row) => {
       let newRow = { ...row };
       await Promise.all(
-        modelFields.map(async (field) => {
-          if (field.type === 6) {
+        model.fields.map(async (field) => {
+          if (field.type === FieldTypeEnum.MEDIA) {
             if (row[field.physical_name] === null) {
               newRow = { ...newRow, [field.physical_name]: [] };
             } else {
-              const medias = await connection
+              const medias = await this.databaseService.connection
                 .withSchema(project.physical_name)
                 .from('media')
                 .select('*')
@@ -205,7 +132,7 @@ export class ContentService {
 
     try {
       return {
-        data: await Promise.all(contents),
+        data: await Promise.all(content),
         pagination: {
           ...pagination,
           has_more: hasMore,
@@ -224,19 +151,11 @@ export class ContentService {
     }
   }
 
-  async findOne(connection: Knex, project: Project, modelId: number, contentId: number) {
-    if (!modelId) throw new BadRequestException(['model id must be present in the header']);
+  async findOne(project: Project, modelPhysicalName: string, contentId: number) {
+    if (!modelPhysicalName) throw new BadRequestException(['model id must be present in the header']);
+    const model = await this.modelsService.findOne(this.databaseService.connection, project, modelPhysicalName);
 
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .where({
-        id: modelId,
-      });
-
-    if (!model) throw new NotFoundException(['model not found']);
-
-    const [requestedContent] = await connection
+    const [requestedContent] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .where({
@@ -245,67 +164,31 @@ export class ContentService {
 
     if (!requestedContent) throw new NotFoundException(['content not found']);
 
-    const modelFields = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.model_fields)
-      .where({
-        model_id: modelId,
-      });
-
-    for (const field of modelFields) {
+    for (const field of model.fields) {
       if (field.type === FieldTypeEnum.MEDIA) {
         // If field is null, skip
         if (requestedContent[field.physical_name] === null) {
-          return;
+          requestedContent[field.physical_name] = [];
+          continue;
         }
 
         // Loop through the array of media ids and get the media
         requestedContent[field.physical_name] = await Promise.all(
           requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(connection, project, id);
+            return this.mediaService.findOne(this.databaseService.connection, project, id);
           }),
         );
       }
 
       if (field.type === FieldTypeEnum.RELATION) {
-        const data = await connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.relation_definitions)
-          .select(
-            'relations.id_1 as content_id',
-            'relations.id_2 as element_id',
-            'models.physical_name as model_physical_name',
-            'models.logical_name as model_logical_name',
-            'model_fields.physical_name as label_field_physical_name',
-          )
-          .join(
-            constants.database.tables.tenant.relations,
-            'relation_definitions.id',
-            'relations.relation_definition_id',
-          )
-          .leftJoin(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
-          .join(
-            constants.database.tables.tenant.model_fields,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .where('relations.id_1', contentId)
-          .where('relation_definitions.field_id', field.id);
+        const relatedContent = await getRelatedContent(
+          this.databaseService.connection,
+          project.physical_name,
+          field.id,
+        );
+        if (!relatedContent) continue;
 
-        if (data.length === 0) continue;
-        const relatedElements = await connection
-          .withSchema(project.physical_name)
-          .from(`m_${data[0].model_physical_name}`)
-          .select('*')
-          .whereIn(
-            'id',
-            data.map((d) => d.element_id),
-          );
-
-        requestedContent[field.physical_name] = {
-          label: data[0].label_field_physical_name,
-          values: relatedElements,
-        };
+        requestedContent[field.physical_name] = relatedContent;
       }
     }
 
@@ -781,9 +664,10 @@ export class ContentService {
 
     if (!deletedContent) throw new NotFoundException(['content not found']);
 
-    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
-      id_1: deletedContent.id,
-    });
+    // TODO: elimina righe di altre relazioni
+    // await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
+    //   id_1: deletedContent.id,
+    // });
 
     return deletedContent;
   }

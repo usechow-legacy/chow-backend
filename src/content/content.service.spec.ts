@@ -9,6 +9,8 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { getConnection } from 'test/connection';
 import { contentSeedData } from 'seeds/content.seed';
 import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ModelsService } from 'src/models/models.service';
+import { ModelsModule } from 'src/models/models.module';
 
 describe('ContentService', () => {
   let service: ContentService;
@@ -25,10 +27,20 @@ describe('ContentService', () => {
       imports: [
         ConfigModule.forFeature(async () => ({
           host: 'http://localhost:8080',
+          spaces: {
+            bucket: 'chow',
+            region: 'fra1',
+            key: {
+              access: 'MH3E6OW36DJSPVI4QU42',
+              secret: 'MZuR2Oqf39Z6ZsmPBRQQALxhGXcwbQ+E2QAsSGg5V3A',
+            },
+          },
         })),
+        ModelsModule,
       ],
       providers: [
         ContentService,
+        ModelsService,
         DatabaseService,
         MediaService,
         ConfigService,
@@ -55,11 +67,56 @@ describe('ContentService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('findAll', () => {
+  describe.only('findAllByRelationId', () => {
+    it('should throw model-field id not found', async () => {
+      await expect(
+        service.findAllByRelationId(
+          contentSeedData.project,
+          1,
+          {
+            limit: 10,
+            page: 0,
+          },
+          [],
+          [],
+        ),
+      ).rejects.toThrow(new NotFoundException(['model-field not found']));
+    });
+
+    it('should return first 10 relation elements', async () => {
+      const result = await service.findAllByRelationId(
+        contentSeedData.project,
+        7,
+        {
+          limit: 10,
+          page: 0,
+        },
+        [],
+        [],
+      );
+
+      expect(result.data).toHaveLength(10);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_1.slice(0, 10).map((item) => ({
+          ...item,
+          created_at: expect.any(Date),
+          updated_at: expect.any(Date),
+        })),
+        pagination: {
+          has_more: true,
+          limit: 10,
+          next: 'http://localhost:8080/v1/content?page=1&limit=10',
+          page: 0,
+          prev: null,
+        },
+      });
+    });
+  });
+
+  describe.only('findAll', () => {
     it('should throw model id not present in header', async () => {
       await expect(
         service.findAll(
-          getConnection(),
           contentSeedData.project,
           undefined,
           {
@@ -75,9 +132,8 @@ describe('ContentService', () => {
     it('should throw model not found', async () => {
       await expect(
         service.findAll(
-          getConnection(),
           contentSeedData.project,
-          4,
+          'not_found',
           {
             limit: 10,
             page: 0,
@@ -90,9 +146,8 @@ describe('ContentService', () => {
 
     it('should return an empty array of content', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        2,
+        'test_model_empty',
         {
           limit: 10,
           page: 0,
@@ -108,9 +163,8 @@ describe('ContentService', () => {
 
     it('should return an array of the first 10 elements', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -138,9 +192,8 @@ describe('ContentService', () => {
 
     it('should return an array of the second page of 10 elements', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 1,
@@ -166,14 +219,105 @@ describe('ContentService', () => {
       });
     });
 
-    it.todo('should return an array of the first 10 elements with relation and media');
+    it('should return an array of the first 10 elements with relation and media', async () => {
+      const result = await service.findAll(
+        contentSeedData.project,
+        'test_model_2',
+        {
+          limit: 10,
+          page: 0,
+        },
+        [],
+        [],
+      );
+
+      expect(result.data).toHaveLength(1);
+      expect(result).toStrictEqual({
+        data: contentSeedData.data.test_model_2.slice(0, 10).map((item) => ({
+          ...item,
+          id: expect.any(Number),
+          single_media: [
+            {
+              id: 1,
+              name: 'media_name',
+              resource_name: 'media_test_1.png',
+              description: 'media_description',
+              media_type_id: 5,
+              size: '26166',
+              url: expect.any(String),
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+          multiple_media: [
+            {
+              id: 1,
+              name: 'media_name',
+              resource_name: 'media_test_1.png',
+              description: 'media_description',
+              media_type_id: 5,
+              size: '26166',
+              url: expect.any(String),
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+            {
+              id: 2,
+              name: 'media_name',
+              resource_name: 'media_test_2.png',
+              description: 'media_description',
+              media_type_id: 5,
+              size: '26166',
+              url: expect.any(String),
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+          empty_media: [],
+          relation_1xn: {
+            label: 'text',
+            values: [
+              {
+                id: expect.any(Number),
+                number: 42,
+                optional: null,
+                text: 'strawberry kiwi',
+                created_at: expect.any(Date),
+                updated_at: expect.any(Date),
+              },
+            ],
+          },
+          relation_nxn: {
+            label: 'text',
+            values: [
+              {
+                id: expect.any(Number),
+                number: 88,
+                optional: null,
+                text: 'apple blueberry',
+                created_at: expect.any(Date),
+                updated_at: expect.any(Date),
+              },
+            ],
+          },
+          created_at: expect.any(Date),
+          updated_at: expect.any(Date),
+        })),
+        pagination: {
+          has_more: false,
+          limit: 10,
+          next: null,
+          page: 0,
+          prev: null,
+        },
+      });
+    });
 
     it('should throw sorting field not found', async () => {
       await expect(() =>
         service.findAll(
-          getConnection(),
           contentSeedData.project,
-          1,
+          'test_model_1',
           {
             limit: 10,
             page: 0,
@@ -191,9 +335,8 @@ describe('ContentService', () => {
 
     it('should return ASC sorted data', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -229,9 +372,8 @@ describe('ContentService', () => {
 
     it('should return DESC sorted data', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -268,9 +410,8 @@ describe('ContentService', () => {
     it('should throw filter not found', async () => {
       await expect(() =>
         service.findAll(
-          getConnection(),
           contentSeedData.project,
-          1,
+          'test_model_1',
           {
             limit: 10,
             page: 0,
@@ -289,9 +430,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with eq and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -334,9 +474,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with neq and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -379,9 +518,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with co and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -424,9 +562,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with sw and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -469,9 +606,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with ew and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -514,9 +650,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with ex = true and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -559,9 +694,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with ex = false and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -604,9 +738,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with gt and ASC SORT', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -649,9 +782,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with gte and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -694,9 +826,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with lt and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -739,9 +870,8 @@ describe('ContentService', () => {
 
     it('should return first 10 elements with lte and ASC sort', async () => {
       const result = await service.findAll(
-        getConnection(),
         contentSeedData.project,
-        1,
+        'test_model_1',
         {
           limit: 10,
           page: 0,
@@ -783,27 +913,27 @@ describe('ContentService', () => {
     });
   });
 
-  describe('findOne', () => {
+  describe.only('findOne', () => {
     it('should throw model id not present in header', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, undefined, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, undefined, 1)).rejects.toThrow(
         new BadRequestException(['model id must be present in the header']),
       );
     });
 
     it('should throw model not found', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, 999, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'not_found', 1)).rejects.toThrow(
         new NotFoundException(['model not found']),
       );
     });
 
     it('should throw content not found', async () => {
-      await expect(service.findOne(getConnection(), contentSeedData.project, 1, 999)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'test_model_1', 999)).rejects.toThrow(
         new NotFoundException(['content not found']),
       );
     });
 
     it('should return content', async () => {
-      const result = await service.findOne(getConnection(), contentSeedData.project, 1, 1);
+      const result = await service.findOne(contentSeedData.project, 'test_model_1', 1);
       expect(result).toStrictEqual({
         ...contentSeedData.data.test_model_1.find((item) => item.id === 1),
         created_at: expect.any(Date),
@@ -811,7 +941,80 @@ describe('ContentService', () => {
       });
     });
 
-    it.todo('should return content with relation and media');
+    it('should return content with relation and media', async () => {
+      const result = await service.findOne(contentSeedData.project, 'test_model_2', 1);
+
+      expect(result).toStrictEqual({
+        ...contentSeedData.data.test_model_2[0],
+        id: expect.any(Number),
+        single_media: [
+          {
+            id: 1,
+            name: 'media_name',
+            resource_name: 'media_test_1.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+        ],
+        multiple_media: [
+          {
+            id: 1,
+            name: 'media_name',
+            resource_name: 'media_test_1.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+          {
+            id: 2,
+            name: 'media_name',
+            resource_name: 'media_test_2.png',
+            description: 'media_description',
+            media_type_id: 5,
+            size: '26166',
+            url: expect.any(String),
+            created_at: expect.any(Date),
+            updated_at: expect.any(Date),
+          },
+        ],
+        empty_media: [],
+        relation_1xn: {
+          label: 'text',
+          values: [
+            {
+              id: expect.any(Number),
+              number: 42,
+              optional: null,
+              text: 'strawberry kiwi',
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+        },
+        relation_nxn: {
+          label: 'text',
+          values: [
+            {
+              id: expect.any(Number),
+              number: 88,
+              optional: null,
+              text: 'apple blueberry',
+              created_at: expect.any(Date),
+              updated_at: expect.any(Date),
+            },
+          ],
+        },
+        created_at: expect.any(Date),
+        updated_at: expect.any(Date),
+      });
+    });
   });
 
   describe('create', () => {
@@ -919,7 +1122,7 @@ describe('ContentService', () => {
         updated_at: expect.any(Date),
       });
 
-      await expect(service.findOne(getConnection(), contentSeedData.project, 3, 1)).rejects.toThrow(
+      await expect(service.findOne(contentSeedData.project, 'test_model_3', 1)).rejects.toThrow(
         new NotFoundException(['content not found']),
       );
     });

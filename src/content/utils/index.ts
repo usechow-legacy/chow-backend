@@ -6,22 +6,6 @@ import { FieldTypeEnum, getFieldTypeById } from 'src/constants/fieldTypes';
 import * as EmailValidator from 'email-validator';
 import * as moment from 'moment';
 import { ModelFieldType } from 'src/models/entities';
-import { FilterInput } from '../types/content.types';
-
-export const filtersMapping = {
-  eq: (input: FilterInput) => input.query.where(input.field, input.value),
-  neq: (input: FilterInput) => input.query.whereNot(input.field, input.value),
-  co: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}%`),
-  nco: (input: FilterInput) => input.query.whereNot(input.field, 'like', `%${input.value}%`),
-  sw: (input: FilterInput) => input.query.where(input.field, 'like', `${input.value}%`),
-  ew: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}`),
-  ex: (input: FilterInput) =>
-    input.value === 'true' ? input.query.whereNotNull(input.field) : input.query.whereNull(input.field),
-  gt: (input: FilterInput) => input.query.where(input.field, '>', input.value),
-  gte: (input: FilterInput) => input.query.where(input.field, '>=', input.value),
-  lt: (input: FilterInput) => input.query.where(input.field, '<', input.value),
-  lte: (input: FilterInput) => input.query.where(input.field, '<=', input.value),
-};
 
 export const validateMediaFieldIds = async (
   projectDatabase: Knex.QueryBuilder,
