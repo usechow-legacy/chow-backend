@@ -1,30 +1,13 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
 import { ModelsService } from './models.service';
 import { Model } from './entities';
-import {
-  CreateFieldDto,
-  CreateModelDto,
-  UpdateFieldDto,
-  UpdateModelDto,
-} from './dto';
+import { CreateFieldDto, CreateModelDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { Action } from '../ability/ability.factory';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Project } from '../projects/entities/project.entity';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import {
-  ConnectionDecorator,
-  ConnectionDecoratorType,
-} from 'src/utils/connection.decorator';
+import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 
 @Controller('models')
 export class ModelsController {
@@ -58,11 +41,8 @@ export class ModelsController {
   @Post()
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
-    @Body() dto: CreateModelDto,
-  ) {
-    const model = Model.fromJson(dto as any);
+  create(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Body() dto: CreateModelDto) {
+    const model = Model.fromCreateModelDto(dto);
 
     return this.modelService.create(connection, project, model);
   }
@@ -70,10 +50,7 @@ export class ModelsController {
   @Post('fields')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
-    @Body() dto: CreateFieldDto,
-  ) {
+  createField(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Body() dto: CreateFieldDto) {
     return this.modelService.createField(connection, project, dto);
   }
 
@@ -85,12 +62,7 @@ export class ModelsController {
     @Param('physicalName') modelPhysicalName: string,
     @Body() dto: UpdateModelDto,
   ) {
-    return this.modelService.update(
-      connection,
-      project,
-      modelPhysicalName,
-      dto,
-    );
+    return this.modelService.update(connection, project, modelPhysicalName, dto);
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
@@ -102,13 +74,7 @@ export class ModelsController {
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @Body() dto: UpdateFieldDto,
   ) {
-    return this.modelService.updateField(
-      connection,
-      project,
-      modelPhysicalName,
-      fieldPhysicalName,
-      dto,
-    );
+    return this.modelService.updateField(connection, project, modelPhysicalName, fieldPhysicalName, dto);
   }
 
   @Delete(':physicalName')
@@ -129,11 +95,6 @@ export class ModelsController {
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
-    return this.modelService.removeField(
-      connection,
-      project,
-      modelPhysicalName,
-      fieldPhysicalName,
-    );
+    return this.modelService.removeField(connection, project, modelPhysicalName, fieldPhysicalName);
   }
 }

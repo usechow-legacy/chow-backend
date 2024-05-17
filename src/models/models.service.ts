@@ -4,28 +4,21 @@ import {
   Injectable,
   InternalServerErrorException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
-import {
-  FieldTypeEnum,
-  fieldTypes,
-  getFieldTypeById,
-} from '../constants/fieldTypes';
+import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
-import {
-  checkIfModelExists,
-  createModelTable,
-  insertModel,
-  removeFieldsRelations,
-} from './models.utils';
+import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
 import { Knex } from 'knex';
 import { ModelsRepository } from './models.repository';
 import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class ModelsService {
+  private readonly logger = new Logger(ModelsService.name);
   constructor(private modelsRepository: ModelsRepository) {}
 
   findFieldTypes(): FieldType[] {
@@ -40,7 +33,7 @@ export class ModelsService {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
-      .select('*')
+      .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) {
@@ -49,6 +42,17 @@ export class ModelsService {
 
     const fields = await connection
       .withSchema(project.physical_name)
+      .select(
+        'id',
+        'logical_name',
+        'physical_name',
+        'description',
+        'type',
+        'required',
+        'placeholder',
+        'model_id',
+        'multiple_values',
+      )
       .from(constants.database.tables.tenant.model_fields)
       .where({ model_id: model.id });
 
@@ -86,10 +90,7 @@ export class ModelsService {
   }
 
   async create(connection: Knex, project: Project, model: ModelType) {
-    const modelExists = await checkIfModelExists(
-      connection.withSchema(project.physical_name),
-      model.physicalName,
-    );
+    const modelExists = await checkIfModelExists(connection.withSchema(project.physical_name), model.physicalName);
     if (modelExists) throw new ConflictException(['Model already exists']);
 
     const [sectionExists] = await connection
@@ -103,31 +104,25 @@ export class ModelsService {
     }
 
     if (sectionExists.section_for !== 'model') {
-      throw new BadRequestException(['This section wasn\'t mean for model!']);
+      // eslint-disable-next-line quotes
+      throw new BadRequestException(["This section wasn't mean for model!"]);
     }
     try {
       let insertedModel;
 
       await connection.transaction(async (trx) => {
         await createModelTable(trx, project.physical_name, model);
-        insertedModel = await insertModel(
-          trx.withSchema(project.physical_name),
-          model,
-        );
+        insertedModel = await insertModel(trx.withSchema(project.physical_name), model);
       });
 
       return Model.toJson(insertedModel);
     } catch (error) {
+      this.logger.error({ error: error.message, stack: error.stack });
       throw new InternalServerErrorException(error);
     }
   }
 
-  async update(
-    connection: Knex,
-    project: Project,
-    modelPhysicalName: string,
-    updateModelDto: UpdateModelDto,
-  ) {
+  async update(connection: Knex, project: Project, modelPhysicalName: string, updateModelDto: UpdateModelDto) {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
@@ -145,16 +140,12 @@ export class ModelsService {
         .select()
         .where({ id: updateModelDto.section_id });
 
-      if (!sectionExists)
-        throw new NotFoundException(['Section with provided id not found']);
+      if (!sectionExists) throw new NotFoundException(['Section with provided id not found']);
 
       modelChanges['section_id'] = updateModelDto.section_id;
     }
 
-    if (
-      updateModelDto.physical_name &&
-      updateModelDto.physical_name !== modelPhysicalName
-    ) {
+    if (updateModelDto.physical_name && updateModelDto.physical_name !== modelPhysicalName) {
       const [physicalNameAlredyExists] = await connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.models)
@@ -162,18 +153,14 @@ export class ModelsService {
         .where({ physical_name: updateModelDto.physical_name });
 
       if (physicalNameAlredyExists)
-        throw new ConflictException([
-          'Model with the physical name provided already exists',
-        ]);
+        throw new ConflictException(['Model with the physical name provided already exists']);
 
       modelChanges['physical_name'] = updateModelDto.physical_name;
     }
 
-    if (updateModelDto.description)
-      modelChanges['description'] = updateModelDto.description;
+    if (updateModelDto.description) modelChanges['description'] = updateModelDto.description;
 
-    if (updateModelDto.logical_name)
-      modelChanges['logical_name'] = updateModelDto.logical_name;
+    if (updateModelDto.logical_name) modelChanges['logical_name'] = updateModelDto.logical_name;
 
     try {
       let modelUpdated;
@@ -182,10 +169,7 @@ export class ModelsService {
         if (modelChanges['physical_name']) {
           await trx.schema
             .withSchema(project.physical_name)
-            .renameTable(
-              `m_${modelPhysicalName}`,
-              `m_${modelChanges['physical_name']}`,
-            );
+            .renameTable(`m_${modelPhysicalName}`, `m_${modelChanges['physical_name']}`);
         }
 
         [modelUpdated] = await trx
@@ -193,7 +177,7 @@ export class ModelsService {
           .from(constants.database.tables.tenant.models)
           .where({ physical_name: modelPhysicalName })
           .update({ ...modelChanges })
-          .returning('*');
+          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
       });
 
       return modelUpdated;
@@ -207,31 +191,22 @@ export class ModelsService {
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('models.*', 'relation_definitions.id AS has_rel')
-      .leftJoin(
-        constants.database.tables.tenant.relation_definitions,
-        'models.id',
-        'relation_definitions.model',
-      )
+      .leftJoin(constants.database.tables.tenant.relation_definitions, 'models.id', 'relation_definitions.model')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) throw new NotFoundException(['Model not found']);
 
-    if (model.has_rel)
-      throw new ConflictException(['Model has associated relations']);
+    if (model.has_rel) throw new ConflictException(['Model has associated relations']);
 
     delete model.has_rel;
 
-    await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models);
+    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.models);
 
     try {
       let deletedModel;
 
       await connection.transaction(async (trx) => {
-        await trx.schema
-          .withSchema(project.physical_name)
-          .dropTable(`m_${modelPhysicalName}`);
+        await trx.schema.withSchema(project.physical_name).dropTable(`m_${modelPhysicalName}`);
 
         const deletedModelFields = await trx
           .withSchema(project.physical_name)
@@ -242,37 +217,27 @@ export class ModelsService {
 
         const deletedModelFieldsIds = deletedModelFields.map((obj) => obj.id);
 
-        await removeFieldsRelations(
-          trx,
-          project.physical_name,
-          deletedModelFieldsIds,
-        );
+        await removeFieldsRelations(trx, project.physical_name, deletedModelFieldsIds);
 
         [deletedModel] = await trx
           .withSchema(project.physical_name)
           .from('models')
           .del()
           .where({ id: model.id })
-          .returning('*');
+          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
       });
 
       return deletedModel;
     } catch (error) {
+      this.logger.error({ error: error.message, stack: error.stack });
       throw new InternalServerErrorException(error);
     }
   }
 
-  async createField(
-    connection: Knex,
-    project: Project,
-    createFieldDto: CreateFieldDto,
-  ) {
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from('models')
-      .where({
-        id: createFieldDto.model_id,
-      });
+  async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {
+    const [model] = await connection.withSchema(project.physical_name).from('models').where({
+      id: createFieldDto.model_id,
+    });
 
     if (!model) {
       throw new NotFoundException(['model not found']);
@@ -283,15 +248,11 @@ export class ModelsService {
     // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
     if (fieldType.id === FieldTypeEnum.RELATION) {
       if (createFieldDto.default_value !== undefined) {
-        throw new BadRequestException([
-          'default could not be set in relation type field',
-        ]);
+        throw new BadRequestException(['default could not be set in relation type field']);
       }
 
       if (!createFieldDto.relation_model_id) {
-        throw new BadRequestException([
-          'relation_model_id must be a number conforming to the specified constraints',
-        ]);
+        throw new BadRequestException(['relation_model_id must be a number conforming to the specified constraints']);
       }
 
       if (
@@ -300,14 +261,10 @@ export class ModelsService {
           !createFieldDto.relation_type.toLowerCase().includes('1xn') &&
           !createFieldDto.relation_type.toLowerCase().includes('nxn'))
       ) {
-        throw new BadRequestException([
-          'relation_type must be \'1x1\', \'1xN\' or \'NxN\'',
-        ]);
+        throw new BadRequestException(['relation_type must be "1x1", "1xN" or "NxN"']);
       }
       createFieldDto.relation_type =
-        createFieldDto.relation_type[0].toUpperCase() +
-        'x' +
-        createFieldDto.relation_type[2].toUpperCase();
+        createFieldDto.relation_type[0].toUpperCase() + 'x' + createFieldDto.relation_type[2].toUpperCase();
 
       if (!createFieldDto.relation_label_field_id) {
         throw new BadRequestException([
@@ -333,20 +290,13 @@ export class ModelsService {
           id: +createFieldDto.relation_label_field_id,
         });
 
-      if (!labelMf)
-        throw new NotFoundException([
-          'relation_label_field_id provided is invalid',
-        ]);
+      if (!labelMf) throw new NotFoundException(['relation_label_field_id provided is invalid']);
 
       if (labelMf.model_id != createFieldDto.relation_model_id)
-        throw new BadRequestException([
-          'relation_label_field_id must belong to the relation target model',
-        ]);
+        throw new BadRequestException(['relation_label_field_id must belong to the relation target model']);
 
       if (labelMf.type != 0 && labelMf.type != 2)
-        throw new BadRequestException([
-          'relation_label_field_id field-type can only be \'Testo\' or \'Email\'',
-        ]);
+        throw new BadRequestException(['relation_label_field_id field-type can only be "Testo" or "Email"']);
     }
 
     const modelFieldRecord = {
@@ -361,9 +311,7 @@ export class ModelsService {
 
     if (fieldType.id === FieldTypeEnum.MEDIA) {
       if (createFieldDto.multiple_values === undefined)
-        throw new BadRequestException([
-          'field \'multiple_values\' must be provided in case of field type \'media\'',
-        ]);
+        throw new BadRequestException(['field "multiple_values" must be provided in case of field type "media"']);
 
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
@@ -377,8 +325,7 @@ export class ModelsService {
         model_id: createFieldDto.model_id,
       });
 
-    if (alreadyExistFieldPhysicalName)
-      throw new ConflictException(['Physical name provided already exists']);
+    if (alreadyExistFieldPhysicalName) throw new ConflictException(['Physical name provided already exists']);
 
     if (createFieldDto.default_value) {
       try {
@@ -401,15 +348,9 @@ export class ModelsService {
           .returning('*');
 
         await trx.raw(
-          `ALTER TABLE "${project.physical_name}"."m_${
-            model.physical_name
-          }" ADD ${createFieldDto.physical_name} ${
+          `ALTER TABLE "${project.physical_name}"."m_${model.physical_name}" ADD ${createFieldDto.physical_name} ${
             fieldType.physicalName
-          } DEFAULT ${
-            createFieldDto.default_value
-              ? `'${createFieldDto.default_value}'`
-              : 'NULL'
-          };`,
+          } DEFAULT ${createFieldDto.default_value ? `'${createFieldDto.default_value}'` : 'NULL'};`,
         );
 
         if (fieldType.id === FieldTypeEnum.RELATION) {
@@ -467,19 +408,14 @@ export class ModelsService {
 
     const fieldChanges = {};
 
-    if (updateFieldDto.logical_name)
-      fieldChanges['logical_name'] = updateFieldDto.logical_name;
+    if (updateFieldDto.logical_name) fieldChanges['logical_name'] = updateFieldDto.logical_name;
 
-    if (updateFieldDto.description)
-      fieldChanges['description'] = updateFieldDto.description;
+    if (updateFieldDto.description) fieldChanges['description'] = updateFieldDto.description;
 
-    if (updateFieldDto.placeholder !== undefined)
-      fieldChanges['placeholder'] = updateFieldDto.placeholder;
+    if (updateFieldDto.placeholder !== undefined) fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
     if (!Object.keys(fieldChanges).length)
-      throw new BadRequestException([
-        'At least one valid property must be provided',
-      ]);
+      throw new BadRequestException(['At least one valid property must be provided']);
 
     try {
       const [updatedField] = await connection
@@ -495,12 +431,7 @@ export class ModelsService {
     }
   }
 
-  async removeField(
-    connection: Knex,
-    project: Project,
-    modelPhysicalName: string,
-    fieldPhysicalName: string,
-  ) {
+  async removeField(connection: Knex, project: Project, modelPhysicalName: string, fieldPhysicalName: string) {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
@@ -539,10 +470,7 @@ export class ModelsService {
 
         if (!modelFieldData) throw new NotFoundException(['Field not found']);
 
-        if (modelFieldData.has_rel)
-          throw new ConflictException([
-            'Field is used as label field in existing relations',
-          ]);
+        if (modelFieldData.has_rel) throw new ConflictException(['Field is used as label field in existing relations']);
 
         const [deletedModelField] = await trx
           .withSchema(project.physical_name)
@@ -551,22 +479,16 @@ export class ModelsService {
           .del()
           .returning('*');
 
-        const deletedRelDefs = await removeFieldsRelations(
-          trx,
-          project.physical_name,
-          [deletedModelField.id],
-        );
+        const deletedRelDefs = await removeFieldsRelations(trx, project.physical_name, [deletedModelField.id]);
 
         deletedField = {
           ...deletedModelField,
           relation_definitions: deletedRelDefs,
         };
 
-        await trx.schema
-          .withSchema(project.physical_name)
-          .alterTable(`m_${model.physical_name}`, (table) => {
-            table.dropColumn(fieldPhysicalName);
-          });
+        await trx.schema.withSchema(project.physical_name).alterTable(`m_${model.physical_name}`, (table) => {
+          table.dropColumn(fieldPhysicalName);
+        });
       });
 
       return deletedField;

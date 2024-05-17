@@ -2,14 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { Knex } from 'knex';
 import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
-import {
-  Model,
-  ModelType,
-  ModelJsonType,
-  ModelField,
-  ModelFieldType,
-  ModelFieldJsonType,
-} from './entities';
+import { Model, ModelType, ModelJsonType, ModelField, ModelFieldType, ModelFieldJsonType } from './entities';
 
 export const checkIfModelExists: (
   connection: Knex.QueryBuilder,
@@ -23,27 +16,22 @@ export const checkIfModelExists: (
   return alreadyExists ? true : false;
 };
 
-export const createModelTable = async (
-  connection: Knex,
-  project: string,
-  model: ModelType,
-) => {
+export const createModelTable = async (connection: Knex, project: string, model: ModelType) => {
   try {
-    await connection.schema
-      .withSchema(project)
-      .createTable(`m_${model.physicalName}`, (table) => {
-        table.increments('id');
-        table.timestamps(false, true);
-      });
+    await connection.schema.withSchema(project).createTable(`m_${model.physicalName}`, (table) => {
+      table.increments('id');
+      table.timestamps(false, true);
+    });
   } catch (error) {
-    throw new Error('Error creating model\'s table');
+    // eslint-disable-next-line quotes
+    throw new Error("Error creating model's table");
   }
 };
 
-export const insertModel: (
-  connection: Knex.QueryBuilder,
-  model: ModelType,
-) => Promise<Model> = async (connection, model) => {
+export const insertModel: (connection: Knex.QueryBuilder, model: ModelType) => Promise<Model> = async (
+  connection,
+  model,
+) => {
   const [inserted]: ModelJsonType[] = await connection
     .from(constants.database.tables.tenant.models)
     .insert({
@@ -52,7 +40,7 @@ export const insertModel: (
       description: model.description,
       section_id: model.sectionId,
     })
-    .returning('*');
+    .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
 
   if (!inserted) {
     throw new Error('Error inserting model');
@@ -61,15 +49,13 @@ export const insertModel: (
   return Model.fromJson(inserted);
 };
 
-export const insertField: (
-  connection: Knex,
-  model: Model,
-  field: ModelFieldType,
-) => Promise<ModelFieldType> = async (connection, model, field) => {
+export const insertField: (connection: Knex, model: Model, field: ModelFieldType) => Promise<ModelFieldType> = async (
+  connection,
+  model,
+  field,
+) => {
   // Check if field already exists
-  const [foundField] = await connection(
-    constants.database.tables.tenant.model_fields,
-  ).where({
+  const [foundField] = await connection(constants.database.tables.tenant.model_fields).where({
     physical_name: field.physicalName,
     model_id: model.id,
   });
@@ -80,15 +66,11 @@ export const insertField: (
   try {
     // Adds field to model table
     await connection.schema.alterTable(model.physicalName, (table) => {
-      table[getFieldTypeById(field.typeId).physicalName](
-        field.physicalName,
-      ).nullable(!field.required);
+      table[getFieldTypeById(field.typeId).physicalName](field.physicalName).nullable(!field.required);
     });
 
     // Adds field to model_fields table
-    const [inserted]: ModelFieldJsonType[] = await connection(
-      constants.database.tables.tenant.model_fields,
-    )
+    const [inserted]: ModelFieldJsonType[] = await connection(constants.database.tables.tenant.model_fields)
       .insert({
         model_id: model.id,
         logical_name: field.logicalName,
@@ -105,11 +87,11 @@ export const insertField: (
   }
 };
 
-export const removeFieldsRelations: (
-  connection: Knex,
-  project: string,
-  fieldIds: number[],
-) => Promise<object> = async (connection, project, fieldIds) => {
+export const removeFieldsRelations: (connection: Knex, project: string, fieldIds: number[]) => Promise<object> = async (
+  connection,
+  project,
+  fieldIds,
+) => {
   const deletedRows = await connection
     .withSchema(project)
     .from(constants.database.tables.tenant.relation_definitions)
