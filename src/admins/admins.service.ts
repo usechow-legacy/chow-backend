@@ -1,16 +1,63 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
+  InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
 import constants from '../constants';
 import { DatabaseService } from '../database/database.service';
 import { FindOneResponseDto, UpdateAdminDto } from './dto';
+import { InvitesDto } from './dto/invites.dto';
+import { generateOTP } from 'src/lib/utils';
+import { MailService } from 'src/mail/mail.service';
 
 @Injectable()
 export class AdminsService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  private readonly logger = new Logger(AdminsService.name);
+
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly mailService: MailService,
+  ) {}
+
+  /**
+   * Sends an invite to a user.
+   *
+   * @param data Invite data
+   * @returns Invite code, loops response
+   */
+  async invites(data: InvitesDto) {
+    try {
+      const code = generateOTP(6);
+      const [alreadyExists] = await this.databaseService.connection('beta_invites').where({ email: data.email });
+
+      if (alreadyExists) {
+        if (!data.resend) {
+          this.logger.error({ message: 'admins.service, invites', error: 'An invite already exists for this email.' });
+          return new ConflictException('An invite already exists for this email.');
+        }
+
+        await this.databaseService.connection('beta_invites').update({ code }).where({ email: data.email });
+      } else {
+        await this.databaseService.connection('beta_invites').insert({
+          email: data.email,
+          code,
+        });
+      }
+
+      const response = await this.mailService.sendTransactional(data.email, constants.mail.transactional.betaAccepted, {
+        code,
+      });
+
+      return { code, loops: await response.json() };
+    } catch (error) {
+      this.logger.error({ message: 'admins.service, invites', error: error.message, stack: error.stack });
+      return new InternalServerErrorException();
+    }
+  }
 
   /**
    * Returns an admin filtered by id.
@@ -19,9 +66,7 @@ export class AdminsService {
    * @returns Found admin
    */
   async findOne(id: number): Promise<FindOneResponseDto | null> {
-    const data = await this.databaseService
-      .connection(constants.database.tables.main.admins)
-      .where({ id });
+    const data = await this.databaseService.connection(constants.database.tables.main.admins).where({ id });
     const admin = data[0];
 
     if (!admin) {
@@ -66,18 +111,13 @@ export class AdminsService {
       throw new BadRequestException();
     }
 
-    const foundAdmin = await this.databaseService
-      .connection(constants.database.tables.main.admins)
-      .where({ id });
+    const foundAdmin = await this.databaseService.connection(constants.database.tables.main.admins).where({ id });
 
     if (isEmpty(foundAdmin)) {
       throw new NotFoundException();
     }
 
-    await this.databaseService
-      .connection(constants.database.tables.main.admins)
-      .delete()
-      .where({ id });
+    await this.databaseService.connection(constants.database.tables.main.admins).delete().where({ id });
 
     return;
   }
@@ -91,11 +131,7 @@ export class AdminsService {
   async findAllProjects(id: number) {
     const projects = await this.databaseService
       .connection(constants.database.tables.main.project_admins)
-      .join(
-        constants.database.tables.main.projects,
-        'project_admins.project_id',
-        'projects.id',
-      )
+      .join(constants.database.tables.main.projects, 'project_admins.project_id', 'projects.id')
       .where({ admin_id: id })
       .select('projects.*');
 

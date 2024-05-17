@@ -48,4 +48,7 @@ export default () => ({
       private: process.env.STRIPE_PRIVATE_KEY,
     },
   },
+  loops: {
+    apiKey: process.env.LOOPS_API_KEY as string,
+  },
 });

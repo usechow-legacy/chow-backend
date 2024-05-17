@@ -10,6 +10,7 @@ import {
   BadRequestException,
   HttpCode,
   HttpStatus,
+  Post,
 } from '@nestjs/common';
 import { isEmpty } from 'lodash';
 import { CheckAbilities } from '../ability/abilities.decorator';
@@ -19,10 +20,16 @@ import { Admin } from './entities';
 import { Action } from '../ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
 import { AdminsAuthorizationsGuard } from './guards';
+import { InvitesDto } from './dto/invites.dto';
 
 @Controller('admins')
 export class AdminsController {
   constructor(private adminsService: AdminsService) {}
+
+  @Post('invites')
+  async invites(@Body() dto: InvitesDto) {
+    return this.adminsService.invites(dto);
+  }
 
   /**
    * Returns user found by id.
