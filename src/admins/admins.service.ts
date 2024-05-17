@@ -50,6 +50,7 @@ export class AdminsService {
 
       const response = await this.mailService.sendTransactional(data.email, constants.mail.transactional.betaAccepted, {
         code,
+        email: data.email,
       });
 
       return { code, loops: await response.json() };
