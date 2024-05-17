@@ -4,19 +4,14 @@ import {
   UnauthorizedException,
   BadRequestException,
   InternalServerErrorException,
+  NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Admin } from '../admins/entities';
 import { DatabaseService } from '../database/database.service';
-import {
-  LoginDto,
-  Payload,
-  SignupDto,
-  ResetPasswordDto,
-  ForgotPasswordDto,
-  VerifyEmailDto,
-} from './dto';
+import { LoginDto, Payload, SignupDto, ResetPasswordDto, ForgotPasswordDto, VerifyEmailDto } from './dto';
 import constants from '../constants';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
@@ -25,6 +20,8 @@ import { v4 } from 'uuid';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly configService: ConfigService,
     private readonly database: DatabaseService,
@@ -41,12 +38,21 @@ export class AuthService {
   async signup(signupDto: SignupDto) {
     let hash = null;
 
-    // Checks if email is already in use
-    const [emailFound] = await this.database
-      .connection(constants.database.tables.main.admins)
-      .where({
-        email: signupDto.email,
+    const [invite] = await this.database.connection('beta_invites').where({
+      email: signupDto.email,
+      code: signupDto.code,
+    });
+
+    if (!invite) {
+      return new NotFoundException({
+        fields: ['code'],
       });
+    }
+
+    // Checks if email is already in use
+    const [emailFound] = await this.database.connection(constants.database.tables.main.admins).where({
+      email: signupDto.email,
+    });
 
     if (emailFound) {
       throw new ConflictException({
@@ -58,40 +64,42 @@ export class AuthService {
     try {
       hash = await bcrypt.hash(signupDto.password, 12);
     } catch (error) {
+      this.logger.error({ message: 'auth.service, signup', error: error.message, stack: error.stack });
       throw new Error('Error during password hash');
     }
 
     // Creates new admin user
     try {
-      await this.database
-        .connection(constants.database.tables.main.admins)
-        .insert({
-          firstname: signupDto.firstname,
-          lastname: signupDto.lastname,
+      await this.database.connection.transaction(async (trx) => {
+        await trx('beta_invites').del().where({
           email: signupDto.email,
-          hash,
-        })
-        .returning<Admin>('*');
+          code: signupDto.code,
+        });
+
+        await trx(constants.database.tables.main.admins)
+          .insert({
+            firstname: signupDto.firstname,
+            lastname: signupDto.lastname,
+            email: signupDto.email,
+            hash,
+          })
+          .returning<Admin>('*');
+      });
     } catch (error) {
-      console.log({ error });
+      this.logger.error({ message: 'auth.service, signup', error: error.message, stack: error.stack });
       throw new Error('Error during user save');
     }
 
     this.sendVerifyEmail(signupDto.email);
   }
 
-  async login(
-    loginDto: LoginDto,
-  ): Promise<{ access_token: string; refresh_token: string }> {
+  async login(loginDto: LoginDto): Promise<{ access_token: string; refresh_token: string }> {
     const { email, password } = loginDto;
-    const [admin] = await this.database
-      .connection(constants.database.tables.main.admins)
-      .where({ email });
+    const [admin] = await this.database.connection(constants.database.tables.main.admins).where({ email });
 
     if (!admin) throw new UnauthorizedException('WRONG_CREDENTIALS');
 
-    if (!admin.verified)
-      throw new UnauthorizedException('ACCOUNT_NOT_VERIFIED');
+    if (!admin.verified) throw new UnauthorizedException('ACCOUNT_NOT_VERIFIED');
 
     let authenticated = false;
 
@@ -115,10 +123,7 @@ export class AuthService {
   }
 
   async logout(admin_id: number, client_id: string) {
-    await this.database
-      .connection(constants.database.tables.main.tokens)
-      .del()
-      .where({ admin_id, client_id });
+    await this.database.connection(constants.database.tables.main.tokens).del().where({ admin_id, client_id });
   }
 
   async sendVerifyEmail(email: string) {
@@ -134,11 +139,9 @@ export class AuthService {
       return;
     }
 
-    const [codeFound] = await this.database
-      .connection(constants.database.tables.main.verification_codes)
-      .where({
-        email,
-      });
+    const [codeFound] = await this.database.connection(constants.database.tables.main.verification_codes).where({
+      email,
+    });
 
     let code = '';
     for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
@@ -148,23 +151,17 @@ export class AuthService {
         .connection(constants.database.tables.main.verification_codes)
         .update({
           code,
-          expires_in: new Date(
-            new Date().setMinutes(new Date().getMinutes() + 10),
-          ),
+          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
         })
         .where({
           email,
         });
     } else {
-      await this.database
-        .connection(constants.database.tables.main.verification_codes)
-        .insert({
-          code,
-          email: email,
-          expires_in: new Date(
-            new Date().setMinutes(new Date().getMinutes() + 10),
-          ),
-        });
+      await this.database.connection(constants.database.tables.main.verification_codes).insert({
+        code,
+        email: email,
+        expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
+      });
     }
 
     const message = `Here's your verification code:<br /><h1>${code}</h1>`;
@@ -184,13 +181,10 @@ export class AuthService {
       throw new BadRequestException('The code provided is invalid');
     }
 
-    await this.database
-      .connection(constants.database.tables.main.verification_codes)
-      .del()
-      .where({
-        code: verifyEmailDto.code,
-        email: verifyEmailDto.email,
-      });
+    await this.database.connection(constants.database.tables.main.verification_codes).del().where({
+      code: verifyEmailDto.code,
+      email: verifyEmailDto.email,
+    });
 
     if (selectResult.expires_in < new Date()) {
       throw new BadRequestException('The code provided is invalid');
@@ -216,11 +210,7 @@ export class AuthService {
     this.updateRefreshToken(admin.id, tokens.refresh_token, client_id, true);
 
     const message = 'Your email account is now verified.';
-    this.mailService.sendMail(
-      admin.email,
-      'ChowCMS - Account verified',
-      message,
-    );
+    this.mailService.sendMail(admin.email, 'ChowCMS - Account verified', message);
 
     return { ...tokens };
   }
@@ -232,12 +222,7 @@ export class AuthService {
       email: admin.email,
       client_id: admin.client_id,
     });
-    this.updateRefreshToken(
-      admin.id,
-      tokens.refresh_token,
-      admin.client_id,
-      false,
-    );
+    this.updateRefreshToken(admin.id, tokens.refresh_token, admin.client_id, false);
 
     return tokens;
   }
@@ -263,12 +248,7 @@ export class AuthService {
    * @param client_id The unique device id
    * @param insertIfNotFound Allows to insert the new record if it doesn't already exist
    */
-  async updateRefreshToken(
-    id: number,
-    token: string,
-    client_id: string,
-    insertIfNotFound: boolean,
-  ) {
+  async updateRefreshToken(id: number, token: string, client_id: string, insertIfNotFound: boolean) {
     const hashedToken = await bcrypt.hash(token.substring(37), 12);
 
     await this.database
@@ -280,12 +260,10 @@ export class AuthService {
         id,
       });
 
-    const [clientFound] = await this.database
-      .connection(constants.database.tables.main.tokens)
-      .where({
-        client_id,
-        admin_id: id,
-      });
+    const [clientFound] = await this.database.connection(constants.database.tables.main.tokens).where({
+      client_id,
+      admin_id: id,
+    });
 
     try {
       if (clientFound) {
@@ -299,13 +277,11 @@ export class AuthService {
             admin_id: id,
           });
       } else if (insertIfNotFound) {
-        await this.database
-          .connection(constants.database.tables.main.tokens)
-          .insert({
-            token: hashedToken,
-            admin_id: id,
-            client_id,
-          });
+        await this.database.connection(constants.database.tables.main.tokens).insert({
+          token: hashedToken,
+          admin_id: id,
+          client_id,
+        });
       } else {
         throw new UnauthorizedException(['invalid client id']);
       }
@@ -318,15 +294,11 @@ export class AuthService {
     const { email } = forgotPasswordDto;
 
     const ts = new Date().getTime().toString(16);
-    const otp = (
-      ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')
-    ).substring(0, 32);
+    const otp = (ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')).substring(0, 32);
 
-    const [emailFound] = await this.database
-      .connection(constants.database.tables.main.reset_passwords)
-      .where({
-        email,
-      });
+    const [emailFound] = await this.database.connection(constants.database.tables.main.reset_passwords).where({
+      email,
+    });
 
     try {
       if (emailFound) {
@@ -334,23 +306,17 @@ export class AuthService {
           .connection(constants.database.tables.main.reset_passwords)
           .update({
             token: otp,
-            expires_in: new Date(
-              new Date().setMinutes(new Date().getMinutes() + 10),
-            ),
+            expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
           })
           .where({
             email,
           });
       } else {
-        await this.database
-          .connection(constants.database.tables.main.reset_passwords)
-          .insert({
-            token: otp,
-            email,
-            expires_in: new Date(
-              new Date().setMinutes(new Date().getMinutes() + 10),
-            ),
-          });
+        await this.database.connection(constants.database.tables.main.reset_passwords).insert({
+          token: otp,
+          email,
+          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
+        });
       }
     } catch (error) {
       // If email doesn't exist, return without sending the email
@@ -379,12 +345,9 @@ export class AuthService {
       throw new BadRequestException('The code provided is invalid');
     }
 
-    await this.database
-      .connection(constants.database.tables.main.reset_passwords)
-      .del()
-      .where({
-        token: code,
-      });
+    await this.database.connection(constants.database.tables.main.reset_passwords).del().where({
+      token: code,
+    });
 
     if (selectResult.expires_in < new Date()) {
       throw new BadRequestException('The code provided is invalid');
@@ -402,10 +365,6 @@ export class AuthService {
       });
 
     const message = `Password updated successfully! Go <a href="https://www.${this.configService.get<string>('app_url')}/login">here</a> and log in.`;
-    this.mailService.sendMail(
-      selectResult.email,
-      'ChowCMS - Password updated!',
-      message,
-    );
+    this.mailService.sendMail(selectResult.email, 'ChowCMS - Password updated!', message);
   }
 }
