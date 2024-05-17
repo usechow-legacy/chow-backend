@@ -1,8 +1,7 @@
-import { IsEmail, IsNumberString, Length } from 'class-validator';
+import { IsEmail, IsNumberString, IsUUID, Length } from 'class-validator';
 
 export class VerifyEmailDto {
-  @IsNumberString()
-  @Length(6, 6)
+  @IsUUID()
   code: string;
 
   @IsEmail()

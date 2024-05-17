@@ -3,6 +3,7 @@ export default () => ({
   host: process.env.HOST,
   env: process.env.NODE_ENV,
   app_url: process.env.APP_URL,
+  chowInternalKey: process.env.CHOW_INTERNAL_KEY as string,
   database: {
     name: process.env.PGDATABASE,
     host: process.env.PGHOST,
@@ -47,5 +48,8 @@ export default () => ({
       public: process.env.STRIPE_PUBLIC_KEY,
       private: process.env.STRIPE_PRIVATE_KEY,
     },
+  },
+  loops: {
+    apiKey: process.env.LOOPS_API_KEY as string,
   },
 });

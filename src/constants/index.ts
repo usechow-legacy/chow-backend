@@ -26,4 +26,10 @@ export default {
       },
     },
   },
+  mail: {
+    transactional: {
+      betaAccepted: 'clwajc13n00shrwcjcgysz52e',
+      verifyAccount: 'clwao8gil01k553nqnb05y6bt',
+    },
+  },
 };

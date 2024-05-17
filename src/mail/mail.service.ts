@@ -30,4 +30,19 @@ export class MailService implements OnModuleInit {
       html: body,
     });
   }
+
+  async sendTransactional(email: string, transactionalId: string, dataVariables: Record<string, string>) {
+    return fetch('https://app.loops.so/api/v1/transactional', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.configService.get<string>('loops.apiKey')}`,
+      },
+      body: JSON.stringify({
+        email: email,
+        transactionalId: transactionalId,
+        dataVariables: dataVariables,
+      }),
+    });
+  }
 }

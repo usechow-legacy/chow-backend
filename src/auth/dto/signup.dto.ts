@@ -1,6 +1,10 @@
-import { IsAlpha, IsEmail, Length, MinLength } from 'class-validator';
+import { IsAlpha, IsEmail, IsNumberString, IsString, Length, MinLength } from 'class-validator';
 
 export class SignupDto {
+  @IsNumberString()
+  @Length(6, 6, { message: 'Code must be 6 digits long' })
+  code: string;
+
   @IsAlpha()
   @Length(3, 63)
   firstname: string;
