@@ -3,6 +3,7 @@ export default () => ({
   host: process.env.HOST,
   env: process.env.NODE_ENV,
   app_url: process.env.APP_URL,
+  chowInternalKey: process.env.CHOW_INTERNAL_KEY as string,
   database: {
     name: process.env.PGDATABASE,
     host: process.env.PGHOST,
