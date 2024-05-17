@@ -68,6 +68,8 @@ export class AuthService {
       throw new Error('Error during password hash');
     }
 
+    const verificationCode = v4();
+
     // Creates new admin user
     try {
       await this.database.connection.transaction(async (trx) => {
@@ -84,13 +86,19 @@ export class AuthService {
             hash,
           })
           .returning<Admin>('*');
+
+        await trx(constants.database.tables.main.verification_codes).insert({
+          code: verificationCode,
+          email: signupDto.email,
+          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 60)),
+        });
       });
+
+      this.sendVerifyEmail(signupDto.email);
     } catch (error) {
       this.logger.error({ message: 'auth.service, signup', error: error.message, stack: error.stack });
       throw new Error('Error during user save');
     }
-
-    this.sendVerifyEmail(signupDto.email);
   }
 
   async login(loginDto: LoginDto): Promise<{ access_token: string; refresh_token: string }> {
@@ -135,7 +143,6 @@ export class AuthService {
       });
 
     if (!alreadyVerified || alreadyVerified.verified) {
-      // If email doesn't exist or is already verified, return without sending the email
       return;
     }
 
@@ -143,15 +150,14 @@ export class AuthService {
       email,
     });
 
-    let code = '';
-    for (let i = 0; i < 6; i++) code += crypto.randomInt(10);
+    const code = v4();
 
     if (codeFound) {
       await this.database
         .connection(constants.database.tables.main.verification_codes)
         .update({
           code,
-          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
+          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 60)),
         })
         .where({
           email,
@@ -160,12 +166,13 @@ export class AuthService {
       await this.database.connection(constants.database.tables.main.verification_codes).insert({
         code,
         email: email,
-        expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
+        expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 60)),
       });
     }
 
-    const message = `Here's your verification code:<br /><h1>${code}</h1>`;
-    this.mailService.sendMail(email, 'ChowCMS - Verify your email', message);
+    this.mailService.sendTransactional(email, constants.mail.transactional.verifyAccount, {
+      code,
+    });
   }
 
   async verifyEmail(verifyEmailDto: VerifyEmailDto) {
