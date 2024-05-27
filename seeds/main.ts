@@ -9,7 +9,7 @@ export async function seed(knex: Knex): Promise<void> {
     {
       id: 1,
       name: 'Free',
-      stripe_id: '',
+      stripe_id: 'free',
       requests: 100_000,
       storage: 512,
       seats: 1,

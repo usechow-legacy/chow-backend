@@ -42,6 +42,10 @@ export class PaymentsService {
   }
 
   async createSubscription(projectPhysicalName: string, product: string, email: string) {
+    if (product === 'free') {
+      return { success: true };
+    }
+
     try {
       const prices = await this.getProductPrices(product);
       const customer = await this.createCustomer(projectPhysicalName, email);
