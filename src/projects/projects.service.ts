@@ -6,17 +6,17 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Admin } from 'src/admins/entities';
-import type { MailService } from 'src/mail/mail.service';
-import type { MediaService } from 'src/media/media.service';
-import type { PaymentsService } from 'src/payments/payments.service';
+import { MailService } from 'src/mail/mail.service';
+import { MediaService } from 'src/media/media.service';
+import { PaymentsService } from 'src/payments/payments.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
-import type { SettingsService } from 'src/settings/settings.service';
+import { SettingsService } from 'src/settings/settings.service';
 import { v4 } from 'uuid';
 import constants from '../constants';
-import type { DatabaseService } from '../database/database.service';
+import { DatabaseService } from '../database/database.service';
 import type { AcceptInviteDto, InviteDto } from './dto';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
@@ -94,7 +94,7 @@ export class ProjectsService {
 
       const payment = await this.paymentsService.createSubscription(
         createProjectDto.logical_name,
-        createProjectDto.price_id,
+        createProjectDto.product,
         admin.email,
       );
 
