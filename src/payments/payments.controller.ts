@@ -1,6 +1,6 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
-import { PaymentsService } from './payments.service';
 import { AtGuard } from 'src/auth/guards';
+import type { PaymentsService } from './payments.service';
 
 @Controller('payments')
 export class PaymentsController {

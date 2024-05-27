@@ -17,17 +17,20 @@ export class PaymentsService {
 
   async getPlans() {
     try {
-      const plans = await this.stripe.products.list({
-        expand: ['data.default_price'],
-      });
+      const plans = await this.databaseService.connection('plans').select('*');
 
-      return plans.data
-        .map((plan) => ({
-          id: plan.id,
-          name: plan.name,
-          price: (plan.default_price as Stripe.Price).unit_amount,
-        }))
-        .sort((a, b) => a.price - b.price);
+      // // const plans = await this.stripe.products.list({
+      // //   expand: ['data.default_price'],
+      // // });
+
+      // return plans.data
+      //   .map((plan) => ({
+      //     id: plan.id,
+      //     name: plan.name,
+      //     price: (plan.default_price as Stripe.Price).unit_amount,
+      //   }))
+      //   .sort((a, b) => a.price - b.price);
+      return plans;
     } catch (error) {
       this.logger.error(error.message);
       throw error;
