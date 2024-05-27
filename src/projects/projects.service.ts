@@ -1,3 +1,4 @@
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import {
   ConflictException,
   ForbiddenException,
@@ -5,22 +6,21 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { v4 } from 'uuid';
-import { DatabaseService } from '../database/database.service';
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
-import { Project } from './entities/project.entity';
-import constants from '../constants';
-import { Admin } from 'src/admins/entities';
-import { MediaService } from 'src/media/media.service';
+import type { ConfigService } from '@nestjs/config';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Admin } from 'src/admins/entities';
+import type { MailService } from 'src/mail/mail.service';
+import type { MediaService } from 'src/media/media.service';
+import type { PaymentsService } from 'src/payments/payments.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
-import { AcceptInviteDto, InviteDto } from './dto';
-import { MailService } from 'src/mail/mail.service';
-import { ConfigService } from '@nestjs/config';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { PaymentsService } from 'src/payments/payments.service';
-import { SettingsService } from 'src/settings/settings.service';
+import type { SettingsService } from 'src/settings/settings.service';
+import { v4 } from 'uuid';
+import constants from '../constants';
+import type { DatabaseService } from '../database/database.service';
+import type { AcceptInviteDto, InviteDto } from './dto';
+import type { CreateProjectDto } from './dto/create-project.dto';
+import type { UpdateProjectDto } from './dto/update-project.dto';
+import type { Project } from './entities/project.entity';
 
 @Injectable()
 export class ProjectsService {
