@@ -47,7 +47,7 @@ export async function seed(knex: Knex): Promise<void> {
       name: 'Premium',
       stripe_id: 'ccc',
       requests: 10_000_000,
-      storage: 25_625,
+      storage: 25_600,
       seats: 10,
       roles: 3,
       transactional_emails: 5000,
