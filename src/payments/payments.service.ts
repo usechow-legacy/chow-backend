@@ -43,7 +43,10 @@ export class PaymentsService {
 
   async createSubscription(projectPhysicalName: string, product: string, email: string) {
     if (product === 'free') {
-      return { success: true };
+      return {
+        success: true,
+        data: { customer: '', url: `${this.configService.get('app_url')}/${projectPhysicalName}/models/content` },
+      };
     }
 
     try {

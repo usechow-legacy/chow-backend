@@ -93,7 +93,7 @@ export class ProjectsService {
         .returning('*');
 
       const payment = await this.paymentsService.createSubscription(
-        createProjectDto.logical_name,
+        createProjectDto.physical_name,
         createProjectDto.product,
         admin.email,
       );
@@ -113,8 +113,8 @@ export class ProjectsService {
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
           logo_id: createdLogo.id,
-          active: false,
-          stripe_customer_id: payment.data.customer,
+          active: createProjectDto.product === 'free',
+          stripe_customer_id: createProjectDto.product === 'free' ? '' : payment.data.customer,
         })
         .returning('*');
 
