@@ -17,17 +17,7 @@ export class PaymentsService {
 
   async getPlans() {
     try {
-      const plans = await this.stripe.products.list({
-        expand: ['data.default_price'],
-      });
-
-      return plans.data
-        .map((plan) => ({
-          id: plan.id,
-          name: plan.name,
-          price: (plan.default_price as Stripe.Price).unit_amount,
-        }))
-        .sort((a, b) => a.price - b.price);
+      return this.databaseService.connection('plans').select('*');
     } catch (error) {
       this.logger.error(error.message);
       throw error;
@@ -51,17 +41,31 @@ export class PaymentsService {
     }
   }
 
-  async createSubscription(projectPhysicalName: string, priceId: string, email: string) {
+  async createSubscription(projectPhysicalName: string, product: string, email: string) {
+    if (product === 'free') {
+      return {
+        success: true,
+        data: { customer: '', url: `${this.configService.get('app_url')}/${projectPhysicalName}/models/content` },
+      };
+    }
+
     try {
+      const prices = await this.getProductPrices(product);
       const customer = await this.createCustomer(projectPhysicalName, email);
+
       const session = await this.stripe.checkout.sessions.create({
         mode: 'subscription',
-        line_items: [
-          {
-            price: priceId,
-            quantity: 1,
-          },
-        ],
+        line_items: prices.data.map((price) => {
+          console.log(price);
+          if (price.lookup_key === 'standard_monthly') {
+            return {
+              price: price.id,
+              quantity: 1,
+            };
+          }
+
+          return { price: price.id };
+        }),
         metadata: {
           project: projectPhysicalName,
         },
@@ -111,5 +115,19 @@ export class PaymentsService {
       this.logger.error({ message: 'Error creating customer portal', error: error.message });
       return { success: false, error: 'Error creating customer portal' };
     }
+  }
+
+  async updateMeter(customer: string, meter: string, quantity: number) {
+    return this.stripe.billing.meterEvents.create({
+      event_name: meter,
+      payload: {
+        value: quantity.toString(),
+        stripe_customer_id: customer,
+      },
+    });
+  }
+
+  private async getProductPrices(product: string) {
+    return this.stripe.prices.list({ product });
   }
 }

@@ -1,3 +1,4 @@
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import {
   ConflictException,
   ForbiddenException,
@@ -5,22 +6,21 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { v4 } from 'uuid';
-import { DatabaseService } from '../database/database.service';
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
-import { Project } from './entities/project.entity';
-import constants from '../constants';
-import { Admin } from 'src/admins/entities';
-import { MediaService } from 'src/media/media.service';
-import { APIKey, ApiKeyType } from 'src/settings/entities';
-import { AcceptInviteDto, InviteDto } from './dto';
-import { MailService } from 'src/mail/mail.service';
 import { ConfigService } from '@nestjs/config';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Admin } from 'src/admins/entities';
+import { MailService } from 'src/mail/mail.service';
+import { MediaService } from 'src/media/media.service';
 import { PaymentsService } from 'src/payments/payments.service';
+import { APIKey, ApiKeyType } from 'src/settings/entities';
 import { SettingsService } from 'src/settings/settings.service';
+import { v4 } from 'uuid';
+import constants from '../constants';
+import { DatabaseService } from '../database/database.service';
+import type { AcceptInviteDto, InviteDto } from './dto';
+import type { CreateProjectDto } from './dto/create-project.dto';
+import type { UpdateProjectDto } from './dto/update-project.dto';
+import type { Project } from './entities/project.entity';
 
 @Injectable()
 export class ProjectsService {
@@ -93,8 +93,8 @@ export class ProjectsService {
         .returning('*');
 
       const payment = await this.paymentsService.createSubscription(
-        createProjectDto.logical_name,
-        createProjectDto.price_id,
+        createProjectDto.physical_name,
+        createProjectDto.product,
         admin.email,
       );
 
@@ -113,8 +113,8 @@ export class ProjectsService {
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
           logo_id: createdLogo.id,
-          active: false,
-          stripe_customer_id: payment.data.customer,
+          active: createProjectDto.product === 'free',
+          stripe_customer_id: createProjectDto.product === 'free' ? '' : payment.data.customer,
         })
         .returning('*');
 

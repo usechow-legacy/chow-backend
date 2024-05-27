@@ -13,5 +13,5 @@ export class CreateProjectDto {
 
   @IsString()
   @IsNotEmpty()
-  price_id: string;
+  product: string;
 }

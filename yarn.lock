@@ -5040,7 +5040,7 @@ __metadata:
     rimraf: "npm:^5.0.1"
     rxjs: "npm:^7.8.1"
     source-map-support: "npm:^0.5.21"
-    stripe: "npm:^14.22.0"
+    stripe: "npm:^15.8.0"
     supertest: "npm:^6.3.3"
     ts-jest: "npm:^29.1.0"
     ts-loader: "npm:^9.4.3"
@@ -11830,13 +11830,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"stripe@npm:^14.22.0":
-  version: 14.22.0
-  resolution: "stripe@npm:14.22.0"
+"stripe@npm:^15.8.0":
+  version: 15.8.0
+  resolution: "stripe@npm:15.8.0"
   dependencies:
     "@types/node": "npm:>=8.1.0"
     qs: "npm:^6.11.0"
-  checksum: 10c0/befb3a1d517c7bfcbf6cf9bebdebd6d86e3ba1d0f581a4634ff622d95f63c37f0e85266cb35897a0f1f4ac6e6aa6485ac2ffc85a6e66bf85759704ea345f4ebf
+  checksum: 10c0/437a8257a48290c33560eff1ce27b01db6eaefa3b28b1cbc9c95dd8d7dcebaa93c7ca8b689ce7a6f809605362ccd9df131e287fa2c68a38f37adffd5e7b5fc02
   languageName: node
   linkType: hard
 
