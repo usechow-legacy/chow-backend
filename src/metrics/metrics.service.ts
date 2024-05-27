@@ -2,6 +2,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { RedisCache } from 'cache-manager-redis-yet';
 import { DatabaseService } from 'src/database/database.service';
+import { convertoBytesToMegabytes } from 'src/lib/utils';
 
 @Injectable()
 export class MetricsService {
@@ -54,7 +55,7 @@ export class MetricsService {
     const key = `storage_space:${projectPhysicalName}`;
 
     try {
-      return await this.cacheManager.store.client.incrBy(key, bytes);
+      return await this.cacheManager.store.client.incrBy(key, convertoBytesToMegabytes(bytes));
     } catch (error) {
       this.logger.error({ message: 'Error in addUsedStorageSpace', error: error });
       throw new InternalServerErrorException(this.generalErrorMessage);
@@ -65,7 +66,7 @@ export class MetricsService {
     const key = `storage_space:${projectPhysicalName}`;
 
     try {
-      const bytesLeft = await this.cacheManager.store.client.decrBy(key, bytes);
+      const bytesLeft = await this.cacheManager.store.client.decrBy(key, convertoBytesToMegabytes(bytes));
       if (bytesLeft < 0) {
         await this.cacheManager.set(key, 0);
       }

@@ -9,3 +9,7 @@ export const generateOTP = (length: number) => {
 
   return code;
 };
+
+export const convertoBytesToMegabytes = (bytes: number) => {
+  return bytes / 1024 / 1024;
+};
