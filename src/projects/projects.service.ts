@@ -21,6 +21,7 @@ import type { AcceptInviteDto, InviteDto } from './dto';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { Project } from './entities/project.entity';
+import { MemoryStorageFile } from '@blazity/nest-file-fastify';
 
 @Injectable()
 export class ProjectsService {
@@ -328,6 +329,48 @@ export class ProjectsService {
     };
 
     return project;
+  }
+
+  async updateLogo(projectPhysicalName: string, file: MemoryStorageFile) {
+    try {
+      const project = await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .join('logos', 'projects.logo_id', 'logos.id')
+        .where({ physical_name: projectPhysicalName })
+        .select('logos.id as old_logo_id', 'logos.path as old_logo_path')
+        .first();
+
+      if (!project) throw new NotFoundException(['project not found']);
+      const newLogoName = this.mediaService._generateFileKey(projectPhysicalName);
+      await this.mediaService.CDNuploadFile(file, `logos/${newLogoName}`);
+
+      const [newLogo] = await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .insert({
+          name: newLogoName,
+          path: `logos/${newLogoName}`,
+        })
+        .returning('*');
+
+      await this.databaseService
+        .connection(constants.database.tables.main.projects)
+        .update({
+          logo_id: newLogo.id,
+        })
+        .where({ physical_name: projectPhysicalName })
+        .returning('*');
+
+      await this.mediaService.CDNremoveFile(project.old_logo_path);
+      await this.databaseService
+        .connection(constants.database.tables.main.logos)
+        .delete()
+        .where({ id: project.old_logo_id });
+
+      return;
+    } catch (error) {
+      this.logger.error({ message: 'projects.service, updateLogo', error: error.message, stack: error.stack });
+      throw new InternalServerErrorException();
+    }
   }
 
   async remove(projectPhysicalName: string) {

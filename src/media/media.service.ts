@@ -250,7 +250,7 @@ export class MediaService {
     };
 
     try {
-      await this.s3.send(new PutObjectCommand(params));
+      return this.s3.send(new PutObjectCommand(params));
     } catch (error) {
       console.log(`AWS S3 upload file exception: ${error}`);
       throw new InternalServerErrorException('Error during file uploading');
@@ -272,7 +272,12 @@ export class MediaService {
     try {
       await this.s3.send(new DeleteObjectCommand(params));
     } catch (error) {
-      console.log(`AWS S3 remove file exception: ${error}`);
+      this.logger.error({
+        message: 'media.service, CDNremoveFile',
+        error: error.message,
+        stack: error.stack,
+        data: { path },
+      });
       throw new InternalServerErrorException('Error during file removing');
     }
   }
