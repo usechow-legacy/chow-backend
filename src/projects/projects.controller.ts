@@ -1,4 +1,16 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto, UpdateProjectDto, InviteDto, AcceptInviteDto } from './dto/index';
 import { CheckAbilities } from '../ability/abilities.decorator';
@@ -8,6 +20,7 @@ import { ProjectsAuthorizationGuard } from './guards';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AtGuard } from 'src/auth/guards';
 import { Admin } from 'src/admins/entities';
+import { FileInterceptor, MemoryStorageFile, UploadedFile } from '@blazity/nest-file-fastify';
 
 @Controller('projects')
 export class ProjectsController {
@@ -67,6 +80,15 @@ export class ProjectsController {
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(@Param('projectPhysicalName') projectPhysicalName: string, @Body() updateProjectDto: UpdateProjectDto) {
     return this.projectsService.update(projectPhysicalName, updateProjectDto);
+  }
+
+  @Patch(':projectPhysicalName/logo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseInterceptors(FileInterceptor('file'))
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  updateLogo(@Param('projectPhysicalName') projectPhysicalName: string, @UploadedFile() file: MemoryStorageFile) {
+    return this.projectsService.updateLogo(projectPhysicalName, file);
   }
 
   @Delete(':projectPhysicalName')
