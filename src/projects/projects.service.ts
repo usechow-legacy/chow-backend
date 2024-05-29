@@ -22,6 +22,7 @@ import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { Project } from './entities/project.entity';
 import { MemoryStorageFile } from '@blazity/nest-file-fastify';
+import { File } from '@nest-lab/fastify-multer';
 
 @Injectable()
 export class ProjectsService {
@@ -331,7 +332,7 @@ export class ProjectsService {
     return project;
   }
 
-  async updateLogo(projectPhysicalName: string, file: MemoryStorageFile) {
+  async updateLogo(projectPhysicalName: string, file: File) {
     try {
       this.logger.info({ message: 'projects.service, updateLogo', data: { projectPhysicalName, file } });
 

@@ -1,26 +1,27 @@
+import { File, FileInterceptor } from '@nest-lab/fastify-multer';
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
-  UseGuards,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ProjectsService } from './projects.service';
-import { CreateProjectDto, UpdateProjectDto, InviteDto, AcceptInviteDto } from './dto/index';
+import { Admin } from 'src/admins/entities';
+import { AtGuard } from 'src/auth/guards';
 import { CheckAbilities } from '../ability/abilities.decorator';
 import { Action } from '../ability/ability.factory';
+import { AdminDecorator } from '../utils/admin.decorator';
+import { AcceptInviteDto, CreateProjectDto, InviteDto, UpdateProjectDto } from './dto/index';
 import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
-import { AdminDecorator } from '../utils/admin.decorator';
-import { AtGuard } from 'src/auth/guards';
-import { Admin } from 'src/admins/entities';
-import { FileInterceptor, MemoryStorageFile, UploadedFile } from '@blazity/nest-file-fastify';
+import { ProjectsService } from './projects.service';
 
 @Controller('projects')
 export class ProjectsController {
@@ -87,7 +88,8 @@ export class ProjectsController {
   @UseInterceptors(FileInterceptor('file'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  updateLogo(@Param('projectPhysicalName') projectPhysicalName: string, @UploadedFile() file: MemoryStorageFile) {
+  @UseInterceptors(FileInterceptor('file'))
+  updateLogo(@Param('projectPhysicalName') projectPhysicalName: string, @UploadedFile() file: File) {
     return this.projectsService.updateLogo(projectPhysicalName, file);
   }
 

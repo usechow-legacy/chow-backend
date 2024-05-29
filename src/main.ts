@@ -2,7 +2,6 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
-import multipart from '@fastify/multipart';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -28,7 +27,6 @@ async function bootstrap() {
 
   app.use(helmet());
   app.useLogger(app.get(Logger));
-  app.register(multipart);
   app.enableVersioning({
     defaultVersion: '1',
     type: VersioningType.URI,

@@ -1,29 +1,31 @@
+import { FastifyMulterModule } from '@nest-lab/fastify-multer';
+import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { CacheModule } from '@nestjs/cache-manager';
-import type { RedisClientOptions } from 'redis';
 import { redisStore } from 'cache-manager-redis-yet';
-import pino from 'pino';
-import { ModelsModule } from './models/models.module';
-import { DatabaseModule } from './database/database.module';
-import { ContentModule } from './content/content.module';
-import { UsersModule } from './users/users.module';
-import { AuthModule } from './auth/auth.module';
-import { AdminsModule } from './admins/admins.module';
-import { ProjectsModule } from './projects/projects.module';
-import { AbilityModule } from './ability/ability.module';
-import configuration from '../config/configuration';
 import { LoggerModule } from 'nestjs-pino';
+import pino from 'pino';
+import type { RedisClientOptions } from 'redis';
+import configuration from '../config/configuration';
+import { AbilityModule } from './ability/ability.module';
+import { AdminsModule } from './admins/admins.module';
+import { AuthModule } from './auth/auth.module';
+import { ContentModule } from './content/content.module';
+import { DatabaseModule } from './database/database.module';
 import { MailModule } from './mail/mail.module';
 import { MediaModule } from './media/media.module';
-import { SectionsModule } from './sections/sections.module';
-import { SettingsModule } from './settings/settings.module';
+import { MetricsModule } from './metrics/metrics.module';
+import { ModelsModule } from './models/models.module';
 import { PagesModule } from './pages/pages.module';
 import { PaymentsModule } from './payments/payments.module';
-import { MetricsModule } from './metrics/metrics.module';
+import { ProjectsModule } from './projects/projects.module';
+import { SectionsModule } from './sections/sections.module';
+import { SettingsModule } from './settings/settings.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
+    FastifyMulterModule,
     LoggerModule.forRoot({
       pinoHttp:
         process.env.NODE_ENV === 'development'
