@@ -333,6 +333,8 @@ export class ProjectsService {
 
   async updateLogo(projectPhysicalName: string, file: MemoryStorageFile) {
     try {
+      this.logger.info({ message: 'projects.service, updateLogo', data: { projectPhysicalName, file } });
+
       const project = await this.databaseService
         .connection(constants.database.tables.main.projects)
         .join('logos', 'projects.logo_id', 'logos.id')
