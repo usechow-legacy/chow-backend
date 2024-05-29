@@ -1,4 +1,3 @@
-import { FastifyMulterModule } from '@nest-lab/fastify-multer';
 import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -25,7 +24,6 @@ import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
-    FastifyMulterModule,
     LoggerModule.forRoot({
       pinoHttp:
         process.env.NODE_ENV === 'development'

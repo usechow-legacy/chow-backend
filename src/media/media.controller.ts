@@ -1,24 +1,25 @@
+import { File, FileInterceptor } from '@nest-lab/fastify-multer';
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
   Body,
-  Param,
+  Controller,
   Delete,
-  UseGuards,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ConnectionGuard } from 'src/database/connection.guard';
+import { MetricsStorageGuard, MetricsStorageInternalGuard } from 'src/metrics/guards';
+import { ApiKeyGuard } from 'src/settings/guards';
+import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
 import { MediaService } from './media.service';
-import { ApiKeyGuard } from 'src/settings/guards';
-import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
-import { ApiSecurity, ApiTags } from '@nestjs/swagger';
-import { FileInterceptor, MemoryStorageFile, UploadedFile } from '@blazity/nest-file-fastify';
-import { MetricsStorageGuard, MetricsStorageInternalGuard } from 'src/metrics/guards';
 
 @ApiTags('media')
 @ApiSecurity('x-api-key')
@@ -53,7 +54,7 @@ export class MediaController {
   create(
     @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
     @Body() mediaDto: CreateMediaDto,
-    @UploadedFile() file: MemoryStorageFile,
+    @UploadedFile() file: File,
   ) {
     return this.mediaService.create(connection, project, mediaDto, file);
   }

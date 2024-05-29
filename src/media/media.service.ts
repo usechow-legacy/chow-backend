@@ -1,13 +1,4 @@
 import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
-import {
   DeleteObjectCommand,
   DeleteObjectCommandInput,
   DeleteObjectsCommand,
@@ -20,14 +11,22 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import constants from 'src/constants';
-import { Knex } from 'knex';
-import { v4 } from 'uuid';
-import { lookup } from 'mime-types';
-import { Project } from 'src/projects/entities';
-import { MemoryStorageFile } from '@blazity/nest-file-fastify';
-import { MetricsService } from 'src/metrics/metrics.service';
 import { File } from '@nest-lab/fastify-multer';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Knex } from 'knex';
+import { lookup } from 'mime-types';
+import constants from 'src/constants';
+import { MetricsService } from 'src/metrics/metrics.service';
+import { Project } from 'src/projects/entities';
+import { v4 } from 'uuid';
+import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
 
 @Injectable()
 export class MediaService {
@@ -128,7 +127,7 @@ export class MediaService {
     }
   }
 
-  async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto, file: MemoryStorageFile) {
+  async create(connection: Knex, project: Project, createMediaDto: CreateMediaDto, file: File) {
     const resourceName = v4();
 
     try {
@@ -242,7 +241,7 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async CDNuploadFile(file: MemoryStorageFile | File, path: string) {
+  async CDNuploadFile(file: File, path: string) {
     try {
       const params: PutObjectCommandInput = {
         Bucket: this.configService.get<string>('spaces.bucket'),

@@ -1,4 +1,5 @@
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { File } from '@nest-lab/fastify-multer';
 import {
   ConflictException,
   ForbiddenException,
@@ -21,8 +22,6 @@ import type { AcceptInviteDto, InviteDto } from './dto';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { Project } from './entities/project.entity';
-import { MemoryStorageFile } from '@blazity/nest-file-fastify';
-import { File } from '@nest-lab/fastify-multer';
 
 @Injectable()
 export class ProjectsService {
