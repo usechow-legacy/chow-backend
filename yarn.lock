@@ -1957,6 +1957,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nest-lab/fastify-multer@npm:^1.2.0":
+  version: 1.2.0
+  resolution: "@nest-lab/fastify-multer@npm:1.2.0"
+  dependencies:
+    fastify-multer: "npm:2.0.3"
+  peerDependencies:
+    "@nestjs/common": ^9.0.0 || ^10.0.0
+    "@nestjs/platform-fastify": ^9.0.0 || ^10.0.0
+    rxjs: ^7.0.0
+  peerDependenciesMeta:
+    "@nestjs/common":
+      optional: false
+    "@nestjs/platform-fastify":
+      optional: false
+    rxjs:
+      optional: false
+  checksum: 10c0/0b53b72227134394e8aa1a28934aeddb0c46c2acc67dd5072e9f07dc33da83cbc5acbd211130867c91b64d682e9722183bdcdb9b0a9943383fcede03087a2e4a
+  languageName: node
+  linkType: hard
+
 "@nestjs/cache-manager@npm:^2.2.1":
   version: 2.2.1
   resolution: "@nestjs/cache-manager@npm:2.2.1"
@@ -4323,6 +4343,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"append-field@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "append-field@npm:1.0.0"
+  checksum: 10c0/1b5abcc227e5179936a9e4f7e2af4769fa1f00eda85bbaed907f7964b0fd1f7d61f0f332b35337f391389ff13dd5310c2546ba670f8e5a743b23ec85185c73ef
+  languageName: node
+  linkType: hard
+
 "aproba@npm:^1.0.3 || ^2.0.0":
   version: 2.0.0
   resolution: "aproba@npm:2.0.0"
@@ -4981,6 +5008,7 @@ __metadata:
     "@casl/ability": "npm:^6.5.0"
     "@fastify/multipart": "npm:^8.1.0"
     "@fastify/static": "npm:^7.0.1"
+    "@nest-lab/fastify-multer": "npm:^1.2.0"
     "@nestjs/cache-manager": "npm:^2.2.1"
     "@nestjs/cli": "npm:^10.0.3"
     "@nestjs/common": "npm:^10.0.3"
@@ -5819,6 +5847,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"ee-first@npm:1.1.1":
+  version: 1.1.1
+  resolution: "ee-first@npm:1.1.1"
+  checksum: 10c0/b5bb125ee93161bc16bfe6e56c6b04de5ad2aa44234d8f644813cc95d861a6910903132b05093706de2b706599367c4130eb6d170f6b46895686b95f87d017b7
+  languageName: node
+  linkType: hard
+
 "electron-to-chromium@npm:^1.4.668":
   version: 1.4.708
   resolution: "electron-to-chromium@npm:1.4.708"
@@ -6482,6 +6517,31 @@ __metadata:
   bin:
     fxparser: src/cli/cli.js
   checksum: 10c0/f422349189b70660238eff9e48c57a0b9e5142f4c442bd79f50049847006341fe8dbcaac899c54e219034f63249fdba4512542ec54ef4dec24fcf9f54ad20d42
+  languageName: node
+  linkType: hard
+
+"fastify-multer@npm:2.0.3":
+  version: 2.0.3
+  resolution: "fastify-multer@npm:2.0.3"
+  dependencies:
+    "@fastify/busboy": "npm:^1.0.0"
+    append-field: "npm:^1.0.0"
+    concat-stream: "npm:^2.0.0"
+    fastify-plugin: "npm:^2.0.1"
+    mkdirp: "npm:^1.0.4"
+    on-finished: "npm:^2.3.0"
+    type-is: "npm:~1.6.18"
+    xtend: "npm:^4.0.2"
+  checksum: 10c0/ad49f7b6ebe4e703acfc2ad6f3da559b797cf816c4611b9071098ca38f0e74e9f85a4048fc52ab91196b1302a4fb1c8507d6519c0c35dae2d0d8b2a5e09f5d72
+  languageName: node
+  linkType: hard
+
+"fastify-plugin@npm:^2.0.1":
+  version: 2.3.4
+  resolution: "fastify-plugin@npm:2.3.4"
+  dependencies:
+    semver: "npm:^7.3.2"
+  checksum: 10c0/8264ff11fdeac1fd2a93e2c7ece20f859c3748a9aeb90abf6616d123958309b63906bf6cdb491335b9238e9bf2ae061bb1894c95edf6f4d696657900c61f6160
   languageName: node
   linkType: hard
 
@@ -9282,6 +9342,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"media-typer@npm:0.3.0":
+  version: 0.3.0
+  resolution: "media-typer@npm:0.3.0"
+  checksum: 10c0/d160f31246907e79fed398470285f21bafb45a62869dc469b1c8877f3f064f5eabc4bcc122f9479b8b605bc5c76187d7871cf84c4ee3ecd3e487da1993279928
+  languageName: node
+  linkType: hard
+
 "memfs@npm:^3.4.1":
   version: 3.5.3
   resolution: "memfs@npm:3.5.3"
@@ -9329,7 +9396,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mime-types@npm:2.1.35, mime-types@npm:^2.1.12, mime-types@npm:^2.1.27, mime-types@npm:^2.1.35":
+"mime-types@npm:2.1.35, mime-types@npm:^2.1.12, mime-types@npm:^2.1.27, mime-types@npm:^2.1.35, mime-types@npm:~2.1.24":
   version: 2.1.35
   resolution: "mime-types@npm:2.1.35"
   dependencies:
@@ -9516,7 +9583,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mkdirp@npm:^1.0.3":
+"mkdirp@npm:^1.0.3, mkdirp@npm:^1.0.4":
   version: 1.0.4
   resolution: "mkdirp@npm:1.0.4"
   bin:
@@ -9883,6 +9950,15 @@ __metadata:
   version: 2.1.2
   resolution: "on-exit-leak-free@npm:2.1.2"
   checksum: 10c0/faea2e1c9d696ecee919026c32be8d6a633a7ac1240b3b87e944a380e8a11dc9c95c4a1f8fb0568de7ab8db3823e790f12bda45296b1d111e341aad3922a0570
+  languageName: node
+  linkType: hard
+
+"on-finished@npm:^2.3.0":
+  version: 2.4.1
+  resolution: "on-finished@npm:2.4.1"
+  dependencies:
+    ee-first: "npm:1.1.1"
+  checksum: 10c0/46fb11b9063782f2d9968863d9cbba33d77aa13c17f895f56129c274318b86500b22af3a160fe9995aa41317efcd22941b6eba747f718ced08d9a73afdb087b4
   languageName: node
   linkType: hard
 
@@ -11351,7 +11427,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^7.3.7":
+"semver@npm:^7.3.2, semver@npm:^7.3.7":
   version: 7.6.2
   resolution: "semver@npm:7.6.2"
   bin:
@@ -12326,6 +12402,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"type-is@npm:~1.6.18":
+  version: 1.6.18
+  resolution: "type-is@npm:1.6.18"
+  dependencies:
+    media-typer: "npm:0.3.0"
+    mime-types: "npm:~2.1.24"
+  checksum: 10c0/a23daeb538591b7efbd61ecf06b6feb2501b683ffdc9a19c74ef5baba362b4347e42f1b4ed81f5882a8c96a3bfff7f93ce3ffaf0cbbc879b532b04c97a55db9d
+  languageName: node
+  linkType: hard
+
 "typed-array-buffer@npm:^1.0.2":
   version: 1.0.2
   resolution: "typed-array-buffer@npm:1.0.2"
@@ -12970,7 +13056,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"xtend@npm:^4.0.0":
+"xtend@npm:^4.0.0, xtend@npm:^4.0.2":
   version: 4.0.2
   resolution: "xtend@npm:4.0.2"
   checksum: 10c0/366ae4783eec6100f8a02dff02ac907bf29f9a00b82ac0264b4d8b832ead18306797e283cf19de776538babfdcb2101375ec5646b59f08c52128ac4ab812ed0e

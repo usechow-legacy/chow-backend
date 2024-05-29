@@ -27,6 +27,7 @@ import { lookup } from 'mime-types';
 import { Project } from 'src/projects/entities';
 import { MemoryStorageFile } from '@blazity/nest-file-fastify';
 import { MetricsService } from 'src/metrics/metrics.service';
+import { File } from '@nest-lab/fastify-multer';
 
 @Injectable()
 export class MediaService {
@@ -241,7 +242,7 @@ export class MediaService {
    * @param path Destination path
    * @example `uploadFile(file, 'test/file.txt')`
    */
-  async CDNuploadFile(file: MemoryStorageFile, path: string) {
+  async CDNuploadFile(file: MemoryStorageFile | File, path: string) {
     try {
       const params: PutObjectCommandInput = {
         Bucket: this.configService.get<string>('spaces.bucket'),
