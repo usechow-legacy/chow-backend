@@ -242,17 +242,22 @@ export class MediaService {
    * @example `uploadFile(file, 'test/file.txt')`
    */
   async CDNuploadFile(file: MemoryStorageFile, path: string) {
-    const params: PutObjectCommandInput = {
-      Bucket: this.configService.get<string>('spaces.bucket'),
-      Body: file.buffer,
-      ACL: 'public-read',
-      Key: path,
-    };
-
     try {
+      const params: PutObjectCommandInput = {
+        Bucket: this.configService.get<string>('spaces.bucket'),
+        Body: file.buffer,
+        ACL: 'public-read',
+        Key: path,
+      };
+
       return this.s3.send(new PutObjectCommand(params));
     } catch (error) {
-      console.log(`AWS S3 upload file exception: ${error}`);
+      this.logger.error({
+        message: 'projects.service, updateLogo',
+        error: error.message,
+        stack: error.stack,
+        data: { file, path },
+      });
       throw new InternalServerErrorException('Error during file uploading');
     }
   }
