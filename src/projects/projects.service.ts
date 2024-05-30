@@ -342,7 +342,7 @@ export class ProjectsService {
         .select('logos.id as old_logo_id', 'logos.path as old_logo_path')
         .first();
 
-      if (!project) throw new NotFoundException(['project not found']);
+      if (!project) return new NotFoundException(['project not found']);
       const newLogoName = this.mediaService._generateFileKey(projectPhysicalName);
       await this.mediaService.CDNuploadFile(file, `logos/${newLogoName}`);
 
@@ -370,6 +370,7 @@ export class ProjectsService {
 
       return;
     } catch (error) {
+      console.log(error);
       this.logger.error({ message: 'projects.service, updateLogo', error: error.message, stack: error.stack });
       throw new InternalServerErrorException();
     }
