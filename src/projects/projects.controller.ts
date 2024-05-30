@@ -22,6 +22,7 @@ import { AcceptInviteDto, CreateProjectDto, InviteDto, UpdateProjectDto } from '
 import { Project } from './entities/project.entity';
 import { ProjectsAuthorizationGuard } from './guards';
 import { ProjectsService } from './projects.service';
+import { UpdateLogoDto } from './dto/update-logo.dto';
 
 @Controller('projects')
 export class ProjectsController {
@@ -83,14 +84,19 @@ export class ProjectsController {
     return this.projectsService.update(projectPhysicalName, updateProjectDto);
   }
 
-  @Patch(':projectPhysicalName/logo')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @UseInterceptors(FileInterceptor('file'))
+  @Get(':projectPhysicalName/logo')
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  @UseInterceptors(FileInterceptor('file'))
-  updateLogo(@Param('projectPhysicalName') projectPhysicalName: string, @UploadedFile() file: File) {
-    return this.projectsService.updateLogo(projectPhysicalName, file);
+  getLogoPresignedUrl(@Param('projectPhysicalName') project: string) {
+    return this.projectsService.getLogoPresignedUrl(project);
+  }
+
+  @Patch(':projectPhysicalName/logo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
+  @CheckAbilities({ action: Action.Update, subject: Project })
+  updateLogo(@Param('projectPhysicalName') projectPhysicalName: string, @Body() updateProjectDto: UpdateLogoDto) {
+    return this.projectsService.updateLogo(projectPhysicalName, updateProjectDto.filename);
   }
 
   @Delete(':projectPhysicalName')

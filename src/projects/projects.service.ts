@@ -331,9 +331,22 @@ export class ProjectsService {
     return project;
   }
 
-  async updateLogo(projectPhysicalName: string, file: File) {
+  async getLogoPresignedUrl(project: string) {
+    const filename = this.mediaService._generateFileKey(project);
+    const url = await this.mediaService.getPresignedUrl(
+      new PutObjectCommand({
+        Bucket: this.configService.get<string>('spaces.bucket'),
+        Key: `logos/${filename}`,
+        ACL: 'public-read',
+      }),
+    );
+
+    return { filename, url };
+  }
+
+  async updateLogo(projectPhysicalName: string, filename: string) {
     try {
-      this.logger.info({ message: 'projects.service, updateLogo', data: { projectPhysicalName, file } });
+      this.logger.info({ message: 'projects.service, updateLogo', data: { projectPhysicalName, filename } });
 
       const project = await this.databaseService
         .connection(constants.database.tables.main.projects)
@@ -342,15 +355,13 @@ export class ProjectsService {
         .select('logos.id as old_logo_id', 'logos.path as old_logo_path')
         .first();
 
-      if (!project) throw new NotFoundException(['project not found']);
-      const newLogoName = this.mediaService._generateFileKey(projectPhysicalName);
-      await this.mediaService.CDNuploadFile(file, `logos/${newLogoName}`);
+      if (!project) return new NotFoundException(['project not found']);
 
       const [newLogo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
         .insert({
-          name: newLogoName,
-          path: `logos/${newLogoName}`,
+          name: filename,
+          path: `logos/${filename}`,
         })
         .returning('*');
 
@@ -370,6 +381,7 @@ export class ProjectsService {
 
       return;
     } catch (error) {
+      console.log(error);
       this.logger.error({ message: 'projects.service, updateLogo', error: error.message, stack: error.stack });
       throw new InternalServerErrorException();
     }
