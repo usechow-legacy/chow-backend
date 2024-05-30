@@ -344,7 +344,15 @@ export class ProjectsService {
 
       if (!project) return new NotFoundException(['project not found']);
       const newLogoName = this.mediaService._generateFileKey(projectPhysicalName);
-      await this.mediaService.CDNuploadFile(file, `logos/${newLogoName}`);
+      const presignedUrl = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${newLogoName}`,
+          ACL: 'public-read',
+        }),
+      );
+
+      if (!presignedUrl) return new InternalServerErrorException();
 
       const [newLogo] = await this.databaseService
         .connection(constants.database.tables.main.logos)
@@ -368,7 +376,7 @@ export class ProjectsService {
         .delete()
         .where({ id: project.old_logo_id });
 
-      return;
+      return { url: presignedUrl };
     } catch (error) {
       console.log(error);
       this.logger.error({ message: 'projects.service, updateLogo', error: error.message, stack: error.stack });

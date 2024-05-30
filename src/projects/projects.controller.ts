@@ -84,7 +84,6 @@ export class ProjectsController {
   }
 
   @Patch(':projectPhysicalName/logo')
-  @HttpCode(HttpStatus.NO_CONTENT)
   @UseInterceptors(FileInterceptor('file'))
   @UseGuards(AtGuard, ProjectsAuthorizationGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
