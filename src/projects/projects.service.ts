@@ -283,52 +283,34 @@ export class ProjectsService {
       .update(updateProjectDto)
       .returning('*');
 
-    const [oldLogo] = await this.databaseService
-      .connection(constants.database.tables.main.logos)
-      .select('*')
-      .where({ id: updatedProject.logo_id });
-
-    let path = oldLogo.path;
-    let url = oldLogo.path;
-    if (updateProjectDto.file_name) {
-      const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${updateProjectDto.file_name}`;
-      path = `logos/${filename}`;
-
-      url = await this.mediaService.getPresignedUrl(
-        new PutObjectCommand({
-          Bucket: this.configService.get<string>('spaces.bucket'),
-          Key: `logos/${filename}`,
-          ACL: 'public-read',
-        }),
-      );
-
-      if (oldLogo) {
-        await this.mediaService.CDNremoveFile(oldLogo.path);
-
-        await this.databaseService
-          .connection(constants.database.tables.main.logos)
-          .where({ id: oldLogo.id })
-          .update({
-            name: filename.split('-').slice(1).join(''),
-            path,
-          });
-      } else {
-        await this.databaseService.connection(constants.database.tables.main.logos).insert({
-          name: filename.split('-').slice(1).join(''),
-          path,
-        });
-      }
+    if (!updatedProject) {
+      throw new NotFoundException(['project not found']);
     }
 
-    const project = {
-      id: updatedProject.id,
-      logical_name: updatedProject.logical_name,
-      physical_name: updatedProject.physical_name,
-      logo: url,
-    };
+    const admins = await this.databaseService
+      .connection(constants.database.tables.main.project_admins)
+      .select('admins.id', 'admins.firstname', 'admins.lastname')
+      .join(constants.database.tables.main.admins, 'project_admins.admin_id', 'admins.id')
+      .where({ 'project_admins.id': updatedProject.id });
 
-    return project;
+    const logo = await this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .where({ id: updatedProject.logo_id })
+      .first();
+
+    return {
+      ...updatedProject,
+      admins,
+      logo: {
+        ...logo,
+        path: await this.mediaService.getPresignedUrl(
+          new GetObjectCommand({
+            Bucket: this.configService.get<string>('spaces.bucket'),
+            Key: logo.path,
+          }),
+        ),
+      },
+    };
   }
 
   async getLogoPresignedUrl(project: string) {
