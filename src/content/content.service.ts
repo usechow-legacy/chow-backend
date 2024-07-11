@@ -383,7 +383,7 @@ export class ContentService {
   ) {
     if (!modelId) throw new BadRequestException(['model id must be present in the header']);
 
-    if (!contentId) throw new BadRequestException(['content id must be present in the header']);
+    if (!contentId) throw new BadRequestException(['content id must be present in url']);
 
     if (isNaN(contentId)) {
       throw new BadRequestException(['content id must be a number']);
