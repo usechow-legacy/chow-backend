@@ -87,9 +87,8 @@ export class ContentService {
             contentRow.id,
             field.id,
           );
-          if (!relatedContent) continue;
 
-          contentRow[field.physical_name] = relatedContent;
+          contentRow[field.physical_name] = relatedContent || [];
         }
       }
     }
@@ -188,9 +187,8 @@ export class ContentService {
           requestedContent.id,
           field.id,
         );
-        if (!relatedContent) continue;
 
-        requestedContent[field.physical_name] = relatedContent;
+        requestedContent[field.physical_name] = relatedContent || [];
       }
     }
 
