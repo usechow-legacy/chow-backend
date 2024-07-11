@@ -88,7 +88,7 @@ export class ContentService {
             field.id,
           );
 
-          contentRow[field.physical_name] = relatedContent || [];
+          contentRow[field.physical_name] = relatedContent;
         }
       }
     }
@@ -188,7 +188,7 @@ export class ContentService {
           field.id,
         );
 
-        requestedContent[field.physical_name] = relatedContent || [];
+        requestedContent[field.physical_name] = relatedContent;
       }
     }
 

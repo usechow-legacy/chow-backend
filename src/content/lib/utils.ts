@@ -73,14 +73,8 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, conten
   query.join('models', 'relation_definitions.model', 'models.id');
   // Join to get relations table
   query.join('relations', 'relation_definitions.id', 'relations.relation_definition_id');
-  // Join to get the label field
-  query.join('model_fields', 'relation_definitions.relation_label_field_id', 'model_fields.id');
   query
-    .select(
-      'models.physical_name as target_model',
-      'model_fields.physical_name as label_field',
-      'relations.id_2 as content_id',
-    )
+    .select('models.physical_name as target_model', 'relations.id_2 as content_id')
     .where('relation_definitions.field_id', field)
     .where('relations.id_1', contentId);
 
@@ -88,8 +82,15 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, conten
 };
 
 export const getRelatedContent = async (knex: Knex, project: string, contentId: number, field: number) => {
+  const labelQuery = knex.withSchema(project);
+  labelQuery.from('relation_definitions');
+  labelQuery.join('model_fields', 'relation_definitions.relation_label_field_id', 'model_fields.id');
+  labelQuery.select('model_fields.physical_name as label').where('relation_definitions.field_id', field);
+
+  const [labelFieldName] = await labelQuery;
+
   const relations = await getRelatedContentQuery(knex, project, contentId, field);
-  if (relations.length === 0) return undefined;
+  if (relations.length === 0) return { label: labelFieldName.label, values: [] };
 
   const query = knex.withSchema(project);
   query.from(`m_${relations[0].target_model}`);
@@ -99,5 +100,5 @@ export const getRelatedContent = async (knex: Knex, project: string, contentId: 
     relations.map((relation) => relation.content_id),
   );
 
-  return { label: relations[0].label_field, values: await query };
+  return { label: labelFieldName.label, values: await query };
 };
