@@ -65,7 +65,7 @@ export const buildQuery = ({
   return query;
 };
 
-export const getRelatedContentQuery = async (knex: Knex, project: string, field: number) => {
+export const getRelatedContentQuery = async (knex: Knex, project: string, contentId: number, field: number) => {
   const query = knex.withSchema(project);
 
   query.from('relation_definitions');
@@ -81,13 +81,14 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, field:
       'model_fields.physical_name as label_field',
       'relations.id_2 as content_id',
     )
-    .where('relation_definitions.field_id', field);
+    .where('relation_definitions.field_id', field)
+    .where('relations.id_1', contentId);
 
   return query;
 };
 
-export const getRelatedContent = async (knex: Knex, project: string, field: number) => {
-  const relations = await getRelatedContentQuery(knex, project, field);
+export const getRelatedContent = async (knex: Knex, project: string, contentId: number, field: number) => {
+  const relations = await getRelatedContentQuery(knex, project, contentId, field);
   if (relations.length === 0) return undefined;
 
   const query = knex.withSchema(project);

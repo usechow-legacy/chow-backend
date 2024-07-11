@@ -84,6 +84,7 @@ export class ContentService {
           const relatedContent = await getRelatedContent(
             this.databaseService.connection,
             project.physical_name,
+            contentRow.id,
             field.id,
           );
           if (!relatedContent) continue;
@@ -184,6 +185,7 @@ export class ContentService {
         const relatedContent = await getRelatedContent(
           this.databaseService.connection,
           project.physical_name,
+          requestedContent.id,
           field.id,
         );
         if (!relatedContent) continue;
