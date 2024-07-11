@@ -89,7 +89,6 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, conten
 
 export const getRelatedContent = async (knex: Knex, project: string, contentId: number, field: number) => {
   const relations = await getRelatedContentQuery(knex, project, contentId, field);
-  console.log(relations);
   if (relations.length === 0) return undefined;
 
   const query = knex.withSchema(project);
