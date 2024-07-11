@@ -549,6 +549,8 @@ export class ContentService {
 
         await Promise.all(
           Object.keys(relationsToAdd).map(async (key) => {
+            const currentField = modelFields.find((field) => field.physicalName === key);
+
             const foundRelations = await trx
               .withSchema(project.physical_name)
               .from(constants.database.tables.tenant.relations)
@@ -559,7 +561,7 @@ export class ContentService {
                 'relation_definitions.id',
               )
               .where('relations.id_1', contentId)
-              .where('relation_definitions.field_id', relationsToAdd[key][0].field.id);
+              .where('relation_definitions.field_id', currentField.id);
 
             await trx
               .withSchema(project.physical_name)
@@ -578,35 +580,43 @@ export class ContentService {
               }),
             );
 
-            await trx
-              .withSchema(project.physical_name)
-              .into(constants.database.tables.tenant.relations)
-              .insert(rowsToAdd);
+            let populatedValues = [];
 
-            const [modelName] = await trx
-              .withSchema(project.physical_name)
-              .from(constants.database.tables.tenant.relations)
-              .select('physical_name')
-              .leftJoin(
-                constants.database.tables.tenant.relation_definitions,
-                'relations.relation_definition_id',
-                'relation_definitions.id',
-              )
-              .leftJoin(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
-              .where('relations.id_1', contentId);
+            if (rowsToAdd.length > 0) {
+              await trx
+                .withSchema(project.physical_name)
+                .into(constants.database.tables.tenant.relations)
+                .insert(rowsToAdd);
 
-            const populatedValues = await trx
-              .withSchema(project.physical_name)
-              .from(`m_${modelName.physical_name}`)
-              .leftJoin(constants.database.tables.tenant.relations, 'relations.id_2', `m_${modelName.physical_name}.id`)
-              .leftJoin(
-                constants.database.tables.tenant.relation_definitions,
-                'relations.relation_definition_id',
-                'relation_definitions.id',
-              )
-              .select(`m_${modelName.physical_name}.*`)
-              .where('relations.id_1', contentId)
-              .where('relation_definitions.field_id', relationsToAdd[key][0].field.id);
+              const [modelName] = await trx
+                .withSchema(project.physical_name)
+                .from(constants.database.tables.tenant.relations)
+                .select('physical_name')
+                .leftJoin(
+                  constants.database.tables.tenant.relation_definitions,
+                  'relations.relation_definition_id',
+                  'relation_definitions.id',
+                )
+                .leftJoin(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
+                .where('relations.id_1', contentId);
+
+              populatedValues = await trx
+                .withSchema(project.physical_name)
+                .from(`m_${modelName.physical_name}`)
+                .leftJoin(
+                  constants.database.tables.tenant.relations,
+                  'relations.id_2',
+                  `m_${modelName.physical_name}.id`,
+                )
+                .leftJoin(
+                  constants.database.tables.tenant.relation_definitions,
+                  'relations.relation_definition_id',
+                  'relation_definitions.id',
+                )
+                .select(`m_${modelName.physical_name}.*`)
+                .where('relations.id_1', contentId)
+                .where('relation_definitions.field_id', currentField.id);
+            }
 
             updatedContent[key] = populatedValues;
           }),
