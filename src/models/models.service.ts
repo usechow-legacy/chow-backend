@@ -37,7 +37,7 @@ export class ModelsService {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
-      .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
+      .select('*')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) {
@@ -46,17 +46,7 @@ export class ModelsService {
 
     const fields = await connection
       .withSchema(project.physical_name)
-      .select(
-        'id',
-        'logical_name',
-        'physical_name',
-        'description',
-        'type',
-        'required',
-        'placeholder',
-        'model_id',
-        'multiple_values',
-      )
+      .select('*')
       .from(constants.database.tables.tenant.model_fields)
       .where({ model_id: model.id });
 
@@ -64,28 +54,14 @@ export class ModelsService {
       const field = fields[i];
 
       if (field.type === FieldTypeEnum.RELATION) {
-        const [relation_field] = await connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.relation_definitions)
-          .join(
-            constants.database.tables.tenant.model_fields,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .select(
-            'model_fields.*',
-            'relation_definitions.relation_label_field_id',
-            'relation_definitions.model',
-            'relation_definitions.relation_type',
-          )
-          .where({ field_id: field.id });
+        const relation = await this.getRelation(project.physical_name, field.physical_name);
 
         fields[i].relation = {
-          id: relation_field.id,
-          physical_name: relation_field.physical_name,
-          relation_label_field_id: relation_field.relation_label_field_id,
-          relation_model_id: relation_field.model,
-          relation_type: relation_field.relation_type,
+          id: relation.id,
+          physical_name: relation.fieldPhysicalName,
+          relation_label_field_id: relation.displayFieldPhysicalName,
+          relation_model_id: relation.destinationModelPhysicalName,
+          relation_type: relation.type,
         };
       }
     }
@@ -237,57 +213,6 @@ export class ModelsService {
       throw new InternalServerErrorException(error);
     }
   }
-
-  async findAllFieldsByModelId(project: Project, modelId: number) {
-    const fields = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.model_fields)
-      .select(
-        'id',
-        'logical_name',
-        'physical_name',
-        'description',
-        'type',
-        'required',
-        'placeholder',
-        'model_id',
-        'multiple_values',
-      )
-      .where({ model_id: modelId });
-
-    for (let i = 0; i < fields.length; i++) {
-      const field = fields[i];
-
-      if (field.type === FieldTypeEnum.RELATION) {
-        const [relation_field] = await this.databaseService.connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.relation_definitions)
-          .join(
-            constants.database.tables.tenant.model_fields,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .select(
-            'model_fields.*',
-            'relation_definitions.relation_label_field_id',
-            'relation_definitions.model',
-            'relation_definitions.relation_type',
-          )
-          .where({ field_id: field.id });
-
-        fields[i].relation = {
-          id: relation_field.id,
-          physical_name: relation_field.physical_name,
-          relation_label_field_id: relation_field.relation_label_field_id,
-          relation_model_id: relation_field.model,
-          relation_type: relation_field.relation_type,
-        };
-      }
-    }
-
-    return fields;
-  }
-
   async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {
     const [model] = await connection.withSchema(project.physical_name).from('models').where({
       id: createFieldDto.model_id,
@@ -298,6 +223,8 @@ export class ModelsService {
     }
 
     const fieldType = getFieldTypeById(+createFieldDto.type_id);
+
+    let target_model;
 
     // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
     if (fieldType.id === FieldTypeEnum.RELATION) {
@@ -326,7 +253,7 @@ export class ModelsService {
         ]);
       }
 
-      const [target_model] = await connection
+      [target_model] = await connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.models)
         .where({
@@ -408,16 +335,36 @@ export class ModelsService {
         );
 
         if (fieldType.id === FieldTypeEnum.RELATION) {
+          await trx.schema
+            .withSchema(project.physical_name)
+            .createTable(
+              `r_${model.physical_name}_${target_model.physical_name}_${createdField.physical_name}`,
+              (table) => {
+                table.increments('id');
+                table.integer(model.physical_name).unsigned().notNullable();
+                table
+                  .foreign(model.physical_name)
+                  .references('id')
+                  .inTable(`${project.physical_name}.m_${model.physical_name}`);
+                table.integer(target_model.physical_name).unsigned().notNullable();
+                table
+                  .foreign(target_model.physical_name)
+                  .references('id')
+                  .inTable(`${project.physical_name}.m_${target_model.physical_name}`);
+                table.timestamps(false, true);
+              },
+            );
+
           await trx
             .withSchema(project.physical_name)
-            .into(constants.database.tables.tenant.relation_definitions)
+            .into('relations')
             .insert({
-              source: createFieldDto.model_id,
-              model: createFieldDto.relation_model_id,
-              field_id: createdField.id,
-              relation_type: createFieldDto.relation_type,
-              relation_for: 'model',
-              relation_label_field_id: createFieldDto.relation_label_field_id,
+              source_model: model.physical_name,
+              destination_model: target_model.physical_name,
+              type: createFieldDto.relation_type,
+              field: createdField.physical_name,
+              relation_table: `r_${model.physical_name}_${target_model.physical_name}_${createdField.physical_name}`,
+              display_field: createFieldDto.display_field,
             });
         }
       });
@@ -497,20 +444,6 @@ export class ModelsService {
     try {
       let deletedField;
       await connection.transaction(async (trx) => {
-        console.log({
-          SQL: trx
-            .withSchema(project.physical_name)
-            .from(constants.database.tables.tenant.model_fields)
-            .select('model_fields.*', 'relation_definitions.id AS has_rel')
-            .leftJoin(
-              constants.database.tables.tenant.relation_definitions,
-              'relation_definitions.relation_label_field_id',
-              'model_fields.id',
-            )
-            .where({ physical_name: fieldPhysicalName })
-            .toSQL(),
-        });
-
         const [modelFieldData] = await trx
           .withSchema(project.physical_name)
           .from(constants.database.tables.tenant.model_fields)
@@ -551,5 +484,30 @@ export class ModelsService {
 
       throw new InternalServerErrorException(error);
     }
+  }
+
+  async getRelation(
+    projectPhysicalName: string,
+    fieldPhysicalName: string,
+  ): Promise<{
+    id: number;
+    fieldPhysicalName: string;
+    displayFieldPhysicalName: string;
+    destinationModelPhysicalName: string;
+    type: string;
+  }> {
+    const [relation] = await this.databaseService.connection
+      .withSchema(projectPhysicalName)
+      .from('relations')
+      .select('*')
+      .where({ field: fieldPhysicalName });
+
+    return {
+      id: relation.id,
+      fieldPhysicalName: relation.field,
+      displayFieldPhysicalName: relation.display_field,
+      destinationModelPhysicalName: relation.destination_model,
+      type: relation.type,
+    };
   }
 }

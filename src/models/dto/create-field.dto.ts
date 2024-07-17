@@ -25,6 +25,10 @@ export class CreateFieldDto {
   @IsNumber()
   relation_label_field_id?: number;
 
+  @IsOptional()
+  @Length(1)
+  display_field?: string;
+
   @IsNumber()
   model_id: number;
 
