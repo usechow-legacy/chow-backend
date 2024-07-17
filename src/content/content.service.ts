@@ -195,13 +195,13 @@ export class ContentService {
     return requestedContent;
   }
 
-  async create(connection: Knex, project: Project, modelId: number, createContentDto: CreateContentDto) {
+  async create(connection: Knex, project: Project, modelPhysicalName: string, createContentDto: CreateContentDto) {
     // Check if model exists
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .where({
-        id: modelId,
+        physical_name: modelPhysicalName,
       });
 
     if (!model) {
@@ -211,7 +211,7 @@ export class ContentService {
     // Get all fields of this model
     const modelFields = (
       await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.model_fields).where({
-        model_id: modelId,
+        model_id: model.id,
       })
     ).map((field) => ModelField.fromJson(field));
 
@@ -377,11 +377,11 @@ export class ContentService {
   async update(
     connection: Knex,
     project: Project,
-    modelId: number,
+    modelPhysicalName: string,
     contentId: number,
     updateContentDto: UpdateContentDto,
   ) {
-    if (!modelId) throw new BadRequestException(['model id must be present in the header']);
+    if (!modelPhysicalName) throw new BadRequestException(['model name must be present in the url']);
 
     if (!contentId) throw new BadRequestException(['content id must be present in url']);
 
@@ -393,7 +393,7 @@ export class ContentService {
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .where({
-        id: modelId,
+        physical_name: modelPhysicalName,
       });
 
     if (!model) throw new NotFoundException(['model not found']);
@@ -407,7 +407,7 @@ export class ContentService {
 
     const modelFields = (
       await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.model_fields).where({
-        model_id: modelId,
+        model_id: model.id,
       })
     ).map((field) => ModelField.fromJson(field));
 
@@ -651,14 +651,14 @@ export class ContentService {
     }
   }
 
-  async remove(connection: Knex, project: Project, modelId: number, contentId: number) {
-    if (!modelId) throw new BadRequestException(['model id must be present in the header']);
+  async remove(connection: Knex, project: Project, modelPhysicalName: string, contentId: number) {
+    if (!modelPhysicalName) throw new BadRequestException(['model name must be present in the url']);
 
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .where({
-        id: modelId,
+        physical_name: modelPhysicalName,
       });
 
     if (!model) throw new NotFoundException(['model not found']);
