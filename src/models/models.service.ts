@@ -1,26 +1,28 @@
 import {
+  BadRequestException,
   ConflictException,
-  NotFoundException,
   Injectable,
   InternalServerErrorException,
-  BadRequestException,
-  Logger,
+  NotFoundException,
 } from '@nestjs/common';
+import { Knex } from 'knex';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
+import { DatabaseService } from 'src/database/database.service';
+import { Project } from 'src/projects/entities';
 import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
-import { Knex } from 'knex';
-import { Project } from 'src/projects/entities';
-import { DatabaseService } from 'src/database/database.service';
 
 @Injectable()
 export class ModelsService {
-  private readonly logger = new Logger(ModelsService.name);
-
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    @InjectPinoLogger(ModelsService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   findFieldTypes(): FieldType[] {
     return fieldTypes;
@@ -213,6 +215,7 @@ export class ModelsService {
       throw new InternalServerErrorException(error);
     }
   }
+
   async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {
     const [model] = await connection.withSchema(project.physical_name).from('models').where({
       id: createFieldDto.model_id,
@@ -432,56 +435,89 @@ export class ModelsService {
     }
   }
 
-  async removeField(connection: Knex, project: Project, modelPhysicalName: string, fieldPhysicalName: string) {
-    const [model] = await connection
+  /**
+   * Removes a field from a specific model in a project.
+   *
+   * @param project - The project where the model and field exist.
+   * @param modelPhysicalName - The physical name of the model.
+   * @param fieldPhysicalName - The physical name of the field.
+   *
+   * @throws NotFoundException - If the model or field is not found.
+   * @throws InternalServerErrorException - If an error occurs during the database transaction.
+   */
+  async removeField(project: Project, modelPhysicalName: string, fieldPhysicalName: string) {
+    this.logger.info({
+      message: 'models.service, removeField',
+      data: { project, modelPhysicalName, fieldPhysicalName },
+    });
+
+    // Check if model exists
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
+    this.logger.info({
+      context: 'models.service, removeField',
+      message: 'Found model',
+      data: { model },
+    });
+
     if (!model) throw new NotFoundException(['Model not found']);
 
     try {
-      let deletedField;
-      await connection.transaction(async (trx) => {
-        const [modelFieldData] = await trx
+      await this.databaseService.connection.transaction(async (trx) => {
+        // Remove relation if exists
+        const [deletedRelation] = await trx
           .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.model_fields)
-          .select('model_fields.*', 'relation_definitions.id AS has_rel')
-          .leftJoin(
-            constants.database.tables.tenant.relation_definitions,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .where({ physical_name: fieldPhysicalName });
+          .from('relations')
+          .del()
+          .where({ field: fieldPhysicalName })
+          .returning('*');
 
-        if (!modelFieldData) throw new NotFoundException(['Field not found']);
+        this.logger.info({
+          context: 'models.service, removeField',
+          message: 'Found relation',
+          data: { deletedRelation },
+        });
 
-        if (modelFieldData.has_rel) throw new ConflictException(['Field is used as label field in existing relations']);
+        if (!deletedRelation) {
+          throw new NotFoundException(['Relation not found']);
+        }
 
-        const [deletedModelField] = await trx
+        // Drop relation table if exists
+        await trx.schema.withSchema(project.physical_name).dropTable(deletedRelation.relation_table);
+        // Remove field
+        await trx
           .withSchema(project.physical_name)
           .from(constants.database.tables.tenant.model_fields)
           .where({ model_id: model.id, physical_name: fieldPhysicalName })
           .del()
           .returning('*');
-
-        const deletedRelDefs = await removeFieldsRelations(trx, project.physical_name, [deletedModelField.id]);
-
-        deletedField = {
-          ...deletedModelField,
-          relation_definitions: deletedRelDefs,
-        };
-
+        // Drop field column in model table
         await trx.schema.withSchema(project.physical_name).alterTable(`m_${model.physical_name}`, (table) => {
           table.dropColumn(fieldPhysicalName);
         });
       });
 
-      return deletedField;
+      this.logger.info({
+        context: 'models.service, removeField',
+        message: 'Field removed successfully',
+      });
+
+      return;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
 
+      this.logger.error({
+        context: 'models.service, removeField',
+        message: 'Error removing field',
+        data: {
+          error: error.message,
+          stack: error.stack,
+        },
+      });
       throw new InternalServerErrorException(error);
     }
   }

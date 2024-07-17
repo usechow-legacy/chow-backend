@@ -1,13 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
-import { ModelsService } from './models.service';
-import { Model } from './entities';
-import { CreateFieldDto, CreateModelDto, UpdateFieldDto, UpdateModelDto } from './dto';
-import { Action } from '../ability/ability.factory';
-import { CheckAbilities } from '../ability/abilities.decorator';
-import { Project } from '../projects/entities/project.entity';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
+import { CheckAbilities } from '../ability/abilities.decorator';
+import { Action } from '../ability/ability.factory';
+import { Project } from '../projects/entities/project.entity';
+import { CreateFieldDto, CreateModelDto, UpdateFieldDto, UpdateModelDto } from './dto';
+import { Model } from './entities';
+import { ModelsService } from './models.service';
 
 @Controller('models')
 export class ModelsController {
@@ -88,13 +88,14 @@ export class ModelsController {
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
-    return this.modelService.removeField(connection, project, modelPhysicalName, fieldPhysicalName);
+    return this.modelService.removeField(project, modelPhysicalName, fieldPhysicalName);
   }
 }
