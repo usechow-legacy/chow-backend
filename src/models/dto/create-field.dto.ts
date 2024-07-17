@@ -14,16 +14,12 @@ export class CreateFieldDto {
   type_id: number;
 
   @IsOptional()
-  @IsNumber()
-  relation_model_id?: number;
+  @Length(1)
+  destination_model?: string;
 
   @IsOptional()
   @Length(3, 3)
   relation_type?: string;
-
-  @IsOptional()
-  @IsNumber()
-  relation_label_field_id?: number;
 
   @IsOptional()
   @Length(1)
@@ -44,5 +40,5 @@ export class CreateFieldDto {
   placeholder?: string;
 
   @IsOptional()
-  default_value?: any;
+  default_value?: unknown;
 }

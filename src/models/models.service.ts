@@ -216,11 +216,24 @@ export class ModelsService {
     }
   }
 
-  async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {
-    const [model] = await connection.withSchema(project.physical_name).from('models').where({
+  /**
+   * Creates a new field in a specific model in a project.
+   *
+   * @param project - The project where the model exists.
+   * @param createFieldDto - The data for creating the new field.
+   *
+   * @throws NotFoundException - If the model is not found.
+   * @throws ConflictException - If the physical name provided already exists for the field in the model.
+   * @throws BadRequestException - If the provided data is not valid for the field type.
+   * @throws InternalServerErrorException - If an error occurs during the database transaction.
+   *
+   * @returns The newly created field.
+   */
+  async createField(project: Project, createFieldDto: CreateFieldDto) {
+    // Get the model for the provided model_id.
+    const [model] = await this.databaseService.connection.withSchema(project.physical_name).from('models').where({
       id: createFieldDto.model_id,
     });
-
     if (!model) {
       throw new NotFoundException(['model not found']);
     }
@@ -229,58 +242,55 @@ export class ModelsService {
 
     let target_model;
 
-    // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
+    // Validations for relation fields.
     if (fieldType.id === FieldTypeEnum.RELATION) {
       if (createFieldDto.default_value !== undefined) {
         throw new BadRequestException(['default could not be set in relation type field']);
       }
-
-      if (!createFieldDto.relation_model_id) {
-        throw new BadRequestException(['relation_model_id must be a number conforming to the specified constraints']);
+      if (!createFieldDto.destination_model) {
+        throw new BadRequestException(['destination_model must be a valid model name']);
       }
 
       if (
-        !createFieldDto.relation_type ||
-        (!createFieldDto.relation_type.toLowerCase().includes('1x1') &&
-          !createFieldDto.relation_type.toLowerCase().includes('1xn') &&
-          !createFieldDto.relation_type.toLowerCase().includes('nxn'))
+        !createFieldDto.relation_type &&
+        createFieldDto.relation_type.toLowerCase() !== '1x1' &&
+        createFieldDto.relation_type.toLowerCase() !== '1xN' &&
+        createFieldDto.relation_type.toLowerCase() !== 'NxN'
       ) {
         throw new BadRequestException(['relation_type must be "1x1", "1xN" or "NxN"']);
       }
       createFieldDto.relation_type =
         createFieldDto.relation_type[0].toUpperCase() + 'x' + createFieldDto.relation_type[2].toUpperCase();
 
-      if (!createFieldDto.relation_label_field_id) {
-        throw new BadRequestException([
-          'relation_label_field_id must be a number conforming to the specified constraints',
-        ]);
+      if (!createFieldDto.display_field) {
+        throw new BadRequestException(['display_field must be a valid field name']);
       }
 
-      [target_model] = await connection
+      [target_model] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.models)
         .where({
-          id: createFieldDto.relation_model_id,
+          physical_name: createFieldDto.destination_model,
         });
 
       if (!target_model) {
-        throw new NotFoundException(['relation model not found']);
+        throw new NotFoundException(['destination model not found']);
       }
 
-      const [labelMf] = await connection
+      const [displayField] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.model_fields)
         .where({
-          id: +createFieldDto.relation_label_field_id,
+          physical_name: createFieldDto.display_field,
         });
 
-      if (!labelMf) throw new NotFoundException(['relation_label_field_id provided is invalid']);
+      if (!displayField) throw new NotFoundException(['display_field provided is invalid']);
 
-      if (labelMf.model_id != createFieldDto.relation_model_id)
-        throw new BadRequestException(['relation_label_field_id must belong to the relation target model']);
+      if (displayField.model_id !== target_model.id)
+        throw new BadRequestException(['display_field must belong to the relation target model']);
 
-      if (labelMf.type != 0 && labelMf.type != 2)
-        throw new BadRequestException(['relation_label_field_id field-type can only be "Testo" or "Email"']);
+      if (displayField.type !== FieldTypeEnum.TEXT && displayField.type !== FieldTypeEnum.EMAIL)
+        throw new BadRequestException(['display field-type can only be TEXT or EMAIL']);
     }
 
     const modelFieldRecord = {
@@ -300,7 +310,7 @@ export class ModelsService {
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await connection
+    const [alreadyExistFieldPhysicalName] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from('model_fields')
       .select('*')
@@ -324,7 +334,7 @@ export class ModelsService {
     try {
       let createdField;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         [createdField] = await trx
           .withSchema(project.physical_name)
           .into(constants.database.tables.tenant.model_fields)
@@ -375,9 +385,9 @@ export class ModelsService {
       if (createFieldDto.type_id === FieldTypeEnum.RELATION)
         return {
           ...createdField,
-          relation_model_id: createFieldDto.relation_model_id,
+          destination_model: createFieldDto.destination_model,
           relation_type: createFieldDto.relation_type,
-          relation_label_field_id: createFieldDto.relation_label_field_id,
+          display_field: createFieldDto.display_field,
         };
 
       return createdField;

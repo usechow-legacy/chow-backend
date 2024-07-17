@@ -50,8 +50,8 @@ export class ModelsController {
   @Post('fields')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Body() dto: CreateFieldDto) {
-    return this.modelService.createField(connection, project, dto);
+  createField(@ConnectionDecorator() { project }: ConnectionDecoratorType, @Body() dto: CreateFieldDto) {
+    return this.modelService.createField(project, dto);
   }
 
   @Patch(':physicalName')
