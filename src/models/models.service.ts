@@ -28,15 +28,15 @@ export class ModelsService {
     return fieldTypes;
   }
 
-  async findAll(connection: Knex, project: Project) {
+  async findAll(project: Project) {
     return this.databaseService.connection
       .withSchema(project.physical_name)
       .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
       .from(constants.database.tables.tenant.models);
   }
 
-  async findOne(connection: Knex, project: Project, modelPhysicalName: string) {
-    const [model] = await connection
+  async findOne(project: Project, modelPhysicalName: string) {
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('*')
@@ -46,7 +46,7 @@ export class ModelsService {
       throw new NotFoundException(['Model Not Found']);
     }
 
-    const fields = await connection
+    const fields = await this.databaseService.connection
       .withSchema(project.physical_name)
       .select('*')
       .from(constants.database.tables.tenant.model_fields)
@@ -61,9 +61,9 @@ export class ModelsService {
         fields[i].relation = {
           id: relation.id,
           physical_name: relation.fieldPhysicalName,
-          relation_label_field_id: relation.displayFieldPhysicalName,
-          relation_model_id: relation.destinationModelPhysicalName,
+          display_field: relation.displayFieldPhysicalName,
           relation_type: relation.type,
+          destination_model: relation.destinationModelPhysicalName,
         };
       }
     }

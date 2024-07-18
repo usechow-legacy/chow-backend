@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
-  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -22,6 +21,9 @@ import { DatabaseService } from 'src/database/database.service';
 import { ModelsService } from 'src/models/models.service';
 import { buildQuery, getRelatedContent } from './lib/utils';
 import { isArray, pickBy } from 'lodash';
+import { validateInput } from './lib/content';
+import ModelEntity, { ModelRaw } from './lib/entities/model.entity';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -30,39 +32,48 @@ type DataToAddType = {
 
 @Injectable()
 export class ContentService {
-  private readonly logger = new Logger(ContentService.name);
-
   constructor(
     private databaseService: DatabaseService,
     private modelsService: ModelsService,
     private mediaService: MediaService,
     private configService: ConfigService,
+    @InjectPinoLogger(ContentService.name)
+    private readonly logger: PinoLogger,
   ) {}
 
   async findAllByRelationId(
     project: Project,
-    modelFieldId: number,
+    fieldPhysicalName: string,
     pagination: Pagination,
     sorts: Sorts,
     filters: Filters,
   ) {
     const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.relation_definitions)
-      .select('models.physical_name')
+      .from('relations')
+      .join('models', 'relations.destination_model', 'models.physical_name')
+      .select('models.*')
       .where({
-        field_id: modelFieldId,
-      })
-      .join(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id');
+        field: fieldPhysicalName,
+      });
 
-    if (!model) throw new NotFoundException(['model-field id provided not found in relations']);
+    // const [model] = await this.databaseService.connection
+    //   .withSchema(project.physical_name)
+    //   .from(constants.database.tables.tenant.relation_definitions)
+    //   .select('models.physical_name')
+    //   .where({
+    //     field_id: modelFieldId,
+    //   })
+    //   .join(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id');
+
+    if (!model) throw new NotFoundException(['fieldPhysicalName provided not found in relations']);
 
     return this.findAll(project, model.physical_name, pagination, sorts, filters);
   }
 
   async findAll(project: Project, modelPhysicalName: string, pagination: Pagination, sorts: Sorts, filters: Filters) {
     if (!modelPhysicalName) throw new BadRequestException(['model must be present in the header']);
-    const model = await this.modelsService.findOne(this.databaseService.connection, project, modelPhysicalName);
+    const model = await this.modelsService.findOne(project, modelPhysicalName);
 
     let content = await buildQuery({
       knex: this.databaseService.connection,
@@ -81,14 +92,17 @@ export class ContentService {
     for (const field of model.fields) {
       if (field.type === FieldTypeEnum.RELATION) {
         for (const contentRow of content) {
-          const relatedContent = await getRelatedContent(
-            this.databaseService.connection,
-            project.physical_name,
-            contentRow.id,
-            field.id,
-          );
-
-          contentRow[field.physical_name] = relatedContent;
+          // const result = await this.databaseService.connection
+          //   .withSchema(project.physical_name)
+          //   .from('relations')
+          //   .where({ field: field.physical_name });
+          // const relatedContent = await getRelatedContent(
+          //   this.databaseService.connection,
+          //   project.physical_name,
+          //   contentRow.id,
+          //   field.id,
+          // );
+          // contentRow[field.physical_name] = result;
         }
       }
     }
@@ -153,7 +167,7 @@ export class ContentService {
 
   async findOne(project: Project, modelPhysicalName: string, contentId: number) {
     if (!modelPhysicalName) throw new BadRequestException(['model id must be present in the header']);
-    const model = await this.modelsService.findOne(this.databaseService.connection, project, modelPhysicalName);
+    const model = await this.modelsService.findOne(project, modelPhysicalName);
 
     const [requestedContent] = await this.databaseService.connection
       .withSchema(project.physical_name)
@@ -195,183 +209,101 @@ export class ContentService {
     return requestedContent;
   }
 
-  async create(connection: Knex, project: Project, modelPhysicalName: string, createContentDto: CreateContentDto) {
-    // Check if model exists
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .where({
-        physical_name: modelPhysicalName,
-      });
+  /**
+   * Creates a new piece of content for a given model.
+   *
+   * @param project - The project for which the content is being created.
+   * @param modelPhysicalName - The physical name of the model for which the content is being created.
+   * @param createContentDto - The data for the new content.
+   *
+   * @returns The newly created content, including any related content.
+   *
+   * @throws BadRequestException - If the model name is not provided or if the content data is invalid.
+   * @throws NotFoundException - If the model is not found.
+   * @throws InternalServerErrorException - If there is an error during the creation of the content.
+   */
+  async create(project: Project, modelPhysicalName: string, createContentDto: CreateContentDto) {
+    this.logger.info({
+      context: 'content.service, create',
+      message: `Creating content for model: ${modelPhysicalName}`,
+      data: { project, modelPhysicalName, createContentDto },
+    });
 
-    if (!model) {
-      throw new NotFoundException(['model not found']);
-    }
+    // Get model
+    const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
+    this.logger.info({
+      context: 'content.service, create',
+      message: 'Found model',
+      data: { model },
+    });
 
-    // Get all fields of this model
-    const modelFields = (
-      await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.model_fields).where({
-        model_id: model.id,
-      })
-    ).map((field) => ModelField.fromJson(field));
-
-    const dataToAdd: DataToAddType = {};
-    await Promise.all(
-      modelFields.map(async (field) => {
-        // checks if the field is required and if it's not present in the dto
-        if (!(field.physicalName in createContentDto)) {
-          if (field.required) {
-            throw new BadRequestException([`${field.physicalName} is a required field`]);
-          }
-        }
-
-        const contentData = createContentDto[field.physicalName];
-        validateContentDtoField(field, contentData);
-
-        // Do the elaboration based on the field type
-        switch (field.typeId) {
-          case FieldTypeEnum.TEXT:
-          case FieldTypeEnum.FORMATTED_TEXT:
-          case FieldTypeEnum.EMAIL:
-          case FieldTypeEnum.NUMBER:
-          case FieldTypeEnum.DECIMAL_NUMBER:
-          case FieldTypeEnum.DATE:
-          case FieldTypeEnum.BOOLEAN: {
-            dataToAdd[field.physicalName] = {
-              field,
-              physicalName: field.physicalName,
-              value: contentData,
-            };
-            break;
-          }
-
-          case FieldTypeEnum.MEDIA: {
-            await validateMediaFieldIds(connection.withSchema(project.physical_name), field, contentData);
-            dataToAdd[field.physicalName] = {
-              field,
-              physicalName: field.physicalName,
-              value: contentData,
-            };
-            break;
-          }
-
-          case FieldTypeEnum.HIDDEN_TEXT: {
-            try {
-              const hash = await bcrypt.hash(contentData, 12);
-              dataToAdd[field.physicalName] = {
-                field,
-                physicalName: field.physicalName,
-                value: hash,
-              };
-            } catch (error) {
-              this.logger.error(error);
-              throw new InternalServerErrorException('Error during text hashing');
-            }
-            break;
-          }
-
-          case FieldTypeEnum.RELATION: {
-            const [relation_definition] = await connection
-              .withSchema(project.physical_name)
-              .from<{
-                id: number;
-                field_id: number;
-              }>(constants.database.tables.tenant.relation_definitions)
-              .select('relation_definitions.*', 'models.physical_name as model_physical_name')
-              .join(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
-              .where({
-                field_id: field.id,
-              });
-
-            if (!isArray(contentData) || !contentData.every(Number.isInteger))
-              throw new BadRequestException(['relation field value must be an array of integers']);
-
-            if (relation_definition.relation_type !== 'NxN' && contentData.length != 1)
-              throw new UnprocessableEntityException(
-                'in 1xN and 1x1 relations fields, only array of length 1 are accepted',
-              );
-
-            const hasDuplicates = contentData.length !== new Set(contentData).size;
-
-            if (hasDuplicates)
-              throw new UnprocessableEntityException('relations fields array cannot contain duplicates');
-
-            dataToAdd[field.physicalName] = await Promise.all(
-              (contentData as Array<number>).map(async (value) => {
-                const [exists] = await connection
-                  .withSchema(project.physical_name)
-                  .from(`m_${relation_definition.model_physical_name}`)
-                  .where({ id: value });
-                if (exists) {
-                  return {
-                    field,
-                    physicalName: field.physicalName,
-                    value: {
-                      id: value,
-                      relation_definition_id: relation_definition.id,
-                      populated_model: exists,
-                    },
-                  };
-                } else {
-                  throw new NotFoundException([
-                    `Content reference not found! (models='${relation_definition.model_physical_name}', id='${value}')`,
-                  ]);
-                }
-              }),
-            );
-            break;
-          }
-
-          default: {
-            throw new BadRequestException([`${field.physicalName} field type not supported`]);
-          }
-        }
-      }),
+    // Validate and format data
+    const { fields, relations } = await validateInput(
+      ModelEntity.fromJson(model).fields,
+      createContentDto as Record<string, unknown>,
+      this.databaseService.connection,
+      project.physical_name,
+      this.logger,
     );
+    this.logger.info({
+      context: 'content.service, create',
+      message: 'Data validated and formatted',
+      data: { fields, relations },
+    });
 
-    try {
-      const value = await connection.transaction(async (trx) => {
-        const dateToAddWithoutRelations: DataToAddType = pickBy(dataToAdd, (value) => !isArray(value));
-        const relationsToAdd: DataToAddType = pickBy(dataToAdd, (value) => isArray(value));
+    // Add content row
+    const [addeditem] = await this.databaseService.connection
+      .withSchema(project.physical_name)
+      .into(`m_${model.physical_name}`)
+      .insert(fields)
+      .returning('*');
+    this.logger.info({
+      context: 'content.service, create',
+      message: 'Content added',
+      data: { addeditem },
+    });
 
-        const data = {};
-        Object.keys(dateToAddWithoutRelations).forEach((key) => (data[key] = dateToAddWithoutRelations[key].value));
+    // Add relations
+    const addedRelations: Record<string, { model: string; items: Array<number> }> = {};
+    for (const relation of relations) {
+      if (!Array.isArray(addedRelations[relation.field]?.items)) {
+        addedRelations[relation.field] = { model: relation.destination, items: [] };
+      }
 
-        const [insertedContent] = await trx
-          .withSchema(project.physical_name)
-          .into(`m_${model.physical_name}`)
-          .insert(data)
-          .returning('*');
+      const [currentAddedRelation] = await this.databaseService.connection
+        .withSchema(project.physical_name)
+        .into(relation.table)
+        .insert({ [relation.source]: addeditem.id, [relation.destination]: relation.value })
+        .returning(relation.destination);
 
-        await Promise.all(
-          Object.keys(relationsToAdd).map(async (key) => {
-            const rowsToAdd = relationsToAdd[key].map(
-              (relation: { value: { id: number; relation_definition_id: number } }) => ({
-                id_1: insertedContent.id,
-                id_2: relation.value.id,
-                relation_definition_id: relation.value.relation_definition_id,
-              }),
-            );
-
-            const savedRelationData = await trx
-              .withSchema(project.physical_name)
-              .into(constants.database.tables.tenant.relations)
-              .insert(rowsToAdd)
-              .returning('*');
-
-            insertedContent[key] = savedRelationData;
-          }),
-        );
-
-        return insertedContent;
-      });
-
-      return value;
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      this.logger.error(error);
-      throw new InternalServerErrorException();
+      addedRelations[relation.field].items = [
+        ...addedRelations[relation.field].items,
+        currentAddedRelation[relation.destination],
+      ];
     }
+    this.logger.info({
+      context: 'content.service, create',
+      message: 'Relations added',
+      data: { addedRelations },
+    });
+
+    // Get related content
+    const relatedValues = {};
+    for (const [key, value] of Object.entries(addedRelations)) {
+      const records = await this.databaseService.connection
+        .withSchema(project.physical_name)
+        .from(`m_${value.model}`)
+        .whereIn('id', value.items);
+
+      relatedValues[key] = records;
+    }
+    this.logger.info({
+      context: 'content.service, create',
+      message: 'Related content fetched',
+      data: { relatedValues },
+    });
+
+    return { ...addeditem, ...relatedValues };
   }
 
   async update(

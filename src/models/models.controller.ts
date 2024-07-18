@@ -23,9 +23,9 @@ export class ModelsController {
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(
     @ConnectionDecorator()
-    { connection, project }: ConnectionDecoratorType,
+    { project }: ConnectionDecoratorType,
   ) {
-    return this.modelService.findAll(connection, project);
+    return this.modelService.findAll(project);
   }
 
   @Get(':physicalName')
@@ -33,9 +33,9 @@ export class ModelsController {
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(
     @Param('physicalName') modelPhysicalName: string,
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
   ) {
-    return this.modelService.findOne(connection, project, modelPhysicalName);
+    return this.modelService.findOne(project, modelPhysicalName);
   }
 
   @Post()
