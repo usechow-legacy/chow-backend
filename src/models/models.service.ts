@@ -64,6 +64,7 @@ export class ModelsService {
           display_field: relation.displayFieldPhysicalName,
           relation_type: relation.type,
           destination_model: relation.destinationModelPhysicalName,
+          relation_table: relation.relationTable,
         };
       }
     }
@@ -541,6 +542,7 @@ export class ModelsService {
     displayFieldPhysicalName: string;
     destinationModelPhysicalName: string;
     type: string;
+    relationTable: string;
   }> {
     const [relation] = await this.databaseService.connection
       .withSchema(projectPhysicalName)
@@ -554,6 +556,7 @@ export class ModelsService {
       displayFieldPhysicalName: relation.display_field,
       destinationModelPhysicalName: relation.destination_model,
       type: relation.type,
+      relationTable: relation.relation_table,
     };
   }
 }

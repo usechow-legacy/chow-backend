@@ -1,3 +1,4 @@
+import { GetObjectCommand } from '@aws-sdk/client-s3';
 import {
   BadRequestException,
   Injectable,
@@ -5,25 +6,24 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import constants from 'src/constants';
-import { validateContentDtoField, validateMediaFieldIds } from './content.utils';
-import { CreateContentDto, UpdateContentDto } from './dto/index';
-import { MediaService } from 'src/media/media.service';
+import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { Knex } from 'knex';
-import { GetObjectCommand } from '@aws-sdk/client-s3';
-import { ConfigService } from '@nestjs/config';
+import { isArray, pickBy } from 'lodash';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import constants from 'src/constants';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import { ModelField, ModelFieldType } from 'src/models/entities';
-import { Project } from 'src/projects/entities';
 import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
 import { DatabaseService } from 'src/database/database.service';
+import { validateInput } from 'src/lib/content';
+import ModelEntity, { ModelRaw } from 'src/lib/entities/model.entity';
+import { MediaService } from 'src/media/media.service';
+import { ModelField, ModelFieldType } from 'src/models/entities';
 import { ModelsService } from 'src/models/models.service';
-import { buildQuery, getRelatedContent } from './lib/utils';
-import { isArray, pickBy } from 'lodash';
-import { validateInput } from './lib/content';
-import ModelEntity, { ModelRaw } from './lib/entities/model.entity';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Project } from 'src/projects/entities';
+import { validateContentDtoField, validateMediaFieldIds } from './content.utils';
+import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { buildQuery } from './lib/utils';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -57,15 +57,6 @@ export class ContentService {
         field: fieldPhysicalName,
       });
 
-    // const [model] = await this.databaseService.connection
-    //   .withSchema(project.physical_name)
-    //   .from(constants.database.tables.tenant.relation_definitions)
-    //   .select('models.physical_name')
-    //   .where({
-    //     field_id: modelFieldId,
-    //   })
-    //   .join(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id');
-
     if (!model) throw new NotFoundException(['fieldPhysicalName provided not found in relations']);
 
     return this.findAll(project, model.physical_name, pagination, sorts, filters);
@@ -92,17 +83,22 @@ export class ContentService {
     for (const field of model.fields) {
       if (field.type === FieldTypeEnum.RELATION) {
         for (const contentRow of content) {
-          // const result = await this.databaseService.connection
-          //   .withSchema(project.physical_name)
-          //   .from('relations')
-          //   .where({ field: field.physical_name });
-          // const relatedContent = await getRelatedContent(
-          //   this.databaseService.connection,
-          //   project.physical_name,
-          //   contentRow.id,
-          //   field.id,
-          // );
-          // contentRow[field.physical_name] = result;
+          const [relation] = await this.databaseService.connection
+            .withSchema(project.physical_name)
+            .from('relations')
+            .where({ field: field.physical_name });
+
+          const relatedContent = await this.databaseService.connection
+            .withSchema(project.physical_name)
+            .from(relation.relation_table)
+            .join(
+              `m_${relation.destination_model}`,
+              `m_${relation.destination_model}.id`,
+              `${relation.relation_table}.${relation.destination_model}`,
+            )
+            .where({ [`${relation.relation_table}.${modelPhysicalName}`]: contentRow.id })
+            .select(`m_${relation.destination_model}.*`);
+          contentRow[field.physical_name] = relatedContent;
         }
       }
     }
@@ -165,18 +161,56 @@ export class ContentService {
     }
   }
 
+  /**
+   * Retrieves a single piece of content for a given model and content id.
+   *
+   * @param project - The project for which the content is being retrieved.
+   * @param modelPhysicalName - The physical name of the model for which the content is being retrieved.
+   * @param contentId - The id of the content to be retrieved.
+   *
+   * @returns The requested content, including any related content.
+   *
+   * @throws BadRequestException - If the model name is not provided or if the content id is not provided.
+   * @throws NotFoundException - If the model is not found or if the content is not found.
+   */
   async findOne(project: Project, modelPhysicalName: string, contentId: number) {
+    this.logger.info({
+      context: 'content.service, findOne',
+      message: `Fetching a single item from: ${modelPhysicalName}`,
+      data: { project, modelPhysicalName, contentId },
+    });
+
+    // Get the model and throw an error if it's not found
     if (!modelPhysicalName) throw new BadRequestException(['model id must be present in the header']);
     const model = await this.modelsService.findOne(project, modelPhysicalName);
 
+    this.logger.info({
+      context: 'content.service, findOne',
+      message: `Found a single item: ${modelPhysicalName}`,
+      data: { model },
+    });
+
+    // Get the content and throw an error if it's not found
     const [requestedContent] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .where({
         id: contentId,
       });
+    if (!requestedContent) {
+      this.logger.info({
+        context: 'content.service, findOne',
+        message: `Content not found for: ${modelPhysicalName}`,
+        data: { contentId },
+      });
+      throw new NotFoundException(['content not found']);
+    }
 
-    if (!requestedContent) throw new NotFoundException(['content not found']);
+    this.logger.info({
+      context: 'content.service, findOne',
+      message: `Retrieved a single item: ${modelPhysicalName}`,
+      data: { requestedContent },
+    });
 
     for (const field of model.fields) {
       if (field.type === FieldTypeEnum.MEDIA) {
@@ -195,16 +229,27 @@ export class ContentService {
       }
 
       if (field.type === FieldTypeEnum.RELATION) {
-        const relatedContent = await getRelatedContent(
-          this.databaseService.connection,
-          project.physical_name,
-          requestedContent.id,
-          field.id,
-        );
+        // Get the related content
+        const relatedContent = await this.databaseService.connection
+          .withSchema(project.physical_name)
+          .from(field.relation.relation_table)
+          .select(`m_${field.relation.destination_model}.*`)
+          .join(
+            `m_${field.relation.destination_model}`,
+            `m_${field.relation.destination_model}.id`,
+            `${field.relation.relation_table}.${field.relation.destination_model}`,
+          )
+          .where({ [model.physical_name]: requestedContent.id });
 
         requestedContent[field.physical_name] = relatedContent;
       }
     }
+
+    this.logger.info({
+      context: 'content.service, findOne',
+      message: 'Finished fetching related content',
+      data: { requestedContent },
+    });
 
     return requestedContent;
   }

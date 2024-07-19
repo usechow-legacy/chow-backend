@@ -1,7 +1,7 @@
 /* eslint-disable no-case-declarations */
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import FieldEntity from './entities/field.entity';
+import FieldEntity from 'src/lib/entities/field.entity';
 import * as bcrypt from 'bcrypt';
 import * as EmailValidator from 'email-validator';
 import moment from 'moment';
