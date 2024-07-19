@@ -98,7 +98,7 @@ export class ContentService {
             )
             .where({ [`${relation.relation_table}.${modelPhysicalName}`]: contentRow.id })
             .select(`m_${relation.destination_model}.*`);
-          contentRow[field.physical_name] = relatedContent;
+          contentRow[field.physical_name] = { display_field: relation.display_field, values: relatedContent };
         }
       }
     }
