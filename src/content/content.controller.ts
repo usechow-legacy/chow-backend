@@ -14,14 +14,14 @@ import { CreateContentDto, UpdateContentDto } from './dto/index';
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
-  @Get('relation/:modelFieldId')
+  @Get('relation/:fieldPhysicalName')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   findAllByRelationId(
     @ConnectionDecorator() { project }: ConnectionDecoratorType,
-    @Param('modelFieldId') modelFieldId: number,
+    @Param('fieldPhysicalName') fieldPhysicalName: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAllByRelationId(project, +modelFieldId, pagination, sorts, filters);
+    return this.contentService.findAllByRelationId(project, fieldPhysicalName, pagination, sorts, filters);
   }
 
   @Get(':model')
@@ -47,7 +47,7 @@ export class ContentController {
   @Post(':model')
   @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
   create(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('model') model: string,
     @Body() createContentDto: CreateContentDto,
   ) {
@@ -55,7 +55,7 @@ export class ContentController {
       throw new BadRequestException(['model id must be present in the header']);
     }
 
-    return this.contentService.create(connection, project, model, createContentDto);
+    return this.contentService.create(project, model, createContentDto);
   }
 
   @Patch(':model/:contentId')

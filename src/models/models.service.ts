@@ -1,62 +1,54 @@
 import {
+  BadRequestException,
   ConflictException,
-  NotFoundException,
   Injectable,
   InternalServerErrorException,
-  BadRequestException,
-  Logger,
+  NotFoundException,
 } from '@nestjs/common';
+import { Knex } from 'knex';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
+import { DatabaseService } from 'src/database/database.service';
+import { Project } from 'src/projects/entities';
 import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
 import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
-import { Knex } from 'knex';
-import { Project } from 'src/projects/entities';
-import { DatabaseService } from 'src/database/database.service';
 
 @Injectable()
 export class ModelsService {
-  private readonly logger = new Logger(ModelsService.name);
-
-  constructor(private databaseService: DatabaseService) {}
+  constructor(
+    private databaseService: DatabaseService,
+    @InjectPinoLogger(ModelsService.name)
+    private readonly logger: PinoLogger,
+  ) {}
 
   findFieldTypes(): FieldType[] {
     return fieldTypes;
   }
 
-  async findAll(connection: Knex, project: Project) {
+  async findAll(project: Project) {
     return this.databaseService.connection
       .withSchema(project.physical_name)
       .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
       .from(constants.database.tables.tenant.models);
   }
 
-  async findOne(connection: Knex, project: Project, modelPhysicalName: string) {
-    const [model] = await connection
+  async findOne(project: Project, modelPhysicalName: string) {
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
-      .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
+      .select('*')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) {
       throw new NotFoundException(['Model Not Found']);
     }
 
-    const fields = await connection
+    const fields = await this.databaseService.connection
       .withSchema(project.physical_name)
-      .select(
-        'id',
-        'logical_name',
-        'physical_name',
-        'description',
-        'type',
-        'required',
-        'placeholder',
-        'model_id',
-        'multiple_values',
-      )
+      .select('*')
       .from(constants.database.tables.tenant.model_fields)
       .where({ model_id: model.id });
 
@@ -64,28 +56,15 @@ export class ModelsService {
       const field = fields[i];
 
       if (field.type === FieldTypeEnum.RELATION) {
-        const [relation_field] = await connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.relation_definitions)
-          .join(
-            constants.database.tables.tenant.model_fields,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .select(
-            'model_fields.*',
-            'relation_definitions.relation_label_field_id',
-            'relation_definitions.model',
-            'relation_definitions.relation_type',
-          )
-          .where({ field_id: field.id });
+        const relation = await this.getRelation(project.physical_name, field.physical_name);
 
         fields[i].relation = {
-          id: relation_field.id,
-          physical_name: relation_field.physical_name,
-          relation_label_field_id: relation_field.relation_label_field_id,
-          relation_model_id: relation_field.model,
-          relation_type: relation_field.relation_type,
+          id: relation.id,
+          physical_name: relation.fieldPhysicalName,
+          display_field: relation.displayFieldPhysicalName,
+          relation_type: relation.type,
+          destination_model: relation.destinationModelPhysicalName,
+          relation_table: relation.relationTable,
         };
       }
     }
@@ -238,119 +217,81 @@ export class ModelsService {
     }
   }
 
-  async findAllFieldsByModelId(project: Project, modelId: number) {
-    const fields = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.model_fields)
-      .select(
-        'id',
-        'logical_name',
-        'physical_name',
-        'description',
-        'type',
-        'required',
-        'placeholder',
-        'model_id',
-        'multiple_values',
-      )
-      .where({ model_id: modelId });
-
-    for (let i = 0; i < fields.length; i++) {
-      const field = fields[i];
-
-      if (field.type === FieldTypeEnum.RELATION) {
-        const [relation_field] = await this.databaseService.connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.relation_definitions)
-          .join(
-            constants.database.tables.tenant.model_fields,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .select(
-            'model_fields.*',
-            'relation_definitions.relation_label_field_id',
-            'relation_definitions.model',
-            'relation_definitions.relation_type',
-          )
-          .where({ field_id: field.id });
-
-        fields[i].relation = {
-          id: relation_field.id,
-          physical_name: relation_field.physical_name,
-          relation_label_field_id: relation_field.relation_label_field_id,
-          relation_model_id: relation_field.model,
-          relation_type: relation_field.relation_type,
-        };
-      }
-    }
-
-    return fields;
-  }
-
-  async createField(connection: Knex, project: Project, createFieldDto: CreateFieldDto) {
-    const [model] = await connection.withSchema(project.physical_name).from('models').where({
+  /**
+   * Creates a new field in a specific model in a project.
+   *
+   * @param project - The project where the model exists.
+   * @param createFieldDto - The data for creating the new field.
+   *
+   * @throws NotFoundException - If the model is not found.
+   * @throws ConflictException - If the physical name provided already exists for the field in the model.
+   * @throws BadRequestException - If the provided data is not valid for the field type.
+   * @throws InternalServerErrorException - If an error occurs during the database transaction.
+   *
+   * @returns The newly created field.
+   */
+  async createField(project: Project, createFieldDto: CreateFieldDto) {
+    // Get the model for the provided model_id.
+    const [model] = await this.databaseService.connection.withSchema(project.physical_name).from('models').where({
       id: createFieldDto.model_id,
     });
-
     if (!model) {
       throw new NotFoundException(['model not found']);
     }
 
     const fieldType = getFieldTypeById(+createFieldDto.type_id);
 
-    // If fieldType id is 7 (relation), check if there is a valid target_model_id and relation_label
+    let target_model;
+
+    // Validations for relation fields.
     if (fieldType.id === FieldTypeEnum.RELATION) {
       if (createFieldDto.default_value !== undefined) {
         throw new BadRequestException(['default could not be set in relation type field']);
       }
-
-      if (!createFieldDto.relation_model_id) {
-        throw new BadRequestException(['relation_model_id must be a number conforming to the specified constraints']);
+      if (!createFieldDto.destination_model) {
+        throw new BadRequestException(['destination_model must be a valid model name']);
       }
 
       if (
-        !createFieldDto.relation_type ||
-        (!createFieldDto.relation_type.toLowerCase().includes('1x1') &&
-          !createFieldDto.relation_type.toLowerCase().includes('1xn') &&
-          !createFieldDto.relation_type.toLowerCase().includes('nxn'))
+        !createFieldDto.relation_type &&
+        createFieldDto.relation_type.toLowerCase() !== '1x1' &&
+        createFieldDto.relation_type.toLowerCase() !== '1xN' &&
+        createFieldDto.relation_type.toLowerCase() !== 'NxN'
       ) {
         throw new BadRequestException(['relation_type must be "1x1", "1xN" or "NxN"']);
       }
       createFieldDto.relation_type =
         createFieldDto.relation_type[0].toUpperCase() + 'x' + createFieldDto.relation_type[2].toUpperCase();
 
-      if (!createFieldDto.relation_label_field_id) {
-        throw new BadRequestException([
-          'relation_label_field_id must be a number conforming to the specified constraints',
-        ]);
+      if (!createFieldDto.display_field) {
+        throw new BadRequestException(['display_field must be a valid field name']);
       }
 
-      const [target_model] = await connection
+      [target_model] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.models)
         .where({
-          id: createFieldDto.relation_model_id,
+          physical_name: createFieldDto.destination_model,
         });
 
       if (!target_model) {
-        throw new NotFoundException(['relation model not found']);
+        throw new NotFoundException(['destination model not found']);
       }
 
-      const [labelMf] = await connection
+      const [displayField] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.model_fields)
         .where({
-          id: +createFieldDto.relation_label_field_id,
+          physical_name: createFieldDto.display_field,
         });
 
-      if (!labelMf) throw new NotFoundException(['relation_label_field_id provided is invalid']);
+      if (!displayField) throw new NotFoundException(['display_field provided is invalid']);
 
-      if (labelMf.model_id != createFieldDto.relation_model_id)
-        throw new BadRequestException(['relation_label_field_id must belong to the relation target model']);
+      if (displayField.model_id !== target_model.id)
+        throw new BadRequestException(['display_field must belong to the relation target model']);
 
-      if (labelMf.type != 0 && labelMf.type != 2)
-        throw new BadRequestException(['relation_label_field_id field-type can only be "Testo" or "Email"']);
+      if (displayField.type !== FieldTypeEnum.TEXT && displayField.type !== FieldTypeEnum.EMAIL)
+        throw new BadRequestException(['display field-type can only be TEXT or EMAIL']);
     }
 
     const modelFieldRecord = {
@@ -370,7 +311,7 @@ export class ModelsService {
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await connection
+    const [alreadyExistFieldPhysicalName] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from('model_fields')
       .select('*')
@@ -394,7 +335,7 @@ export class ModelsService {
     try {
       let createdField;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         [createdField] = await trx
           .withSchema(project.physical_name)
           .into(constants.database.tables.tenant.model_fields)
@@ -408,16 +349,36 @@ export class ModelsService {
         );
 
         if (fieldType.id === FieldTypeEnum.RELATION) {
+          await trx.schema
+            .withSchema(project.physical_name)
+            .createTable(
+              `r_${model.physical_name}_${target_model.physical_name}_${createdField.physical_name}`,
+              (table) => {
+                table.increments('id');
+                table.integer(model.physical_name).unsigned().notNullable();
+                table
+                  .foreign(model.physical_name)
+                  .references('id')
+                  .inTable(`${project.physical_name}.m_${model.physical_name}`);
+                table.integer(target_model.physical_name).unsigned().notNullable();
+                table
+                  .foreign(target_model.physical_name)
+                  .references('id')
+                  .inTable(`${project.physical_name}.m_${target_model.physical_name}`);
+                table.timestamps(false, true);
+              },
+            );
+
           await trx
             .withSchema(project.physical_name)
-            .into(constants.database.tables.tenant.relation_definitions)
+            .into('relations')
             .insert({
-              source: createFieldDto.model_id,
-              model: createFieldDto.relation_model_id,
-              field_id: createdField.id,
-              relation_type: createFieldDto.relation_type,
-              relation_for: 'model',
-              relation_label_field_id: createFieldDto.relation_label_field_id,
+              source_model: model.physical_name,
+              destination_model: target_model.physical_name,
+              type: createFieldDto.relation_type,
+              field: createdField.physical_name,
+              relation_table: `r_${model.physical_name}_${target_model.physical_name}_${createdField.physical_name}`,
+              display_field: createFieldDto.display_field,
             });
         }
       });
@@ -425,9 +386,9 @@ export class ModelsService {
       if (createFieldDto.type_id === FieldTypeEnum.RELATION)
         return {
           ...createdField,
-          relation_model_id: createFieldDto.relation_model_id,
+          destination_model: createFieldDto.destination_model,
           relation_type: createFieldDto.relation_type,
-          relation_label_field_id: createFieldDto.relation_label_field_id,
+          display_field: createFieldDto.display_field,
         };
 
       return createdField;
@@ -485,71 +446,117 @@ export class ModelsService {
     }
   }
 
-  async removeField(connection: Knex, project: Project, modelPhysicalName: string, fieldPhysicalName: string) {
-    const [model] = await connection
+  /**
+   * Removes a field from a specific model in a project.
+   *
+   * @param project - The project where the model and field exist.
+   * @param modelPhysicalName - The physical name of the model.
+   * @param fieldPhysicalName - The physical name of the field.
+   *
+   * @throws NotFoundException - If the model or field is not found.
+   * @throws InternalServerErrorException - If an error occurs during the database transaction.
+   */
+  async removeField(project: Project, modelPhysicalName: string, fieldPhysicalName: string) {
+    this.logger.info({
+      message: 'models.service, removeField',
+      data: { project, modelPhysicalName, fieldPhysicalName },
+    });
+
+    // Check if model exists
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
+    this.logger.info({
+      context: 'models.service, removeField',
+      message: 'Found model',
+      data: { model },
+    });
+
     if (!model) throw new NotFoundException(['Model not found']);
 
     try {
-      let deletedField;
-      await connection.transaction(async (trx) => {
-        console.log({
-          SQL: trx
-            .withSchema(project.physical_name)
-            .from(constants.database.tables.tenant.model_fields)
-            .select('model_fields.*', 'relation_definitions.id AS has_rel')
-            .leftJoin(
-              constants.database.tables.tenant.relation_definitions,
-              'relation_definitions.relation_label_field_id',
-              'model_fields.id',
-            )
-            .where({ physical_name: fieldPhysicalName })
-            .toSQL(),
+      await this.databaseService.connection.transaction(async (trx) => {
+        // Remove relation if exists
+        const [deletedRelation] = await trx
+          .withSchema(project.physical_name)
+          .from('relations')
+          .del()
+          .where({ field: fieldPhysicalName })
+          .returning('*');
+
+        this.logger.info({
+          context: 'models.service, removeField',
+          message: 'Found relation',
+          data: { deletedRelation },
         });
 
-        const [modelFieldData] = await trx
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.model_fields)
-          .select('model_fields.*', 'relation_definitions.id AS has_rel')
-          .leftJoin(
-            constants.database.tables.tenant.relation_definitions,
-            'relation_definitions.relation_label_field_id',
-            'model_fields.id',
-          )
-          .where({ physical_name: fieldPhysicalName });
+        if (!deletedRelation) {
+          throw new NotFoundException(['Relation not found']);
+        }
 
-        if (!modelFieldData) throw new NotFoundException(['Field not found']);
-
-        if (modelFieldData.has_rel) throw new ConflictException(['Field is used as label field in existing relations']);
-
-        const [deletedModelField] = await trx
+        // Drop relation table if exists
+        await trx.schema.withSchema(project.physical_name).dropTable(deletedRelation.relation_table);
+        // Remove field
+        await trx
           .withSchema(project.physical_name)
           .from(constants.database.tables.tenant.model_fields)
           .where({ model_id: model.id, physical_name: fieldPhysicalName })
           .del()
           .returning('*');
-
-        const deletedRelDefs = await removeFieldsRelations(trx, project.physical_name, [deletedModelField.id]);
-
-        deletedField = {
-          ...deletedModelField,
-          relation_definitions: deletedRelDefs,
-        };
-
+        // Drop field column in model table
         await trx.schema.withSchema(project.physical_name).alterTable(`m_${model.physical_name}`, (table) => {
           table.dropColumn(fieldPhysicalName);
         });
       });
 
-      return deletedField;
+      this.logger.info({
+        context: 'models.service, removeField',
+        message: 'Field removed successfully',
+      });
+
+      return;
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
 
+      this.logger.error({
+        context: 'models.service, removeField',
+        message: 'Error removing field',
+        data: {
+          error: error.message,
+          stack: error.stack,
+        },
+      });
       throw new InternalServerErrorException(error);
     }
+  }
+
+  async getRelation(
+    projectPhysicalName: string,
+    fieldPhysicalName: string,
+  ): Promise<{
+    id: number;
+    fieldPhysicalName: string;
+    displayFieldPhysicalName: string;
+    destinationModelPhysicalName: string;
+    type: string;
+    relationTable: string;
+  }> {
+    const [relation] = await this.databaseService.connection
+      .withSchema(projectPhysicalName)
+      .from('relations')
+      .select('*')
+      .where({ field: fieldPhysicalName });
+
+    return {
+      id: relation.id,
+      fieldPhysicalName: relation.field,
+      displayFieldPhysicalName: relation.display_field,
+      destinationModelPhysicalName: relation.destination_model,
+      type: relation.type,
+      relationTable: relation.relation_table,
+    };
   }
 }
