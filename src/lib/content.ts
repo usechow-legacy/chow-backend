@@ -121,7 +121,7 @@ export const validateInput = async (
         if (!field.multipleValues && currentValue.length > 1)
           throw new BadRequestException([`field '${field.physicalName}' must contain a single value`]);
 
-        data.relations[field.physicalName] = currentValue;
+        data.fields[field.physicalName] = currentValue;
         break;
 
       case FieldTypeEnum.RELATION:
