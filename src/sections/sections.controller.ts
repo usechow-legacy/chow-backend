@@ -21,7 +21,7 @@ import { SectionsService } from './sections.service';
 export class SectionsController {
   constructor(private readonly sectionService: SectionsService) {}
 
-  @Get()
+  @Get(':project')
   @UseGuards(AtGuard, ConnectionGuard)
   findAll(
     @ConnectionDecorator()
@@ -31,7 +31,7 @@ export class SectionsController {
     return this.sectionService.findAll(connection, project, query.type);
   }
 
-  @Post()
+  @Post(':project')
   @UseGuards(AtGuard, ConnectionGuard)
   create(
     @ConnectionDecorator()
@@ -41,7 +41,7 @@ export class SectionsController {
     return this.sectionService.create(connection, project, createSectionDto);
   }
 
-  @Delete(':sectionId')
+  @Delete(':project/:sectionId')
   @UseGuards(AtGuard, ConnectionGuard)
   remove(
     @ConnectionDecorator()
