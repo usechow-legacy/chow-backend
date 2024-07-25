@@ -76,20 +76,23 @@ export class ModelsService {
     const modelExists = await checkIfModelExists(connection.withSchema(project.physical_name), model.physicalName);
     if (modelExists) throw new ConflictException(['Model already exists']);
 
-    const [sectionExists] = await connection
+    if (model.sectionId) {
+      const [sectionExists] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.sections)
       .select('*')
       .where({ id: model.sectionId });
 
-    if (!sectionExists) {
-      throw new NotFoundException(['Section with provided id not found']);
+      if (!sectionExists) {
+        throw new NotFoundException(['Section with provided id not found']);
+      }
+      
+      if (sectionExists.section_for !== 'model') {
+        // eslint-disable-next-line quotes
+        throw new BadRequestException(["This section wasn't mean for model!"]);
+      }
     }
 
-    if (sectionExists.section_for !== 'model') {
-      // eslint-disable-next-line quotes
-      throw new BadRequestException(["This section wasn't mean for model!"]);
-    }
     try {
       let insertedModel;
 

@@ -1,4 +1,4 @@
-import { Length, IsNumber } from 'class-validator';
+import { Length, IsNumber, IsOptional } from 'class-validator';
 
 export class CreateModelDto {
   @Length(3, 63)
@@ -10,5 +10,6 @@ export class CreateModelDto {
   description: string;
 
   @IsNumber()
+  @IsOptional()
   section_id: number;
 }
