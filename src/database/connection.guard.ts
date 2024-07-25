@@ -28,7 +28,7 @@ export class ConnectionGuard implements CanActivate {
         .select('projects.*')
         .where('physical_name', project_name);
     } else if (request.user instanceof Admin) {
-      const projectPhysicalName = request.params.project || request.header.project;
+      const projectPhysicalName = request.params.project || request.headers.project;
 
       if (!projectPhysicalName) {
         throw new BadRequestException(['project physical name must be present in the header']);

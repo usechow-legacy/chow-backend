@@ -1,4 +1,4 @@
-import { Length, IsNotEmpty, IsNumber } from 'class-validator';
+import { Length, IsNumber } from 'class-validator';
 
 export class CreateModelDto {
   @Length(3, 63)
@@ -7,7 +7,6 @@ export class CreateModelDto {
   @Length(3, 63)
   physical_name: string;
 
-  @IsNotEmpty()
   description: string;
 
   @IsNumber()
