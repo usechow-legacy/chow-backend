@@ -51,7 +51,7 @@ export class SectionsService {
 
       const result = sections.map((section) => ({
         ...section,
-        content: map[section.id],
+        models: map[section.id],
       }));
 
       return result;
