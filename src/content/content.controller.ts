@@ -7,6 +7,8 @@ import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connecti
 import { ContentQueryDecorator } from 'src/utils/content-query.decorator';
 import { ContentService } from './content.service';
 import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
+import { ProjectGuard } from 'src/projects/guards/';
 
 @ApiTags('content')
 @ApiSecurity('x-api-key')
@@ -15,9 +17,9 @@ export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
   @Get('relation/:fieldPhysicalName')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findAllByRelationId(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
@@ -25,9 +27,9 @@ export class ContentController {
   }
 
   @Get(':model')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findAll(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
@@ -35,9 +37,9 @@ export class ContentController {
   }
 
   @Get(':model/:contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findOne(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @Param('contentId') contentId: number,
   ) {
@@ -45,9 +47,9 @@ export class ContentController {
   }
 
   @Post(':model')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   create(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @Body() createContentDto: CreateContentDto,
   ) {
@@ -59,9 +61,10 @@ export class ContentController {
   }
 
   @Patch(':model/:contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
   update(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @Param('contentId') contentId: number,
     @Body() updateContentDto: UpdateContentDto,
@@ -70,9 +73,10 @@ export class ContentController {
   }
 
   @Delete(':model/:contentId')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsRequestGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
   remove(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @Param('contentId') contentId: number,
   ) {
