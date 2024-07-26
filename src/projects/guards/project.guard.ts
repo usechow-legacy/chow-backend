@@ -37,8 +37,7 @@ export class ProjectGuard implements CanActivate {
     }
 
     if (!project) {
-      // eslint-disable-next-line quotes
-      throw new ForbiddenException("project doesn't exist");
+      throw new ForbiddenException('project not found');
     }
 
     if (!project.active) {

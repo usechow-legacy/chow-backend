@@ -3,6 +3,7 @@ import constants from 'src/constants';
 import { DatabaseService } from 'src/database/database.service';
 import { APIKey, ApiKeyType } from './entities';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
+import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class SettingsService {
@@ -33,18 +34,7 @@ export class SettingsService {
     return api_keys;
   }
 
-  async createApiKey(adminId: number, projectPhysicalName: string, createApiKeyDto: CreateApiKeyDto) {
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('projects.*')
-      .join(constants.database.tables.main.project_admins, 'projects.id', 'project_admins.project_id')
-      .where({
-        physical_name: projectPhysicalName,
-        admin_id: adminId,
-      });
-
-    if (!project) throw new NotFoundException(['project not found']);
-
+  async createApiKey(adminId: number, project: Project, createApiKeyDto: CreateApiKeyDto) {
     const payload: { project_id: number; project_name: string } = {
       project_id: project.id,
       project_name: project.physical_name,
@@ -93,19 +83,7 @@ export class SettingsService {
     }
   }
 
-  async removeApiKey(projectPhysicalName: string, adminId: number, apiKeyId: number) {
-    // Check if the admin has the access to the project
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join(constants.database.tables.main.project_admins, 'projects.id', 'project_admins.project_id')
-      .where({
-        physical_name: projectPhysicalName,
-        admin_id: adminId,
-      });
-
-    if (!project) throw new NotFoundException(['project not found']);
-
+  async removeApiKey(project: Project, adminId: number, apiKeyId: number) {
     const res = await this.databaseService.connection(constants.database.tables.main.api_keys).del().where({
       id: apiKeyId,
     });
