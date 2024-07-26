@@ -1,19 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { AtGuard } from 'src/auth/guards';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import {
-  ConnectionDecorator,
-  ConnectionDecoratorType,
-} from 'src/utils/connection.decorator';
+import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { CreateSectionDto } from './dto/index';
 import { SectionsService } from './sections.service';
 
@@ -25,10 +13,10 @@ export class SectionsController {
   @UseGuards(AtGuard, ConnectionGuard)
   findAll(
     @ConnectionDecorator()
-    { connection, project }: ConnectionDecoratorType,
+    { project }: ConnectionDecoratorType,
     @Query() query: { type?: string },
   ) {
-    return this.sectionService.findAll(connection, project, query.type);
+    return this.sectionService.findAll(project.physical_name, query.type);
   }
 
   @Post()

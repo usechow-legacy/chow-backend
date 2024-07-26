@@ -1,7 +1,6 @@
-import { GenericRepository } from 'src/repositories/generic.repository';
-import { Knex } from 'knex';
-import constants from 'src/constants';
 import { Injectable } from '@nestjs/common';
+import { DatabaseService } from 'src/database/database.service';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 class Section {
   id: number;
@@ -13,43 +12,33 @@ class Section {
 }
 
 @Injectable()
-export class SectionsRepository extends GenericRepository<Section> {
-  getAll(connection: Knex, project: string): Promise<Section[]> {
-    return connection
-      .withSchema(project)
-      .from(constants.database.tables.tenant.sections);
+export class SectionsRepository {
+  constructor(
+    private databaseService: DatabaseService,
+    @InjectPinoLogger(SectionsRepository.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  findAll(project: string) {
+    // TODO: check data & return type
+    return this.databaseService.connection.withSchema(project).from('sections');
   }
-  get(connection: Knex, project: string, id: string): Promise<Section> {
-    return connection
-      .withSchema(project)
-      .from(constants.database.tables.tenant.sections)
-      .where({
-        id,
-      })[0];
-  }
-  create(connection: Knex, project: string, item: Section): Promise<Section> {
-    return connection
-      .withSchema(project)
-      .from(constants.database.tables.tenant.sections)
-      .insert(item);
-  }
-  update(
-    connection: Knex,
-    project: string,
-    id: string,
-    item: Section,
-  ): Promise<Section> {
-    return connection
-      .withSchema(project)
-      .from(constants.database.tables.tenant.sections)
-      .where({ id })
-      .update(item);
-  }
-  delete(connection: Knex, project: string, id: string): Promise<Section> {
-    return connection
-      .withSchema(project)
-      .from(constants.database.tables.tenant.sections)
-      .where({ id })
-      .del();
-  }
+
+  // getAll(connection: Knex, project: string): Promise<Section[]> {
+  //   return connection.withSchema(project).from(constants.database.tables.tenant.sections);
+  // }
+  // get(connection: Knex, project: string, id: string): Promise<Section> {
+  //   return connection.withSchema(project).from(constants.database.tables.tenant.sections).where({
+  //     id,
+  //   })[0];
+  // }
+  // create(connection: Knex, project: string, item: Section): Promise<Section> {
+  //   return connection.withSchema(project).from(constants.database.tables.tenant.sections).insert(item);
+  // }
+  // update(connection: Knex, project: string, id: string, item: Section): Promise<Section> {
+  //   return connection.withSchema(project).from(constants.database.tables.tenant.sections).where({ id }).update(item);
+  // }
+  // delete(connection: Knex, project: string, id: string): Promise<Section> {
+  //   return connection.withSchema(project).from(constants.database.tables.tenant.sections).where({ id }).del();
+  // }
 }

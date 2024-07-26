@@ -5,72 +5,60 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import constants from '../constants';
-import { CreateSectionDto } from './dto';
 import { Knex } from 'knex';
 import { Project } from 'src/projects/entities';
+import constants from '../constants';
+import { CreateSectionDto } from './dto';
+import { SectionsRepository } from './sections.repository';
 
 @Injectable()
 export class SectionsService {
-  async findAll(connection: Knex, project: Project, type?: string) {
+  constructor(private sectionsRepository: SectionsRepository) {}
+
+  async findAll(project: string, type?: string) {
     try {
-      const sections = await connection
-        .withSchema(project.physical_name)
-        .from(constants.database.tables.tenant.sections)
-        .modify((queryBuilder) => {
-          if (type) {
-            queryBuilder.where({ section_for: type });
-          }
-        });
+      // const sections = await connection
+      //   .withSchema(project.physical_name)
+      //   .from(constants.database.tables.tenant.sections)
+      //   .modify((queryBuilder) => {
+      //     if (type) {
+      //       queryBuilder.where({ section_for: type });
+      //     }
+      //   });
 
-      const map = new Map();
+      const sections = await this.sectionsRepository.findAll(project);
 
-      if (!type || type === 'model') {
-        const models = await connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.models);
-        models.forEach(
-          (model) =>
-            (map[model.section_id] = map[model.section_id]
-              ? [...map[model.section_id], model]
-              : [model]),
-        );
-      }
+      // const map = new Map();
 
-      if (!type || type === 'page') {
-        const pages = await connection
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.pages);
-        pages.forEach(
-          (page) =>
-            (map[page.section_id] = map[page.section_id]
-              ? [...map[page.section_id], page]
-              : [page]),
-        );
-      }
+      // if (!type || type === 'model') {
+      //   const models = await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.models);
+      //   models.forEach(
+      //     (model) => (map[model.section_id] = map[model.section_id] ? [...map[model.section_id], model] : [model]),
+      //   );
+      // }
 
-      const result = sections.map((section) => ({
-        ...section,
-        content: map[section.id],
-      }));
+      // if (!type || type === 'page') {
+      //   const pages = await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.pages);
+      //   pages.forEach(
+      //     (page) => (map[page.section_id] = map[page.section_id] ? [...map[page.section_id], page] : [page]),
+      //   );
+      // }
 
-      return result;
+      // const result = sections.map((section) => ({
+      //   ...section,
+      //   content: map[section.id],
+      // }));
+
+      return sections;
     } catch (error) {
       console.log({ error });
       throw new InternalServerErrorException(error);
     }
   }
 
-  async create(
-    connection: Knex,
-    project: Project,
-    createSectionDto: CreateSectionDto,
-  ) {
-    if (
-      createSectionDto.section_for !== 'model' &&
-      createSectionDto.section_for !== 'page'
-    )
-      throw new BadRequestException(['section_for must be \'model\' or \'page\'']);
+  async create(connection: Knex, project: Project, createSectionDto: CreateSectionDto) {
+    if (createSectionDto.section_for !== 'model' && createSectionDto.section_for !== 'page')
+      throw new BadRequestException(["section_for must be 'model' or 'page'"]);
 
     const [section] = await connection
       .withSchema(project.physical_name)
@@ -80,10 +68,7 @@ export class SectionsService {
         physical_name: createSectionDto.physical_name,
       });
 
-    if (section)
-      throw new ConflictException([
-        'A section with the provided physical name already exists',
-      ]);
+    if (section) throw new ConflictException(['A section with the provided physical name already exists']);
 
     try {
       const [insertedSection] = await connection
