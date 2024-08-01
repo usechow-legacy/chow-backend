@@ -1,5 +1,4 @@
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { File } from '@nest-lab/fastify-multer';
 import {
   ConflictException,
   ForbiddenException,
@@ -14,7 +13,6 @@ import { MailService } from 'src/mail/mail.service';
 import { MediaService } from 'src/media/media.service';
 import { PaymentsService } from 'src/payments/payments.service';
 import { APIKey, ApiKeyType } from 'src/settings/entities';
-import { SettingsService } from 'src/settings/settings.service';
 import { v4 } from 'uuid';
 import constants from '../constants';
 import { DatabaseService } from '../database/database.service';
@@ -22,6 +20,7 @@ import type { AcceptInviteDto, InviteDto } from './dto';
 import type { CreateProjectDto } from './dto/create-project.dto';
 import type { UpdateProjectDto } from './dto/update-project.dto';
 import type { Project } from './entities/project.entity';
+import { ProjectsRepository } from './projects.repository';
 
 @Injectable()
 export class ProjectsService {
@@ -31,7 +30,7 @@ export class ProjectsService {
     private readonly paymentsService: PaymentsService,
     private mediaService: MediaService,
     private readonly mailService: MailService,
-    private readonly settingsService: SettingsService,
+    private ProjectsRepository: ProjectsRepository,
     @InjectPinoLogger(ProjectsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -49,9 +48,7 @@ export class ProjectsService {
       data: { createProjectDto, admin: admin.id },
     });
 
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .where({ physical_name: createProjectDto.physical_name });
+    const project = await this.ProjectsRepository.getByPhysicalName(createProjectDto.physical_name);
 
     if (project) {
       this.logger.info({
@@ -66,7 +63,7 @@ export class ProjectsService {
       const ts = new Date().getTime().toString(16);
       const filename = `${ts}-${createProjectDto.file_name}`;
       const path = `logos/${filename}`;
-      const schemaCreated = await this.databaseService.createProjectSchema(createProjectDto.physical_name);
+      const schemaCreated = await this.ProjectsRepository.createProjectSchema(createProjectDto.physical_name);
 
       if (!schemaCreated) {
         this.logger.error({
@@ -77,23 +74,11 @@ export class ProjectsService {
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
 
-      const url = await this.mediaService.getPresignedUrl(
-        new PutObjectCommand({
-          Bucket: this.configService.get<string>('spaces.bucket'),
-          Key: `logos/${filename}`,
-          ACL: 'public-read',
-        }),
-      );
+      const url = await this.ProjectsRepository.getLogoPresignedUrl(filename);
 
-      const [createdLogo] = await this.databaseService
-        .connection(constants.database.tables.main.logos)
-        .insert({
-          name: filename.split('-').slice(1).join(''),
-          path,
-        })
-        .returning('*');
+      const [createdLogo] = await this.ProjectsRepository.createLogo(filename, path);
 
-      const payment = await this.paymentsService.createSubscription(
+      const payment = await this.ProjectsRepository.createPayment(
         createProjectDto.physical_name,
         createProjectDto.product,
         admin.email,
@@ -108,21 +93,15 @@ export class ProjectsService {
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
 
-      const [createdProject]: Project[] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .insert({
-          physical_name: createProjectDto.physical_name,
-          logical_name: createProjectDto.logical_name,
-          logo_id: createdLogo.id,
-          active: createProjectDto.product === 'free',
-          stripe_customer_id: createProjectDto.product === 'free' ? '' : payment.data.customer,
-        })
-        .returning('*');
+      const [createdProject] = await this.ProjectsRepository.createProject(
+        createProjectDto.physical_name,
+        createProjectDto.logical_name,
+        createdLogo.id,
+        createProjectDto.product === 'free',
+        createProjectDto.product === 'free' ? '' : payment.data.customer,
+      );
 
-      await this.databaseService.connection(constants.database.tables.main.project_admins).insert({
-        project_id: createdProject.id,
-        admin_id: admin.id,
-      });
+      await this.ProjectsRepository.linkAdminToProject(createdProject.id, admin.id);
 
       const payload: { project_id: number; project_name: string } = {
         project_id: createdProject.id,
@@ -132,13 +111,13 @@ export class ProjectsService {
       const api_key_obj = APIKey.create(payload);
       const api_key = APIKey.encode(api_key_obj);
 
-      await this.databaseService.connection(constants.database.tables.main.api_keys).insert({
+      await this.ProjectsRepository.createApiKey(
         api_key,
-        project_id: createdProject.id,
-        type: ApiKeyType.SYSTEM,
-        name: 'system',
-        description: 'system api key',
-      });
+        createdProject.id,
+        ApiKeyType.SYSTEM,
+        'system',
+        'system api key',
+      );
 
       return { logo_url: url, stripe_url: payment.data.url };
     } catch (error) {
