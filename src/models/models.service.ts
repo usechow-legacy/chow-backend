@@ -9,19 +9,19 @@ import { Knex } from 'knex';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
-import { DatabaseService } from 'src/database/database.service';
 import { Project } from 'src/projects/entities';
 import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
-import { FieldType, Model, ModelType } from './entities';
-import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
+import { FieldType, Model, ModelFieldJsonType, ModelType } from './entities';
+import { createModelTable, insertModel, removeFieldsRelations } from './models.utils';
+import { ModelsRepository } from './models.repository';
 
 @Injectable()
 export class ModelsService {
   constructor(
-    private databaseService: DatabaseService,
     @InjectPinoLogger(ModelsService.name)
     private readonly logger: PinoLogger,
+    private readonly modelsRepository: ModelsRepository,
   ) {}
 
   findFieldTypes(): FieldType[] {
@@ -29,28 +29,16 @@ export class ModelsService {
   }
 
   async findAll(project: Project) {
-    return this.databaseService.connection
-      .withSchema(project.physical_name)
-      .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
-      .from(constants.database.tables.tenant.models);
+    return await this.modelsRepository.findAll(project.physical_name);
   }
 
   async findOne(project: Project, modelPhysicalName: string) {
-    const [model] = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .select('*')
-      .where({ physical_name: modelPhysicalName });
-
+    const model = await this.modelsRepository.findModel(project.physical_name, modelPhysicalName);
     if (!model) {
       throw new NotFoundException(['Model Not Found']);
     }
 
-    const fields = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .select('*')
-      .from(constants.database.tables.tenant.model_fields)
-      .where({ model_id: model.id });
+    const fields = await this.modelsRepository.findFields(project.physical_name, model.id);
 
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
@@ -58,7 +46,7 @@ export class ModelsService {
       if (field.type === FieldTypeEnum.RELATION) {
         const relation = await this.getRelation(project.physical_name, field.physical_name);
 
-        fields[i].relation = {
+        (fields[i] as ModelFieldJsonType & { relation: unknown }).relation = {
           id: relation.id,
           physical_name: relation.fieldPhysicalName,
           display_field: relation.displayFieldPhysicalName,
@@ -72,16 +60,11 @@ export class ModelsService {
     return { ...model, fields };
   }
 
-  async create(connection: Knex, project: Project, model: ModelType) {
-    const modelExists = await checkIfModelExists(connection.withSchema(project.physical_name), model.physicalName);
+  async create(project: Project, model: ModelType) {
+    const modelExists = await this.modelsRepository.findModel(project.physical_name, model.physicalName);
     if (modelExists) throw new ConflictException(['Model already exists']);
 
-    const [sectionExists] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.sections)
-      .select('*')
-      .where({ id: model.sectionId });
-
+    const sectionExists = await this.modelsRepository.findSection(project.physical_name, model.sectionId);
     if (!sectionExists) {
       throw new NotFoundException(['Section with provided id not found']);
     }
@@ -91,13 +74,7 @@ export class ModelsService {
       throw new BadRequestException(["This section wasn't mean for model!"]);
     }
     try {
-      let insertedModel;
-
-      await connection.transaction(async (trx) => {
-        await createModelTable(trx, project.physical_name, model);
-        insertedModel = await insertModel(trx.withSchema(project.physical_name), model);
-      });
-
+      const insertedModel = await this.modelsRepository.insertModel(project.physical_name, model);
       return Model.toJson(insertedModel);
     } catch (error) {
       this.logger.error({ error: error.message, stack: error.stack });
@@ -105,36 +82,24 @@ export class ModelsService {
     }
   }
 
-  async update(connection: Knex, project: Project, modelPhysicalName: string, updateModelDto: UpdateModelDto) {
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .select('*')
-      .where({ physical_name: modelPhysicalName });
-
+  async update(project: Project, modelPhysicalName: string, updateModelDto: UpdateModelDto) {
+    const model = await this.modelsRepository.findModel(project.physical_name, modelPhysicalName);
     if (!model) throw new NotFoundException(['Model not found']);
 
     const modelChanges = {};
 
     if (updateModelDto.section_id || updateModelDto.section_id == 0) {
-      const [sectionExists] = await connection
-        .withSchema(project.physical_name)
-        .from(constants.database.tables.tenant.sections)
-        .select()
-        .where({ id: updateModelDto.section_id });
-
+      const sectionExists = await this.modelsRepository.findSection(project.physical_name, updateModelDto.section_id);
       if (!sectionExists) throw new NotFoundException(['Section with provided id not found']);
 
       modelChanges['section_id'] = updateModelDto.section_id;
     }
 
     if (updateModelDto.physical_name && updateModelDto.physical_name !== modelPhysicalName) {
-      const [physicalNameAlredyExists] = await connection
-        .withSchema(project.physical_name)
-        .from(constants.database.tables.tenant.models)
-        .select('*')
-        .where({ physical_name: updateModelDto.physical_name });
-
+      const physicalNameAlredyExists = await this.modelsRepository.findModel(
+        project.physical_name,
+        updateModelDto.physical_name,
+      );
       if (physicalNameAlredyExists)
         throw new ConflictException(['Model with the physical name provided already exists']);
 
@@ -146,28 +111,17 @@ export class ModelsService {
     if (updateModelDto.logical_name) modelChanges['logical_name'] = updateModelDto.logical_name;
 
     try {
-      let modelUpdated;
-
-      await connection.transaction(async (trx) => {
-        if (modelChanges['physical_name']) {
-          await trx.schema
-            .withSchema(project.physical_name)
-            .renameTable(`m_${modelPhysicalName}`, `m_${modelChanges['physical_name']}`);
-        }
-
-        [modelUpdated] = await trx
-          .withSchema(project.physical_name)
-          .from(constants.database.tables.tenant.models)
-          .where({ physical_name: modelPhysicalName })
-          .update({ ...modelChanges })
-          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
-      });
-
+      const modelUpdated = await this.modelsRepository.updateModel(
+        project.physical_name,
+        modelPhysicalName,
+        modelChanges,
+      );
       return modelUpdated;
     } catch (error) {
       throw new InternalServerErrorException(error);
     }
   }
+  // TODO: Continue from here
 
   async remove(connection: Knex, project: Project, modelPhysicalName: string) {
     const [model] = await connection

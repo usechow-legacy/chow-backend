@@ -4,18 +4,6 @@ import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import { Model, ModelType, ModelJsonType, ModelField, ModelFieldType, ModelFieldJsonType } from './entities';
 
-export const checkIfModelExists: (
-  connection: Knex.QueryBuilder,
-  modelPhysicalName: string,
-) => Promise<boolean> = async (connection, modelPhysicalName) => {
-  const [alreadyExists] = await connection
-    .from(constants.database.tables.tenant.models)
-    .select('*')
-    .where({ physical_name: modelPhysicalName });
-
-  return alreadyExists ? true : false;
-};
-
 export const createModelTable = async (connection: Knex, project: string, model: ModelType) => {
   try {
     await connection.schema.withSchema(project).createTable(`m_${model.physicalName}`, (table) => {

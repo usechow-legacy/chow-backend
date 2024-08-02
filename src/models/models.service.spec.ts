@@ -4,10 +4,6 @@ import { ModelsRepository } from './models.repository';
 import { DatabaseService } from 'src/database/database.service';
 import { ConfigService } from '@nestjs/config';
 import { getConnection } from 'test/connection';
-import { seedData as data } from 'seeds/test_seed';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import { Model } from './entities';
 
 describe('ModelService', () => {
   let service: ModelsService;

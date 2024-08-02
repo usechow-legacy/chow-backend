@@ -41,10 +41,10 @@ export class ModelsController {
   @Post()
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Body() dto: CreateModelDto) {
+  create(@ConnectionDecorator() { project }: ConnectionDecoratorType, @Body() dto: CreateModelDto) {
     const model = Model.fromCreateModelDto(dto);
 
-    return this.modelService.create(connection, project, model);
+    return this.modelService.create(project, model);
   }
 
   @Post('fields')
@@ -58,11 +58,11 @@ export class ModelsController {
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Body() dto: UpdateModelDto,
   ) {
-    return this.modelService.update(connection, project, modelPhysicalName, dto);
+    return this.modelService.update(project, modelPhysicalName, dto);
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')

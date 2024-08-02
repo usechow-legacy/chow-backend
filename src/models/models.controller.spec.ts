@@ -47,12 +47,7 @@ describe('ModelController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ModelsController],
-      providers: [
-        ModelsService,
-        DatabaseService,
-        ConfigService,
-        AbilityFactory,
-      ],
+      providers: [ModelsService, DatabaseService, ConfigService, AbilityFactory],
     })
       .overrideProvider(ModelsService)
       .useValue(mockModelsService)
@@ -64,48 +59,4 @@ describe('ModelController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
-
-  // it('should create a new model', () => {
-  //   expect(
-  //     controller.create(
-  //       {},
-  //       {
-  //         physical_name: 'test-model',
-  //         logical_name: 'Test model',
-  //         description: 'Test Model',
-  //         fields: [
-  //           { physical_name: 'field-1', logical_name: 'Field 1', type_id: 0 },
-  //           { physical_name: 'field-2', logical_name: 'Field 2', type_id: 1 },
-  //         ],
-  //       },
-  //     ),
-  //   ).toEqual({
-  //     id: expect.any(Number),
-  //     physical_name: 'test-model',
-  //     logical_name: 'Test model',
-  //     description: 'Test Model',
-  //     created_at: expect.any(Date),
-  //     updated_at: expect.any(Date),
-  //     fields: [
-  //       {
-  //         id: expect.any(Number),
-  //         physical_name: 'field-1',
-  //         logical_name: 'Field 1',
-  //         model_id: expect.any(Number),
-  //         type_id: 0,
-  //         created_at: expect.any(Date),
-  //         updated_at: expect.any(Date),
-  //       },
-  //       {
-  //         id: expect.any(Number),
-  //         physical_name: 'field-2',
-  //         logical_name: 'Field 2',
-  //         model_id: expect.any(Number),
-  //         type_id: 1,
-  //         created_at: expect.any(Date),
-  //         updated_at: expect.any(Date),
-  //       },
-  //     ],
-  //   });
-  // });
 });
