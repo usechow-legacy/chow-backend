@@ -2,27 +2,19 @@ import { Project } from './entities';
 import constants from 'src/constants';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
-import { MediaService } from 'src/media/media.service';
 import { ConfigService } from '@nestjs/config';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { PaymentsService } from 'src/payments/payments.service';
 import { ApiKeyType } from 'src/settings/entities';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { Admin } from 'src/admins/entities';
 
 @Injectable()
 export class ProjectsRepository {
   constructor(
     private readonly configService: ConfigService,
     private databaseService: DatabaseService,
-    private mediaService: MediaService,
-    private readonly paymentsService: PaymentsService,
     @InjectPinoLogger(ProjectsRepository.name)
     private readonly logger: PinoLogger,
   ) {}
-
-  getAll(): Promise<Project[]> {
-    return this.databaseService.connection(constants.database.tables.main.projects);
-  }
 
   getByPhysicalName(physicalName: string): Promise<Project> {
     return this.databaseService
@@ -35,17 +27,7 @@ export class ProjectsRepository {
     return this.databaseService.createProjectSchema(physicalName);
   }
 
-  getLogoPresignedUrl(filename: string): Promise<string> {
-    return this.mediaService.getPresignedUrl(
-      new PutObjectCommand({
-        Bucket: this.configService.get<string>('spaces.bucket'),
-        Key: `logos/${filename}`,
-        ACL: 'public-read',
-      }),
-    );
-  }
-
-  createLogo(filename: string, path: string) {
+  createLogo(filename: string, path: string): Promise<{ id: number; name: string; path: string }[]> {
     return this.databaseService
       .connection(constants.database.tables.main.logos)
       .insert({
@@ -55,14 +37,10 @@ export class ProjectsRepository {
       .returning('*');
   }
 
-  createPayment(physicalName: string, product: string, adminEmail: string) {
-    return this.paymentsService.createSubscription(physicalName, product, adminEmail);
-  }
-
   createProject(
     physicalName: string,
     logicalName: string,
-    logoId: string,
+    logoId: number,
     active: boolean,
     stripeCustomerId: string,
   ): Promise<Project[]> {
@@ -78,8 +56,8 @@ export class ProjectsRepository {
       .returning('*');
   }
 
-  linkAdminToProject(projectId: number, adminId: number) {
-    return this.databaseService.connection(constants.database.tables.main.project_admins).insert({
+  linkAdminToProject(projectId: number, adminId: number): void {
+    this.databaseService.connection(constants.database.tables.main.project_admins).insert({
       project_id: projectId,
       admin_id: adminId,
     });
@@ -93,6 +71,44 @@ export class ProjectsRepository {
       name,
       description,
     });
+  }
+
+  activateProject(customerId: string): Promise<Project[]> {
+    return this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .where({ stripe_customer_id: customerId })
+      .update({
+        active: true,
+      })
+      .returning('*')
+      .first();
+  }
+
+  getProjects(adminId: number): Promise<Project[]> {
+    return this.databaseService
+      .connection(constants.database.tables.main.projects)
+      .select('projects.*')
+      .join(constants.database.tables.main.project_admins, 'project_admins.project_id', 'projects.id')
+      .where('project_admins.admin_id', adminId);
+  }
+
+  getProjectAdmins(projectId: number): Promise<Admin[]> {
+    return this.databaseService
+      .connection<Admin>(constants.database.tables.main.admins)
+      .select('admins.id', 'admins.firstname', 'admins.lastname', 'admins.email')
+      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
+      .where('project_admins.project_id', projectId);
+  }
+
+  getProjectLogo(
+    projectId: number,
+  ): Promise<{ id: number; name: string; path: string; created_at: string; updated_at: string }> {
+    return this.databaseService
+      .connection(constants.database.tables.main.logos)
+      .select('logos.*')
+      .join(constants.database.tables.main.projects, 'projects.logo_id', 'logos.id')
+      .where('projects.id', projectId)
+      .first();
   }
 
   update(id: string, item: Project): Promise<Project> {

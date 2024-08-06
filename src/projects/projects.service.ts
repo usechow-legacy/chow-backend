@@ -74,11 +74,17 @@ export class ProjectsService {
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
 
-      const url = await this.ProjectsRepository.getLogoPresignedUrl(filename);
+      const url = await this.mediaService.getPresignedUrl(
+        new PutObjectCommand({
+          Bucket: this.configService.get<string>('spaces.bucket'),
+          Key: `logos/${filename}`,
+          ACL: 'public-read',
+        }),
+      );
 
       const [createdLogo] = await this.ProjectsRepository.createLogo(filename, path);
 
-      const payment = await this.ProjectsRepository.createPayment(
+      const payment = await this.paymentsService.createSubscription(
         createProjectDto.physical_name,
         createProjectDto.product,
         admin.email,
@@ -136,13 +142,7 @@ export class ProjectsService {
     try {
       const customer = await this.paymentsService.getCustomerBySessionId(sessionId);
 
-      const [activatedProject] = await this.databaseService
-        .connection(constants.database.tables.main.projects)
-        .where({ stripe_customer_id: customer })
-        .update({
-          active: true,
-        })
-        .returning('*');
+      const activatedProject = await this.ProjectsRepository.activateProject(customer.toString());
 
       if (!activatedProject) {
         throw new NotFoundException('Project not found');
@@ -161,25 +161,13 @@ export class ProjectsService {
   }
 
   async findAll(adminId: number) {
-    const projectsList = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('projects.*')
-      .join(constants.database.tables.main.project_admins, 'project_admins.project_id', 'projects.id')
-      .where('project_admins.admin_id', adminId);
+    const projectsList = await this.ProjectsRepository.getProjects(adminId);
 
     // for (const p of projectsList) {
     const promises = projectsList.map(async (p) => {
-      const adminsList = await this.databaseService
-        .connection<Admin>(constants.database.tables.main.admins)
-        .select('admins.id', 'admins.firstname', 'admins.lastname', 'admins.email')
-        .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
-        .where('project_admins.project_id', p.id);
+      const adminsList = await this.ProjectsRepository.getProjectAdmins(p.id);
 
-      const [logo] = await this.databaseService
-        .connection(constants.database.tables.main.logos)
-        .select('logos.*')
-        .join(constants.database.tables.main.projects, 'projects.logo_id', 'logos.id')
-        .where('projects.id', p.id);
+      const logo = await this.ProjectsRepository.getProjectLogo(p.logo_id);
 
       // TODO: add admin propic url
       const project = {
