@@ -18,6 +18,26 @@ import { ConflictException, InternalServerErrorException } from '@nestjs/common'
 describe('ProjectsService', () => {
   let repository: ProjectsRepository;
   let service: ProjectsService;
+  let paymentsService: PaymentsService;
+
+  const sampleProject = {
+    id: 1,
+    logical_name: 'Main',
+    physical_name: 'main',
+    logo_id: 1,
+    active: true,
+  };
+
+  const sampleAdmin = {
+    id: 1,
+    firstname: 'John',
+    lastname: 'Doe',
+    username: 'johndoe',
+    email: 'johndoe@hotmail.com',
+    hash: 'hasdhdhadhaihsdoiahdoihaoihd',
+    client_id: '123456',
+    projects: [],
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -54,30 +74,57 @@ describe('ProjectsService', () => {
           return getConnection();
         },
       })
+      .overrideProvider(MediaService)
+      .useValue({
+        getPresignedUrl() {
+          return new Promise<string>((resolve) => resolve('url'));
+        }
+      })
+      .overrideProvider(PaymentsService)
+      .useValue({
+        createSubscription() {
+          return new Promise<
+            {
+              success: boolean;
+              data: {
+                customer: string;
+                url: string;
+              };
+              error?: undefined;
+            } |
+            {
+              success: boolean;
+              error: string;
+              data?: undefined;
+            }
+          >((resolve) => resolve({ success: true, data: { customer: 'customer', url: 'url' } }));
+        }
+      })
+      .overrideProvider(ProjectsRepository)
+      .useValue({
+        getByPhysicalName() {
+          return new Promise<Project>((resolve) => resolve(null));
+        },
+        createProjectSchema() {
+          return new Promise<boolean | string>((resolve) => resolve(true));
+        },
+        createLogo() {
+          return new Promise<{ id: number; name: string; path: string }[]>((resolve) =>
+            resolve([{ id: 1, name: 'logo', path: 'logos/logo',},]),
+          );
+        },
+        createProject() {
+          return new Promise<Project[]>((resolve) => resolve([sampleProject as Project]));
+        },
+        linkAdminToProject(){},
+        createApiKey(){}
+      })
       .compile();
 
     repository = module.get<ProjectsRepository>(ProjectsRepository);
     service = module.get<ProjectsService>(ProjectsService);
+    paymentsService = module.get<PaymentsService>(PaymentsService);
   });
-
-  const sampleProject = {
-    id: 1,
-    logical_name: 'Main',
-    physical_name: 'main',
-    logo_id: 1,
-    active: true,
-  };
-
-  const sampleAdmin = {
-    id: 1,
-    firstname: 'John',
-    lastname: 'Doe',
-    username: 'johndoe',
-    email: 'johndoe@hotmail.com',
-    hash: 'hasdhdhadhaihsdoiahdoihaoihd',
-    client_id: '123456',
-    projects: [],
-  };
 
   it('should be defined', () => {
     expect(service).toBeDefined();
@@ -89,7 +136,7 @@ describe('ProjectsService', () => {
         .spyOn(repository, 'getByPhysicalName')
         .mockImplementation(() => new Promise<Project>((resolve) => resolve(sampleProject as Project)));
 
-      expect(
+      expect(async() => {
         await service.create(
           {
             physical_name: sampleProject.physical_name,
@@ -98,19 +145,16 @@ describe('ProjectsService', () => {
             product: 'free',
           },
           sampleAdmin as Admin,
-        ),
-      ).toThrow(new ConflictException());
+        );}
+      ).rejects.toThrow(ConflictException);
     });
 
     it('should check if the project schema was created', async () => {
       jest
-        .spyOn(repository, 'getByPhysicalName')
-        .mockImplementation(() => new Promise<Project>((resolve) => resolve(null)));
-      jest
         .spyOn(repository, 'createProjectSchema')
         .mockImplementation(() => new Promise<boolean | string>((resolve) => resolve(false)));
 
-      expect(
+      expect(async() => {
         await service.create(
           {
             physical_name: sampleProject.physical_name,
@@ -119,121 +163,56 @@ describe('ProjectsService', () => {
             product: 'free',
           },
           sampleAdmin as Admin,
-        ),
-      ).toThrow(new InternalServerErrorException());
+        );}
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
-    // it('should check if the payment was created', async () => {
-    //   jest
-    //     .spyOn(repository, 'getByPhysicalName')
-    //     .mockImplementation(() => new Promise<Project>((resolve) => resolve(null)));
-    //   jest
-    //     .spyOn(repository, 'createProjectSchema')
-    //     .mockImplementation(() => new Promise<boolean | string>((resolve) => resolve(true)));
-    //   jest
-    //     .spyOn(repository, 'getLogoPresignedUrl')
-    //     .mockImplementation(() => new Promise<string>((resolve) => resolve('url')));
-    //   jest.spyOn(repository, 'createLogo').mockImplementation(
-    //     () =>
-    //       new Promise<{ id: number; name: string; path: string }[]>((resolve) =>
-    //         resolve([
-    //           {
-    //             id: 1,
-    //             name: 'logo',
-    //             path: 'logos/logo',
-    //           },
-    //         ]),
-    //       ),
-    //   );
-    //   jest.spyOn(repository, 'createPayment').mockImplementation(
-    //     () =>
-    //       new Promise<
-    //         | {
-    //             success: boolean;
-    //             data: {
-    //               customer: string;
-    //               url: string;
-    //             };
-    //             error?: undefined;
-    //           }
-    //         | {
-    //             success: boolean;
-    //             error: string;
-    //             data?: undefined;
-    //           }
-    //       >((resolve) => resolve({ success: false, error: 'error' })),
-    //   );
+    it('should check if the payment was created', async () => {
+      jest.spyOn(paymentsService, 'createSubscription').mockImplementation(
+        () =>
+          new Promise<
+            {
+              success: boolean;
+              data: {
+                customer: string;
+                url: string;
+              };
+              error?: undefined;
+            } |
+            {
+              success: boolean;
+              error: string;
+              data?: undefined;
+            }
+          >((resolve) => resolve({ success: false, error: 'error' })),
+      );
 
-    //   expect(
-    //     await service.create(
-    //       {
-    //         physical_name: sampleProject.physical_name,
-    //         logical_name: sampleProject.logical_name,
-    //         file_name: 'photo.jpg',
-    //         product: 'free',
-    //       },
-    //       sampleAdmin as Admin,
-    //     ),
-    //   ).toThrow(new InternalServerErrorException());
-    // });
+      expect(async() => {
+        await service.create(
+          {
+            physical_name: sampleProject.physical_name,
+            logical_name: sampleProject.logical_name,
+            file_name: 'photo.jpg',
+            product: 'free',
+          },
+          sampleAdmin as Admin,
+        );
+      }).rejects.toThrow(InternalServerErrorException);
+    });
 
-    // it('should return the logo and the payment urls', async () => {
-    //   jest
-    //     .spyOn(repository, 'getByPhysicalName')
-    //     .mockImplementation(() => new Promise<Project>((resolve) => resolve(null)));
-    //   jest
-    //     .spyOn(repository, 'createProjectSchema')
-    //     .mockImplementation(() => new Promise<boolean | string>((resolve) => resolve(true)));
-    //   jest
-    //     .spyOn(repository, 'getLogoPresignedUrl')
-    //     .mockImplementation(() => new Promise<string>((resolve) => resolve('url')));
-    //   jest.spyOn(repository, 'createLogo').mockImplementation(
-    //     () =>
-    //       new Promise<{ id: number; name: string; path: string }[]>((resolve) =>
-    //         resolve([
-    //           {
-    //             id: 1,
-    //             name: 'logo',
-    //             path: 'logos/logo',
-    //           },
-    //         ]),
-    //       ),
-    //   );
-    //   jest.spyOn(repository, 'createPayment').mockImplementation(
-    //     () =>
-    //       new Promise<
-    //         | {
-    //             success: boolean;
-    //             data: {
-    //               customer: string;
-    //               url: string;
-    //             };
-    //             error?: undefined;
-    //           }
-    //         | {
-    //             success: boolean;
-    //             error: string;
-    //             data?: undefined;
-    //           }
-    //       >((resolve) => resolve({ success: true, data: { customer: 'customer', url: 'url' } })),
-    //   );
-    //   jest
-    //     .spyOn(repository, 'createProject')
-    //     .mockImplementation(() => new Promise<Project[]>((resolve) => resolve([sampleProject as Project])));
-    //   jest.spyOn(repository, 'linkAdminToProject').mockImplementation(() => {});
-    //   jest.spyOn(repository, 'createApiKey').mockImplementation(() => {});
+    it('should return the logo and the payment urls', () => {
 
-    //   expect(
-    //     await service.create(
-    //       {
-    //         physical_name: sampleProject.physical_name,
-    //         logical_name: sampleProject.logical_name,
-    //         file_name: 'photo.jpg',
-    //         product: 'free',
-    //       },
-    //       sampleAdmin as Admin,
-    //     ),
-    //   ).toEqual({ logo_url: 'url', payment_url: 'url' });
-    // });
+      expect(
+        service.create(
+          {
+            physical_name: sampleProject.physical_name,
+            logical_name: sampleProject.logical_name,
+            file_name: 'photo.jpg',
+            product: 'free',
+          },
+          sampleAdmin as Admin,
+        )
+      ).resolves.toEqual({ logo_url: 'url', stripe_url: 'url' });
+    });
   });
 });
