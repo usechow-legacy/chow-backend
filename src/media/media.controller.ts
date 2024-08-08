@@ -20,6 +20,8 @@ import { ApiKeyGuard } from 'src/settings/guards';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { CreateMediaDto, CreateMediaInternalDto, UpdateMediaDto } from './dto';
 import { MediaService } from './media.service';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
+import { ProjectGuard } from 'src/projects/guards';
 
 @ApiTags('media')
 @ApiSecurity('x-api-key')
@@ -28,21 +30,29 @@ export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
   @Get()
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
-  findAll(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType) {
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard)
+  findAll(
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
+  ) {
     return this.mediaService.findAll(connection, project);
   }
 
   @Get(':id')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
-  findOne(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Param('id') mediaId: number) {
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard)
+  findOne(
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
+    @Param('id') mediaId: number,
+  ) {
     return this.mediaService.findOne(connection, project, +mediaId);
   }
 
   @Post('/internal')
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsStorageInternalGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsStorageInternalGuard)
   create_internal(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Body() mediaDto: CreateMediaInternalDto,
   ) {
     return this.mediaService.create_internal(connection, project, mediaDto);
@@ -50,9 +60,10 @@ export class MediaController {
 
   @Post()
   @UseInterceptors(FileInterceptor('file'))
-  @UseGuards(ApiKeyGuard, ConnectionGuard, MetricsStorageGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsStorageGuard)
   create(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Body() mediaDto: CreateMediaDto,
     @UploadedFile() file: File,
   ) {
@@ -60,9 +71,10 @@ export class MediaController {
   }
 
   @Patch(':id')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard)
   update(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('id') mediaId: number,
     @Body() updateMediaDto: UpdateMediaDto,
   ) {
@@ -70,9 +82,13 @@ export class MediaController {
   }
 
   @Delete(':id')
-  @UseGuards(ApiKeyGuard, ConnectionGuard)
+  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@ConnectionDecorator() { connection, project }: ConnectionDecoratorType, @Param('id') mediaId: number) {
+  remove(
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
+    @Param('id') mediaId: number,
+  ) {
     return this.mediaService.remove(connection, project, +mediaId);
   }
 }
