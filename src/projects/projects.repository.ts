@@ -73,7 +73,7 @@ export class ProjectsRepository {
     });
   }
 
-  activateProject(customerId: string): Promise<Project[]> {
+  activateProject(customerId: string): Promise<Project> {
     return this.databaseService
       .connection(constants.database.tables.main.projects)
       .where({ stripe_customer_id: customerId })
