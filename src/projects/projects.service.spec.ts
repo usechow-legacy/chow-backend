@@ -13,7 +13,8 @@ import { getConnection } from 'test/connection';
 import { ProjectsRepository } from './projects.repository';
 import { Project } from './entities';
 import { Admin } from 'src/admins/entities';
-import { ConflictException, InternalServerErrorException } from '@nestjs/common';
+import { ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { ApiKeyType } from 'src/settings/entities';
 
 describe('ProjectsService', () => {
   let repository: ProjectsRepository;
@@ -37,6 +38,15 @@ describe('ProjectsService', () => {
     hash: 'hasdhdhadhaihsdoiahdoihaoihd',
     client_id: '123456',
     projects: [],
+  };
+
+  const sampleApiKey = {
+    id: 1,
+    name: 'system',
+    description: 'system api key',
+    api_key: 'hfuhakudhfkuhakfeue36563',
+    project_id: 1,
+    type: ApiKeyType.SYSTEM,
   };
 
   beforeEach(async () => {
@@ -132,6 +142,9 @@ describe('ProjectsService', () => {
         },
         getProjectLogo() {
           return new Promise((resolve) => resolve({ id: 1, name: 'logo', path: 'logos/logo' }));
+        },
+        getSystemApiKey() {
+          return new Promise((resolve) => resolve(sampleApiKey));
         },
       })
       .compile();
@@ -262,6 +275,33 @@ describe('ProjectsService', () => {
           active: sampleProject.active,
         },
       ]);
+    });
+  });
+
+  describe('find one', () => {
+    it('should check if the project exists', async () => {
+      expect(async () => {
+        await service.findOne(sampleProject.physical_name);
+      }).rejects.toThrow(NotFoundException);
+    });
+
+    it('should return the project', () => {
+      jest
+        .spyOn(repository, 'getByPhysicalName')
+        .mockImplementation(() => new Promise<Project>((resolve) => resolve(sampleProject as Project)));
+      expect(service.findOne(sampleProject.physical_name)).resolves.toEqual({
+        id: sampleProject.id,
+        logical_name: sampleProject.logical_name,
+        physical_name: sampleProject.physical_name,
+        api_key: sampleApiKey.api_key,
+        logo: {
+          id: 1,
+          name: 'logo',
+          path: 'url',
+        },
+        admins: [sampleAdmin],
+        active: sampleProject.active,
+      });
     });
   });
 });
