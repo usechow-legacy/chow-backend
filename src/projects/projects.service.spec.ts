@@ -124,6 +124,15 @@ describe('ProjectsService', () => {
         activateProject() {
           return new Promise<Project>((resolve) => resolve(sampleProject as Project));
         },
+        getProjects() {
+          return new Promise<Project[]>((resolve) => resolve([sampleProject as Project]));
+        },
+        getProjectAdmins() {
+          return new Promise<Admin[]>((resolve) => resolve([sampleAdmin as Admin]));
+        },
+        getProjectLogo() {
+          return new Promise((resolve) => resolve({ id: 1, name: 'logo', path: 'logos/logo' }));
+        },
       })
       .compile();
 
@@ -234,6 +243,25 @@ describe('ProjectsService', () => {
 
     it('should return the project', () => {
       expect(service.activateProject('session_id')).resolves.toEqual(sampleProject as Project);
+    });
+  });
+
+  describe('find all', () => {
+    it('should return all projects', () => {
+      expect(service.findAll(sampleAdmin.id)).resolves.toEqual([
+        {
+          id: sampleProject.id,
+          logical_name: sampleProject.logical_name,
+          physical_name: sampleProject.physical_name,
+          logo: {
+            id: 1,
+            name: 'logo',
+            path: 'url',
+          },
+          admins: [sampleAdmin],
+          active: sampleProject.active,
+        },
+      ]);
     });
   });
 });
