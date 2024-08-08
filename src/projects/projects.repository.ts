@@ -111,6 +111,18 @@ export class ProjectsRepository {
       .first();
   }
 
+  getSystemApiKey(
+    projectId: number,
+  ): Promise<{ id: number; name: string; description: string; api_key: string; project_id: number; type: ApiKeyType }> {
+    return this.databaseService
+      .connection(constants.database.tables.main.api_keys)
+      .where({
+        project_id: projectId,
+        type: ApiKeyType.SYSTEM,
+      })
+      .first();
+  }
+
   update(id: string, item: Project): Promise<Project> {
     return this.databaseService.connection(constants.database.tables.main.projects).where({ id }).update(item);
   }

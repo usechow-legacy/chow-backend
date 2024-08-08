@@ -194,42 +194,22 @@ export class ProjectsService {
   }
 
   async findOne(projectPhysicalName: string) {
-    const [projectQueryResult] = await this.databaseService
-      .connection<Project>(constants.database.tables.main.projects)
-      .where({ physical_name: projectPhysicalName });
+    const projectQueryResult = await this.ProjectsRepository.getByPhysicalName(projectPhysicalName);
 
     if (!projectQueryResult) {
       throw new NotFoundException(['project not found']);
     }
 
-    const adminsList = await this.databaseService
-      .connection<Admin>(constants.database.tables.main.admins)
-      .select('admins.id', 'admins.firstname', 'admins.lastname')
-      .join(constants.database.tables.main.project_admins, 'project_admins.admin_id', 'admins.id')
-      .where('project_admins.project_id', projectQueryResult.id);
+    const adminsList = await this.ProjectsRepository.getProjectAdmins(projectQueryResult.id);
 
-    const [logo] = await this.databaseService
-      .connection(constants.database.tables.main.logos)
-      .select('logos.*')
-      .join(constants.database.tables.main.projects, 'projects.logo_id', 'logos.id')
-      .where('projects.id', projectQueryResult.id);
+    const logo = await this.ProjectsRepository.getProjectLogo(projectQueryResult.logo_id);
 
-    const project = {
+    const system_api_key = await this.ProjectsRepository.getSystemApiKey(projectQueryResult.id);
+
+    return {
       id: projectQueryResult.id,
       logical_name: projectQueryResult.logical_name,
       physical_name: projectQueryResult.physical_name,
-      logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
-      admins: adminsList,
-      active: projectQueryResult.active,
-    };
-
-    const [system_api_key] = await this.databaseService.connection(constants.database.tables.main.api_keys).where({
-      project_id: project.id,
-      type: ApiKeyType.SYSTEM,
-    });
-
-    return {
-      ...project,
       api_key: system_api_key.api_key,
       logo: {
         ...logo,
@@ -240,6 +220,8 @@ export class ProjectsService {
           }),
         ),
       },
+      admins: adminsList,
+      active: projectQueryResult.active,
     };
   }
 
