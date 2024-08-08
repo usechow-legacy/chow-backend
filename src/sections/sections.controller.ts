@@ -32,8 +32,8 @@ export class SectionsController {
     return this.sectionService.create(connection, project, createSectionDto);
   }
 
-  @Patch(':id')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @Patch(':project/:id')
+  @UseGuards(AtGuard, ProjectGuard)
   update(
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('id') id: number,
@@ -42,8 +42,6 @@ export class SectionsController {
     return this.sectionService.update(project, id, updateSectionDto);
   }
 
-  @Delete(':sectionId')
-  @UseGuards(AtGuard, ConnectionGuard)
   @Delete(':project/:sectionId')
   @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   remove(

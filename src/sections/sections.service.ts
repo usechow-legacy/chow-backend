@@ -83,7 +83,11 @@ export class SectionsService {
 
       return insertedSection;
     } catch (error) {
-      console.log({ error });
+      this.logger.error({
+        context: 'sections.service, create',
+        message: 'Failed to create section',
+        data: { createSectionDto, error },
+      });
 
       throw new InternalServerErrorException(error);
     }
