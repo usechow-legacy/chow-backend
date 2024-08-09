@@ -1,16 +1,14 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { Knex } from 'knex';
-import { Project } from 'src/projects/entities';
 
 export type ConnectionDecoratorType = {
   connection: Knex;
-  project: Project;
 };
 
 export const ConnectionDecorator = createParamDecorator(
   (data: string | null, ctx: ExecutionContext): ConnectionDecoratorType => {
-    const { knex, project }: { knex: Knex; project: Project } = ctx.switchToHttp().getRequest();
+    const { knex }: { knex: Knex } = ctx.switchToHttp().getRequest();
 
-    return { connection: knex, project };
+    return { connection: knex };
   },
 );

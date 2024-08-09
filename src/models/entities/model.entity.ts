@@ -6,7 +6,7 @@ export type ModelType = {
   logicalName?: string;
   physicalName?: string;
   description?: string;
-  sectionId?: number;
+  sectionId?: number|null;
   fields?: ModelFieldType[];
   createdAt?: string;
   updatedAt?: string;
@@ -17,7 +17,7 @@ export type ModelJsonType = {
   logical_name?: string;
   physical_name?: string;
   description?: string;
-  section_id?: number;
+  section_id?: number|null;
   fields?: ModelFieldType[];
   created_at?: string;
   updated_at?: string;
@@ -28,7 +28,7 @@ export class Model {
   readonly logicalName: string;
   readonly physicalName: string;
   readonly description: string;
-  readonly sectionId: number;
+  readonly sectionId: number|null;
   readonly fields: ModelFieldType[];
   readonly createdAt: string;
   readonly updatedAt: string;

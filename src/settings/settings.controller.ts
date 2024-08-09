@@ -3,6 +3,8 @@ import { SettingsService } from './settings.service';
 import { AtGuard } from 'src/auth/guards';
 import { AdminDecorator } from 'src/utils/admin.decorator';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
+import { ProjectGuard } from 'src/projects/guards';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 
 @Controller('settings')
 export class SettingsController {
@@ -14,30 +16,30 @@ export class SettingsController {
     return this.settingsService.findAllApiKey(adminId, projectPhysicalName);
   }
 
-  @Post('api-keys/:projectPhysicalName')
-  @UseGuards(AtGuard)
+  @Post('api-keys/:project')
+  @UseGuards(AtGuard, ProjectGuard)
   createApiKey(
     @AdminDecorator('id') adminId: number,
-    @Param('projectPhysicalName') projectPhysicalName: string,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Body() body: CreateApiKeyDto,
   ) {
-    return this.settingsService.createApiKey(adminId, projectPhysicalName, body);
+    return this.settingsService.createApiKey(adminId, project, body);
   }
 
-  @Patch('api-keys/:projectPhysicalName/:id')
-  @UseGuards(AtGuard)
+  @Patch('api-keys/:project/:id')
+  @UseGuards(AtGuard, ProjectGuard)
   updateApiKey(@Param('id') apiKeyId: number, @Body() body: CreateApiKeyDto) {
     return this.settingsService.updateApiKey(+apiKeyId, body);
   }
 
-  @Delete('api-keys/:projectPhysicalName/:id')
+  @Delete('api-keys/:project/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(AtGuard)
+  @UseGuards(AtGuard, ProjectGuard)
   removeApiKey(
     @AdminDecorator('id') adminId: number,
-    @Param('projectPhysicalName') projectPhysicalName: string,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('id') apiKeyId: number,
   ) {
-    return this.settingsService.removeApiKey(projectPhysicalName, adminId, +apiKeyId);
+    return this.settingsService.removeApiKey(project, adminId, +apiKeyId);
   }
 }

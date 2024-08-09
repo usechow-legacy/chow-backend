@@ -92,6 +92,8 @@ export class ModelsService {
       if (!sectionExists) throw new NotFoundException(['Section with provided id not found']);
 
       modelChanges['section_id'] = updateModelDto.section_id;
+    } else if (updateModelDto.section_id === null) {
+      modelChanges['section_id'] = null;
     }
 
     if (updateModelDto.physical_name && updateModelDto.physical_name !== modelPhysicalName) {

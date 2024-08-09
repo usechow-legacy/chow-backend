@@ -1,6 +1,6 @@
 {
   "name": "chow-nest",
-  "version": "0.5.11",
+  "version": "0.6.0",
   "description": "Chow api server.",
   "author": "Mandeep Singh <sonomandeep@gmail.com> | Lorenzo Pascale | Gianmarco Rossetti",
   "private": true,

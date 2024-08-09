@@ -1,4 +1,4 @@
-import { Length, IsNotEmpty, IsNumber } from 'class-validator';
+import { Length, IsNumber, ValidateIf } from 'class-validator';
 
 export class CreateModelDto {
   @Length(3, 63)
@@ -7,9 +7,9 @@ export class CreateModelDto {
   @Length(3, 63)
   physical_name: string;
 
-  @IsNotEmpty()
   description: string;
 
   @IsNumber()
-  section_id: number;
+  @ValidateIf((object, value) => value !== null) // Allow null (to validate correctly, the condition should return false)
+  section_id?: number|null;
 }

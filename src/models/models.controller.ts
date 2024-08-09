@@ -8,6 +8,8 @@ import { Project } from '../projects/entities/project.entity';
 import { CreateFieldDto, CreateModelDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { Model } from './entities';
 import { ModelsService } from './models.service';
+import { ProjectGuard } from 'src/projects/guards/';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 
 @Controller('models')
 export class ModelsController {
@@ -19,46 +21,43 @@ export class ModelsController {
   }
 
   @Get()
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(
-    @ConnectionDecorator()
-    { project }: ConnectionDecoratorType,
+    @ProjectDecorator()
+    { project }: ProjectDecoratorType,
   ) {
     return this.modelService.findAll(project);
   }
 
   @Get(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(
-    @Param('physicalName') modelPhysicalName: string,
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
-  ) {
+  findOne(@Param('physicalName') modelPhysicalName: string, @ProjectDecorator() { project }: ProjectDecoratorType) {
     return this.modelService.findOne(project, modelPhysicalName);
   }
 
   @Post()
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@ConnectionDecorator() { project }: ConnectionDecoratorType, @Body() dto: CreateModelDto) {
+  create(@ProjectDecorator() { project }: ProjectDecoratorType, @Body() dto: CreateModelDto) {
     const model = Model.fromCreateModelDto(dto);
 
     return this.modelService.create(project, model);
   }
 
   @Post('fields')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(@ConnectionDecorator() { project }: ConnectionDecoratorType, @Body() dto: CreateFieldDto) {
+  createField(@ProjectDecorator() { project }: ProjectDecoratorType, @Body() dto: CreateFieldDto) {
     return this.modelService.createField(project, dto);
   }
 
   @Patch(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   update(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Body() dto: UpdateModelDto,
   ) {
@@ -66,10 +65,11 @@ export class ModelsController {
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   updateField(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @Body() dto: UpdateFieldDto,
@@ -78,21 +78,18 @@ export class ModelsController {
   }
 
   @Delete(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
-    @Param('physicalName') modelPhysicalName: string,
-  ) {
+  remove(@ProjectDecorator() { project }: ProjectDecoratorType, @Param('physicalName') modelPhysicalName: string) {
     return this.modelService.remove(project, modelPhysicalName);
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Delete, subject: Project })
   removeField(
-    @ConnectionDecorator() { project }: ConnectionDecoratorType,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
