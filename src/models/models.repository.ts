@@ -89,4 +89,50 @@ export class ModelsRepository {
     });
     return modelUpdated;
   }
+
+  async findModelWithRelation(project: string, model: string): Promise<ModelJsonType & { has_rel: number }> {
+    const [model_] = await this.databaseService.connection
+      .withSchema(project)
+      .from(constants.database.tables.tenant.models)
+      .select('models.*', 'relation_definitions.id AS has_rel')
+      .leftJoin(constants.database.tables.tenant.relation_definitions, 'models.id', 'relation_definitions.model')
+      .where({ physical_name: model });
+    return model_;
+  }
+
+  async removeModel(project: string, model: ModelJsonType): Promise<ModelJsonType> {
+    let deletedModel;
+
+    await this.databaseService.connection.transaction(async (trx) => {
+      await trx.schema.withSchema(project).dropTable(`m_${model.physical_name}`);
+
+      const deletedModelFields = await trx
+        .withSchema(project)
+        .from(constants.database.tables.tenant.model_fields)
+        .del()
+        .where({ model_id: model.id })
+        .returning('*');
+
+      const deletedModelFieldsIds = deletedModelFields.map((obj) => obj.id);
+
+      await this.databaseService.connection
+        .withSchema(project)
+        .from(constants.database.tables.tenant.relation_definitions)
+        .del()
+        .where({
+          relation_for: 'model',
+        })
+        .whereIn('field_id', deletedModelFieldsIds)
+        .returning('*');
+
+      [deletedModel] = await trx
+        .withSchema(project)
+        .from(constants.database.tables.tenant.models)
+        .del()
+        .where({ id: model.id })
+        .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
+    });
+
+    return deletedModel;
+  }
 }

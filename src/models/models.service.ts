@@ -13,7 +13,6 @@ import { Project } from 'src/projects/entities';
 import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelFieldJsonType, ModelType } from './entities';
-import { createModelTable, insertModel, removeFieldsRelations } from './models.utils';
 import { ModelsRepository } from './models.repository';
 
 @Injectable()
@@ -121,15 +120,9 @@ export class ModelsService {
       throw new InternalServerErrorException(error);
     }
   }
-  // TODO: Continue from here
 
-  async remove(connection: Knex, project: Project, modelPhysicalName: string) {
-    const [model] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .select('models.*', 'relation_definitions.id AS has_rel')
-      .leftJoin(constants.database.tables.tenant.relation_definitions, 'models.id', 'relation_definitions.model')
-      .where({ physical_name: modelPhysicalName });
+  async remove(project: Project, modelPhysicalName: string) {
+    const model = await this.modelsRepository.findModelWithRelation(project.physical_name, modelPhysicalName);
 
     if (!model) throw new NotFoundException(['Model not found']);
 
@@ -137,33 +130,8 @@ export class ModelsService {
 
     delete model.has_rel;
 
-    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.models);
-
     try {
-      let deletedModel;
-
-      await connection.transaction(async (trx) => {
-        await trx.schema.withSchema(project.physical_name).dropTable(`m_${modelPhysicalName}`);
-
-        const deletedModelFields = await trx
-          .withSchema(project.physical_name)
-          .from('model_fields')
-          .del()
-          .where({ model_id: model.id })
-          .returning('*');
-
-        const deletedModelFieldsIds = deletedModelFields.map((obj) => obj.id);
-
-        await removeFieldsRelations(trx, project.physical_name, deletedModelFieldsIds);
-
-        [deletedModel] = await trx
-          .withSchema(project.physical_name)
-          .from('models')
-          .del()
-          .where({ id: model.id })
-          .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
-      });
-
+      const deletedModel = await this.modelsRepository.removeModel(project.physical_name, model);
       return deletedModel;
     } catch (error) {
       this.logger.error({ error: error.message, stack: error.stack });

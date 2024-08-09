@@ -81,10 +81,10 @@ export class ModelsController {
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   remove(
-    @ConnectionDecorator() { connection, project }: ConnectionDecoratorType,
+    @ConnectionDecorator() { project }: ConnectionDecoratorType,
     @Param('physicalName') modelPhysicalName: string,
   ) {
-    return this.modelService.remove(connection, project, modelPhysicalName);
+    return this.modelService.remove(project, modelPhysicalName);
   }
 
   @Delete(':physicalName/fields/:fieldPhysicalName')
