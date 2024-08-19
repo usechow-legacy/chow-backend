@@ -1,3 +1,4 @@
+import { Optional } from '@nestjs/common';
 import { IsNotEmpty, IsString, Length } from 'class-validator';
 
 export class CreateProjectDto {
@@ -7,8 +8,7 @@ export class CreateProjectDto {
   @Length(3, 63)
   logical_name: string;
 
-  @IsNotEmpty()
-  @Length(3, 63)
+  @Optional()
   file_name: string;
 
   @IsString()
