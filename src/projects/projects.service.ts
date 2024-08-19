@@ -212,7 +212,7 @@ export class ProjectsService {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
-        logo: {
+        logo: logo && {
           ...logo,
           path: await this.mediaService.getPresignedUrl(
             new GetObjectCommand({
@@ -269,7 +269,7 @@ export class ProjectsService {
     return {
       ...project,
       api_key: system_api_key.api_key,
-      logo: {
+      logo: logo && {
         ...logo,
         path: await this.mediaService.getPresignedUrl(
           new GetObjectCommand({
