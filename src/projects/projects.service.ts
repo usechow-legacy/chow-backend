@@ -1,5 +1,4 @@
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { File } from '@nest-lab/fastify-multer';
 import {
   ConflictException,
   ForbiddenException,
@@ -63,9 +62,6 @@ export class ProjectsService {
     }
 
     try {
-      const ts = new Date().getTime().toString(16);
-      const filename = `${ts}-${createProjectDto.file_name}`;
-      const path = `logos/${filename}`;
       const schemaCreated = await this.databaseService.createProjectSchema(createProjectDto.physical_name);
 
       if (!schemaCreated) {
@@ -77,21 +73,30 @@ export class ProjectsService {
         throw new InternalServerErrorException('Could not create the project! Retry later...');
       }
 
-      const url = await this.mediaService.getPresignedUrl(
-        new PutObjectCommand({
-          Bucket: this.configService.get<string>('spaces.bucket'),
-          Key: `logos/${filename}`,
-          ACL: 'public-read',
-        }),
-      );
+      let logoUploadUrl = undefined;
+      let createdLogo = undefined;
 
-      const [createdLogo] = await this.databaseService
-        .connection(constants.database.tables.main.logos)
-        .insert({
-          name: filename.split('-').slice(1).join(''),
-          path,
-        })
-        .returning('*');
+      if (createProjectDto.file_name) {
+        const ts = new Date().getTime().toString(16);
+        const filename = `${ts}-${createProjectDto.file_name}`;
+        const path = `logos/${filename}`;
+
+        logoUploadUrl = await this.mediaService.getPresignedUrl(
+          new PutObjectCommand({
+            Bucket: this.configService.get<string>('spaces.bucket'),
+            Key: `logos/${filename}`,
+            ACL: 'public-read',
+          }),
+        );
+
+        [createdLogo] = await this.databaseService
+          .connection(constants.database.tables.main.logos)
+          .insert({
+            name: filename.split('-').slice(1).join(''),
+            path,
+          })
+          .returning('*');
+      }
 
       const payment = await this.paymentsService.createSubscription(
         createProjectDto.physical_name,
@@ -113,7 +118,7 @@ export class ProjectsService {
         .insert({
           physical_name: createProjectDto.physical_name,
           logical_name: createProjectDto.logical_name,
-          logo_id: createdLogo.id,
+          logo_id: createdLogo?.id,
           active: createProjectDto.product === 'free',
           stripe_customer_id: createProjectDto.product === 'free' ? '' : payment.data.customer,
         })
@@ -140,7 +145,7 @@ export class ProjectsService {
         description: 'system api key',
       });
 
-      return { logo_url: url, stripe_url: payment.data.url };
+      return { logo_url: logoUploadUrl, stripe_url: payment.data.url };
     } catch (error) {
       this.logger.error({
         action: 'create',
@@ -207,7 +212,7 @@ export class ProjectsService {
         id: p.id,
         logical_name: p.logical_name,
         physical_name: p.physical_name,
-        logo: {
+        logo: logo && {
           ...logo,
           path: await this.mediaService.getPresignedUrl(
             new GetObjectCommand({
@@ -264,7 +269,7 @@ export class ProjectsService {
     return {
       ...project,
       api_key: system_api_key.api_key,
-      logo: {
+      logo: logo && {
         ...logo,
         path: await this.mediaService.getPresignedUrl(
           new GetObjectCommand({
