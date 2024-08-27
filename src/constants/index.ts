@@ -30,6 +30,9 @@ export default {
     transactional: {
       betaAccepted: 'clwajc13n00shrwcjcgysz52e',
       verifyAccount: 'clwao8gil01k553nqnb05y6bt',
+      accountVerified: 'cm0ccd47s00grw2szgvamh4nt',
+      forgotPassword: 'cm0bicg4702en44c5yp4r5pru',
+      passwordUpdated: 'cm0bj3kec00cmbgo5b4ho65cu',
     },
   },
 };

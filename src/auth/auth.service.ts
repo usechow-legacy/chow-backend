@@ -217,8 +217,7 @@ export class AuthService {
     const tokens = this.signTokens(payload);
     this.updateRefreshToken(admin.id, tokens.refresh_token, client_id, true);
 
-    const message = 'Your email account is now verified.';
-    this.mailService.sendMail(admin.email, 'ChowCMS - Account verified', message);
+    this.mailService.sendTransactional(admin.email, constants.mail.transactional.accountVerified, {});
 
     return { ...tokens };
   }
@@ -299,80 +298,85 @@ export class AuthService {
   }
 
   async sendResetPasswordEmail(forgotPasswordDto: ForgotPasswordDto) {
-    const { email } = forgotPasswordDto;
-
-    const ts = new Date().getTime().toString(16);
-    const otp = (ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')).substring(0, 32);
-
-    const [emailFound] = await this.database.connection(constants.database.tables.main.reset_passwords).where({
-      email,
-    });
-
     try {
-      if (emailFound) {
-        await this.database
-          .connection(constants.database.tables.main.reset_passwords)
-          .update({
-            token: otp,
-            expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
-          })
-          .where({
-            email,
-          });
-      } else {
-        await this.database.connection(constants.database.tables.main.reset_passwords).insert({
-          token: otp,
-          email,
-          expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
-        });
-      }
-    } catch (error) {
-      // If email doesn't exist, return without sending the email
-      return;
-    }
+      const { email } = forgotPasswordDto;
 
-    const message = `Click <a href="https://www.${this.configService.get<string>('app_url')}/auth/reset-password?code=${otp}">here<a> to reset your password.`;
-    this.mailService.sendMail(email, 'ChowCMS - Password reset', message);
+      const ts = new Date().getTime().toString(16);
+      const otp = (ts + crypto.randomBytes(Math.round((32 - ts.length) / 2)).toString('hex')).substring(0, 32);
+
+      const user = await this.database.connection(constants.database.tables.main.admins).where({ email }).first();
+
+      // If the user does not exist, return early because we don't want to let the user know that the email doesn't exist.
+      if (!user) {
+        return;
+      }
+
+      await this.database.connection(constants.database.tables.main.reset_passwords).delete().where({ email });
+      await this.database.connection(constants.database.tables.main.reset_passwords).insert({
+        email,
+        token: otp,
+        expires_in: new Date(new Date().setMinutes(new Date().getMinutes() + 10)),
+      });
+
+      this.mailService.sendTransactional(email, constants.mail.transactional.forgotPassword, {
+        code: otp,
+      });
+    } catch (error) {
+      this.logger.error({
+        context: 'auth.service, sendResetPasswordEmail',
+        message: 'Failed to update reset password record',
+        data: { message: error.message, stack: error.stack },
+      });
+      throw new InternalServerErrorException('Failed to update reset password record');
+    }
   }
 
   async assignNewPassword(resetPasswordDto: ResetPasswordDto) {
-    const { password, passwordConfirmation, code } = resetPasswordDto;
+    try {
+      const { password, passwordConfirmation, code } = resetPasswordDto;
 
-    if (password != passwordConfirmation) {
-      throw new BadRequestException('The passwords do not match');
-    }
+      if (password !== passwordConfirmation) {
+        throw new BadRequestException('The passwords do not match');
+      }
 
-    const [selectResult] = await this.database
-      .connection(constants.database.tables.main.reset_passwords)
-      .select('*')
-      .where({
+      const [selectResult] = await this.database
+        .connection(constants.database.tables.main.reset_passwords)
+        .select('*')
+        .where({
+          token: code,
+        });
+
+      if (!selectResult) {
+        throw new BadRequestException('The code provided is invalid');
+      }
+
+      await this.database.connection(constants.database.tables.main.reset_passwords).del().where({
         token: code,
       });
 
-    if (!selectResult) {
-      throw new BadRequestException('The code provided is invalid');
-    }
+      if (selectResult.expires_in < new Date()) {
+        throw new BadRequestException('The code provided is invalid');
+      }
 
-    await this.database.connection(constants.database.tables.main.reset_passwords).del().where({
-      token: code,
-    });
+      const hash = await bcrypt.hash(resetPasswordDto.password, 10);
 
-    if (selectResult.expires_in < new Date()) {
-      throw new BadRequestException('The code provided is invalid');
-    }
+      await this.database
+        .connection(constants.database.tables.main.admins)
+        .update({
+          hash,
+        })
+        .where({
+          email: selectResult.email,
+        });
 
-    const hash = await bcrypt.hash(resetPasswordDto.password, 10);
-
-    await this.database
-      .connection(constants.database.tables.main.admins)
-      .update({
-        hash,
-      })
-      .where({
-        email: selectResult.email,
+      this.mailService.sendTransactional(selectResult.email, constants.mail.transactional.passwordUpdated, {});
+    } catch (error) {
+      this.logger.error({
+        context: 'auth.service, assignNewPassword',
+        message: 'Failed to update password',
+        data: { message: error.message, stack: error.stack },
       });
-
-    const message = `Password updated successfully! Go <a href="https://www.${this.configService.get<string>('app_url')}/login">here</a> and log in.`;
-    this.mailService.sendMail(selectResult.email, 'ChowCMS - Password updated!', message);
+      throw error;
+    }
   }
 }
