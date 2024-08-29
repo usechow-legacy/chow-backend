@@ -87,20 +87,23 @@ export const insertField: (connection: Knex, model: Model, field: ModelFieldType
   }
 };
 
-export const removeFieldsRelations: (connection: Knex, project: string, fieldIds: number[]) => Promise<object> = async (
-  connection,
-  project,
-  fieldIds,
-) => {
+export const removeFieldsRelations: (
+  connection: Knex,
+  project: string,
+  fields: Array<string>,
+) => Promise<object> = async (connection, project, fields) => {
   const deletedRows = await connection
     .withSchema(project)
-    .from(constants.database.tables.tenant.relation_definitions)
+    .from(constants.database.tables.tenant.relations)
     .del()
-    .where({
-      relation_for: 'model',
-    })
-    .whereIn('field_id', fieldIds)
+    .whereIn('field', fields)
     .returning('*');
+
+  if (deletedRows && deletedRows.length > 0) {
+    deletedRows.map(async (relation) =>
+      connection.raw(`DROP TABLE IF EXISTS ${project}.${relation.related_table} CASCADE;`),
+    );
+  }
 
   return deletedRows;
 };
