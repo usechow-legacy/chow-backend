@@ -78,15 +78,15 @@ export class ModelsService {
 
     if (model.sectionId) {
       const [sectionExists] = await connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.sections)
-      .select('*')
-      .where({ id: model.sectionId });
+        .withSchema(project.physical_name)
+        .from(constants.database.tables.tenant.sections)
+        .select('*')
+        .where({ id: model.sectionId });
 
       if (!sectionExists) {
         throw new NotFoundException(['Section with provided id not found']);
       }
-      
+
       if (sectionExists.section_for !== 'model') {
         // eslint-disable-next-line quotes
         throw new BadRequestException(["This section wasn't mean for model!"]);
@@ -474,36 +474,49 @@ export class ModelsService {
       .select('*')
       .where({ physical_name: modelPhysicalName });
 
+    if (!model) throw new NotFoundException(['Model not found']);
+
     this.logger.info({
       context: 'models.service, removeField',
       message: 'Found model',
       data: { model },
     });
 
-    if (!model) throw new NotFoundException(['Model not found']);
+    const [field] = await this.databaseService.connection
+      .withSchema(project.physical_name)
+      .from(constants.database.tables.tenant.model_fields)
+      .select('*')
+      .where({ physical_name: fieldPhysicalName });
+
+    if (!field) {
+      throw new NotFoundException(['Field not found']);
+    }
 
     try {
       await this.databaseService.connection.transaction(async (trx) => {
         // Remove relation if exists
-        const [deletedRelation] = await trx
-          .withSchema(project.physical_name)
-          .from('relations')
-          .del()
-          .where({ field: fieldPhysicalName })
-          .returning('*');
+        if (field.type === FieldTypeEnum.RELATION) {
+          const [deletedRelation] = await trx
+            .withSchema(project.physical_name)
+            .from('relations')
+            .del()
+            .where({ field: fieldPhysicalName })
+            .returning('*');
 
-        this.logger.info({
-          context: 'models.service, removeField',
-          message: 'Found relation',
-          data: { deletedRelation },
-        });
+          this.logger.info({
+            context: 'models.service, removeField',
+            message: 'Found relation',
+            data: { deletedRelation },
+          });
 
-        if (!deletedRelation) {
-          throw new NotFoundException(['Relation not found']);
+          if (!deletedRelation) {
+            throw new NotFoundException(['Relation not found']);
+          }
+
+          // Drop relation table if exists
+          await trx.schema.withSchema(project.physical_name).dropTable(deletedRelation.relation_table);
         }
 
-        // Drop relation table if exists
-        await trx.schema.withSchema(project.physical_name).dropTable(deletedRelation.relation_table);
         // Remove field
         await trx
           .withSchema(project.physical_name)
@@ -511,6 +524,7 @@ export class ModelsService {
           .where({ model_id: model.id, physical_name: fieldPhysicalName })
           .del()
           .returning('*');
+
         // Drop field column in model table
         await trx.schema.withSchema(project.physical_name).alterTable(`m_${model.physical_name}`, (table) => {
           table.dropColumn(fieldPhysicalName);
