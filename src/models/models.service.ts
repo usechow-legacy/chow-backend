@@ -178,8 +178,8 @@ export class ModelsService {
     const [model] = await connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
-      .select('models.*', 'relation_definitions.id AS has_rel')
-      .leftJoin(constants.database.tables.tenant.relation_definitions, 'models.id', 'relation_definitions.model')
+      .select('models.*', 'relations.id AS has_rel')
+      .leftJoin(constants.database.tables.tenant.relations, 'models.physical_name', 'relations.source_model')
       .where({ physical_name: modelPhysicalName });
 
     if (!model) throw new NotFoundException(['Model not found']);
@@ -203,9 +203,9 @@ export class ModelsService {
           .where({ model_id: model.id })
           .returning('*');
 
-        const deletedModelFieldsIds = deletedModelFields.map((obj) => obj.id);
+        const deletedModelFieldsNames = deletedModelFields.map((obj) => obj.physical_name);
 
-        await removeFieldsRelations(trx, project.physical_name, deletedModelFieldsIds);
+        await removeFieldsRelations(trx, project.physical_name, deletedModelFieldsNames);
 
         [deletedModel] = await trx
           .withSchema(project.physical_name)

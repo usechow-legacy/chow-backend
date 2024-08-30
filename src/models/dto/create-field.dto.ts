@@ -1,4 +1,5 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, Length } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsNumber, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 
 export class CreateFieldDto {
   @Length(3, 63)
@@ -35,8 +36,13 @@ export class CreateFieldDto {
   @IsBoolean()
   multiple_values?: boolean;
 
+  @ApiProperty({ type: 'string', minLength: 3, maxLength: 255, required: false })
+  @IsString({ message: 'Placeholder must be a valid string.' })
+  @ValidateIf((data) => {
+    return data.placeholder !== '';
+  })
   @IsOptional()
-  @Length(1, 40)
+  @Length(3, 255, { message: 'Placeholder must be at lest 3 characters and max 255 characters.' })
   placeholder?: string;
 
   @IsOptional()
