@@ -11,5 +11,5 @@ export class CreateModelDto {
 
   @IsNumber()
   @ValidateIf((object, value) => value !== null) // Allow null (to validate correctly, the condition should return false)
-  section_id?: number|null;
+  section_id?: number | null;
 }

@@ -98,7 +98,7 @@ export class ModelsService {
 
       await connection.transaction(async (trx) => {
         await createModelTable(trx, project.physical_name, model);
-        insertedModel = await insertModel(trx.withSchema(project.physical_name), model);
+        insertedModel = await insertModel(this.logger, trx.withSchema(project.physical_name), model);
       });
 
       return Model.toJson(insertedModel);
