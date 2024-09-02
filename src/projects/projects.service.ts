@@ -306,7 +306,7 @@ export class ProjectsService {
     return {
       ...updatedProject,
       admins,
-      logo: {
+      logo: logo && {
         ...logo,
         path: await this.mediaService.getPresignedUrl(
           new GetObjectCommand({
