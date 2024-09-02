@@ -3,6 +3,7 @@ import { Knex } from 'knex';
 import constants from 'src/constants';
 import { getFieldTypeById } from 'src/constants/fieldTypes';
 import { Model, ModelType, ModelJsonType, ModelField, ModelFieldType, ModelFieldJsonType } from './entities';
+import { PinoLogger } from 'nestjs-pino';
 
 export const checkIfModelExists: (
   connection: Knex.QueryBuilder,
@@ -28,25 +29,30 @@ export const createModelTable = async (connection: Knex, project: string, model:
   }
 };
 
-export const insertModel: (connection: Knex.QueryBuilder, model: ModelType) => Promise<Model> = async (
-  connection,
-  model,
-) => {
-  const [inserted]: ModelJsonType[] = await connection
-    .from(constants.database.tables.tenant.models)
-    .insert({
-      logical_name: model.logicalName,
-      physical_name: model.physicalName,
-      description: model.description,
-      section_id: model.sectionId,
-    })
-    .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
+export const insertModel: (
+  logger: PinoLogger,
+  connection: Knex.QueryBuilder,
+  model: ModelType,
+) => Promise<Model> = async (logger, connection, model) => {
+  try {
+    const [inserted]: ModelJsonType[] = await connection
+      .from(constants.database.tables.tenant.models)
+      .insert({
+        logical_name: model.logicalName,
+        physical_name: model.physicalName,
+        description: model.description,
+        section_id: model.sectionId !== 0 ? model.sectionId : null,
+      })
+      .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
 
-  if (!inserted) {
+    if (!inserted) {
+      throw new Error('Error inserting model');
+    }
+    return Model.fromJson(inserted);
+  } catch (error) {
+    logger.error('Error inserting model', { error });
     throw new Error('Error inserting model');
   }
-
-  return Model.fromJson(inserted);
 };
 
 export const insertField: (connection: Knex, model: Model, field: ModelFieldType) => Promise<ModelFieldType> = async (
