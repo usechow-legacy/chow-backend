@@ -392,7 +392,7 @@ export class ContentService {
     await Promise.all(
       modelFields.map(async (field) => {
         const contentData = updateContentDto[field.physicalName];
-        if (!contentData) return;
+        if (contentData == undefined) return;
         validateContentDtoField(field, contentData);
 
         // Do the elaboration based on the field type
