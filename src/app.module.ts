@@ -28,6 +28,7 @@ import { UsersModule } from './users/users.module';
       pinoHttp:
         process.env.NODE_ENV === 'development'
           ? {
+              level: 'error',
               transport: {
                 target: 'pino-pretty',
               },

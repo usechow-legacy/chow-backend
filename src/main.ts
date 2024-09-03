@@ -8,8 +8,6 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  console.log(process.env.NODE_ENV);
-
   // const app = await NestFactory.create(AppModule, { bufferLogs: true });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     bufferLogs: true,

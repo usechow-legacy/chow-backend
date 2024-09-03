@@ -256,7 +256,6 @@ export class ProjectsService {
       id: projectQueryResult.id,
       logical_name: projectQueryResult.logical_name,
       physical_name: projectQueryResult.physical_name,
-      logo: { ...logo, path: `https://cdn.usechow.com/${logo.path}` },
       admins: adminsList,
       active: projectQueryResult.active,
     };
