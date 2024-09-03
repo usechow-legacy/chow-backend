@@ -32,7 +32,8 @@ export class ModelsService {
     return this.databaseService.connection
       .withSchema(project.physical_name)
       .select('id', 'logical_name', 'physical_name', 'description', 'section_id')
-      .from(constants.database.tables.tenant.models);
+      .from(constants.database.tables.tenant.models)
+      .orderBy('id');
   }
 
   async findOne(project: Project, modelPhysicalName: string) {
@@ -50,7 +51,8 @@ export class ModelsService {
       .withSchema(project.physical_name)
       .select('*')
       .from(constants.database.tables.tenant.model_fields)
-      .where({ model_id: model.id });
+      .where({ model_id: model.id })
+      .orderBy('id');
 
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];

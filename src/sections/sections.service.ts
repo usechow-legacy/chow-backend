@@ -30,7 +30,8 @@ export class SectionsService {
           if (type) {
             queryBuilder.where({ section_for: type });
           }
-        });
+        })
+        .orderBy('id');
 
       const map = new Map();
 
