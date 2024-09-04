@@ -366,12 +366,14 @@ export class ModelsService {
                 table
                   .foreign(model.physical_name)
                   .references('id')
-                  .inTable(`${project.physical_name}.m_${model.physical_name}`);
+                  .inTable(`${project.physical_name}.m_${model.physical_name}`)
+                  .onDelete('CASCADE');
                 table.integer(target_model.physical_name).unsigned().notNullable();
                 table
                   .foreign(target_model.physical_name)
                   .references('id')
-                  .inTable(`${project.physical_name}.m_${target_model.physical_name}`);
+                  .inTable(`${project.physical_name}.m_${target_model.physical_name}`)
+                  .onDelete('CASCADE');
                 table.timestamps(false, true);
               },
             );
