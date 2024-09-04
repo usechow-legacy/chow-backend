@@ -260,10 +260,10 @@ export class ModelsService {
       }
 
       if (
-        !createFieldDto.relation_type &&
-        createFieldDto.relation_type.toLowerCase() !== '1x1' &&
-        createFieldDto.relation_type.toLowerCase() !== '1xN' &&
-        createFieldDto.relation_type.toLowerCase() !== 'NxN'
+        !createFieldDto.relation_type ||
+        (createFieldDto.relation_type.toLowerCase() !== '1x1' &&
+          createFieldDto.relation_type.toLowerCase() !== '1xn' &&
+          createFieldDto.relation_type.toLowerCase() !== 'nxn')
       ) {
         throw new BadRequestException(['relation_type must be "1x1", "1xN" or "NxN"']);
       }
