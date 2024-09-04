@@ -24,4 +24,4 @@ COPY .yarn ./.yarn
 RUN yarn
 
 EXPOSE 8080
-CMD ["doppler", "run", "--", "node", "dist/src/main.js"]
+CMD ["node", "dist/src/main.js"]
