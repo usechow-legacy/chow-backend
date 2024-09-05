@@ -1,7 +1,6 @@
-import { IsOptional, Length } from 'class-validator';
+import { IsOptional, Length, ValidateIf } from 'class-validator';
 
 export class UpdateFieldDto {
-  @IsOptional()
   @Length(3, 63)
   logical_name: string;
 
@@ -10,6 +9,9 @@ export class UpdateFieldDto {
   description: string;
 
   @IsOptional()
-  @Length(1, 40)
+  @ValidateIf((data) => {
+    return data.placeholder !== '';
+  })
+  @Length(3, 255, { message: 'Placeholder must be at lest 3 characters and max 255 characters.' })
   placeholder?: string;
 }
