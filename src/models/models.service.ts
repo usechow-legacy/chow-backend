@@ -194,17 +194,40 @@ export class ModelsService {
       let deletedModel;
 
       await connection.transaction(async (trx) => {
-        const deletedRelations = await trx
+        // Check if there's any relation fields inside this model
+        let deletedRelations = await trx
           .withSchema(project.physical_name)
           .from('relations')
           .del()
           .where({ source_model: modelPhysicalName })
-          .orWhere({ destination_model: modelPhysicalName })
           .returning('*');
 
         deletedRelations.forEach(
           async (r) => await trx.schema.withSchema(project.physical_name).dropTable(r.relation_table),
         );
+
+        // Check if there's any relation fields that point to this
+        // field and if so, delete those relations
+        deletedRelations = await trx
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.relations)
+          .where({
+            destination_model: modelPhysicalName,
+          })
+          .del()
+          .returning('*');
+
+        deletedRelations.forEach(async (r) => {
+          await trx.schema.withSchema(project.physical_name).dropTable(r.relation_table);
+          await trx
+            .withSchema(project.physical_name)
+            .from(constants.database.tables.tenant.model_fields)
+            .where({ physical_name: r.field })
+            .del();
+          await trx.schema.withSchema(project.physical_name).alterTable(`m_${r.source_model}`, (table) => {
+            table.dropColumn(r.field);
+          });
+        });
 
         await trx
           .withSchema(project.physical_name)
@@ -504,13 +527,36 @@ export class ModelsService {
 
     try {
       await this.databaseService.connection.transaction(async (trx) => {
+        // Check if there's any relation fields that point to this
+        // field and if so, delete those relations
+        const deletedRelations = await trx
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.relations)
+          .where({
+            display_field: fieldPhysicalName,
+          })
+          .del()
+          .returning('*');
+
+        deletedRelations.forEach(async (r) => {
+          await trx.schema.withSchema(project.physical_name).dropTable(r.relation_table);
+          await trx
+            .withSchema(project.physical_name)
+            .from(constants.database.tables.tenant.model_fields)
+            .where({ physical_name: r.field })
+            .del();
+          await trx.schema.withSchema(project.physical_name).alterTable(`m_${r.source_model}`, (table) => {
+            table.dropColumn(r.field);
+          });
+        });
+
         // Remove relation if exists
         if (field.type === FieldTypeEnum.RELATION) {
           const [deletedRelation] = await trx
             .withSchema(project.physical_name)
-            .from('relations')
+            .from(constants.database.tables.tenant.relations)
             .del()
-            .where({ field: fieldPhysicalName })
+            .where({ source_model: modelPhysicalName, field: fieldPhysicalName })
             .returning('*');
 
           this.logger.info({
