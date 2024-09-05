@@ -14,7 +14,7 @@ import { Project } from 'src/projects/entities';
 import { FieldTypeEnum, fieldTypes, getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, UpdateFieldDto, UpdateModelDto } from './dto';
 import { FieldType, Model, ModelType } from './entities';
-import { checkIfModelExists, createModelTable, insertModel, removeFieldsRelations } from './models.utils';
+import { checkIfModelExists, createModelTable, insertModel } from './models.utils';
 
 @Injectable()
 export class ModelsService {
@@ -186,28 +186,32 @@ export class ModelsService {
 
     if (!model) throw new NotFoundException(['Model not found']);
 
-    if (model.has_rel) throw new ConflictException(['Model has associated relations']);
+    // if (model.has_rel) throw new ConflictException(['Model has associated relations']);
 
     delete model.has_rel;
-
-    await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.models);
 
     try {
       let deletedModel;
 
       await connection.transaction(async (trx) => {
-        await trx.schema.withSchema(project.physical_name).dropTable(`m_${modelPhysicalName}`);
+        const deletedRelations = await trx
+          .withSchema(project.physical_name)
+          .from('relations')
+          .del()
+          .where({ source_model: modelPhysicalName })
+          .orWhere({ destination_model: modelPhysicalName })
+          .returning('*');
 
-        const deletedModelFields = await trx
+        deletedRelations.forEach(
+          async (r) => await trx.schema.withSchema(project.physical_name).dropTable(r.relation_table),
+        );
+
+        await trx
           .withSchema(project.physical_name)
           .from('model_fields')
           .del()
           .where({ model_id: model.id })
           .returning('*');
-
-        const deletedModelFieldsNames = deletedModelFields.map((obj) => obj.physical_name);
-
-        await removeFieldsRelations(trx, project.physical_name, deletedModelFieldsNames);
 
         [deletedModel] = await trx
           .withSchema(project.physical_name)
@@ -215,6 +219,8 @@ export class ModelsService {
           .del()
           .where({ id: model.id })
           .returning(['id', 'logical_name', 'physical_name', 'description', 'section_id']);
+
+        await trx.schema.withSchema(project.physical_name).dropTable(`m_${modelPhysicalName}`);
       });
 
       return deletedModel;
