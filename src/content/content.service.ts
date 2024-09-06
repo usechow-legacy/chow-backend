@@ -140,12 +140,18 @@ export class ContentService {
       return newRow;
     });
 
+    const [totalItems] = await this.databaseService.connection
+      .withSchema(project.physical_name)
+      .from(`m_${model.physical_name}`)
+      .count('id');
+
     try {
       return {
         data: await Promise.all(content),
         pagination: {
           ...pagination,
           has_more: hasMore,
+          total: totalItems.count,
           prev:
             pagination.page > 0
               ? `${this.configService.get('host')}/v1/content?page=${pagination.page - 1}&limit=${pagination.limit}`
