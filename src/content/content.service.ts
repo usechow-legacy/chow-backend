@@ -274,19 +274,7 @@ export class ContentService {
    * @throws InternalServerErrorException - If there is an error during the creation of the content.
    */
   async create(project: Project, modelPhysicalName: string, createContentDto: CreateContentDto) {
-    this.logger.info({
-      context: 'content.service, create',
-      message: `Creating content for model: ${modelPhysicalName}`,
-      data: { project, modelPhysicalName, createContentDto },
-    });
-
-    // Get model
     const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
-    this.logger.info({
-      context: 'content.service, create',
-      message: 'Found model',
-      data: { model },
-    });
 
     // Validate and format data
     const { fields, relations } = await validateInput(

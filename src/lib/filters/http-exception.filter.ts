@@ -16,6 +16,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const data = exception.getResponse();
     const status = exception.getStatus();
 
+    if (typeof data === 'object' && data['message']) {
+      delete data['message'];
+    }
+
     this.logger.error(
       {
         timestamp: new Date().toISOString(),
@@ -31,8 +35,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     reply.status(status).send({
       statusCode: status,
-      timestamp: new Date().toISOString(),
-      path: request.url,
+      message: exception.message,
     });
   }
 }
