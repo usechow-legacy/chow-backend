@@ -287,7 +287,6 @@ export const fieldSchemas = {
 };
 
 export const getContentValidator = (fields: Array<Field>) => {
-  console.log(fields);
   let schema = v.object({});
   fields?.forEach((field) => {
     schema = v.object({
@@ -304,7 +303,6 @@ export const getContentValidator = (fields: Array<Field>) => {
 };
 
 export const validateAndFormatContent = async (model: Model, content: Record<string, unknown>) => {
-  console.log(model);
   const validator = getContentValidator(model.fields);
   const parsed = v.safeParse(validator, content);
 
