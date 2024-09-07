@@ -6,7 +6,7 @@ import { ApiKeyGuard } from 'src/settings/guards';
 import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { ContentQueryDecorator } from 'src/utils/content-query.decorator';
 import { ContentService } from './content.service';
-import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { UpdateContentDto } from './dto/index';
 import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 import { ProjectGuard } from 'src/projects/guards/';
 
@@ -51,7 +51,7 @@ export class ContentController {
   create(
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
-    @Body() createContentDto: CreateContentDto,
+    @Body() createContentDto: Record<string, unknown>,
   ) {
     if (!model) {
       throw new BadRequestException(['model id must be present in the header']);

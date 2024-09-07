@@ -15,14 +15,14 @@ import constants from 'src/constants';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
 import { DatabaseService } from 'src/database/database.service';
-import { validateInput } from 'src/lib/content';
+import { validateAndFormatContent, validateInput } from 'src/content/lib/validation';
 import ModelEntity, { ModelRaw } from 'src/lib/entities/model.entity';
 import { MediaService } from 'src/media/media.service';
 import { ModelField, ModelFieldType } from 'src/models/entities';
 import { ModelsService } from 'src/models/models.service';
 import { Project } from 'src/projects/entities';
 import { validateContentDtoField, validateMediaFieldIds } from './content.utils';
-import { CreateContentDto, UpdateContentDto } from './dto/index';
+import { UpdateContentDto } from './dto/index';
 import { buildQuery } from './lib/utils';
 
 type DataToAddType = {
@@ -273,8 +273,11 @@ export class ContentService {
    * @throws NotFoundException - If the model is not found.
    * @throws InternalServerErrorException - If there is an error during the creation of the content.
    */
-  async create(project: Project, modelPhysicalName: string, createContentDto: CreateContentDto) {
+  async create(project: Project, modelPhysicalName: string, createContentDto: Record<string, unknown>) {
     const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
+
+    const validatedData = validateAndFormatContent(ModelEntity.fromJson(model), createContentDto);
+    return validatedData;
 
     // Validate and format data
     const { fields, relations } = await validateInput(

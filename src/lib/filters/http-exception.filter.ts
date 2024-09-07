@@ -36,6 +36,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     reply.status(status).send({
       statusCode: status,
       message: exception.message,
+      data: data['response'],
     });
   }
 }

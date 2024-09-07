@@ -1,12 +1,14 @@
 /* eslint-disable no-case-declarations */
-import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException, UnprocessableEntityException } from '@nestjs/common';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import FieldEntity from 'src/lib/entities/field.entity';
+import FieldEntity, { Field } from 'src/lib/entities/field.entity';
 import * as bcrypt from 'bcrypt';
 import * as EmailValidator from 'email-validator';
 import moment from 'moment';
 import { PinoLogger } from 'nestjs-pino';
 import { Knex } from 'knex';
+import * as v from 'valibot';
+import { Model } from 'src/lib/entities/model.entity';
 
 export const validateInput = async (
   fields: Array<FieldEntity>,
@@ -160,4 +162,158 @@ export const validateInput = async (
   }
 
   return data;
+};
+
+type FieldSchemaInput = {
+  name: string;
+  required: boolean;
+  multipleValues?: boolean;
+};
+
+export const fieldSchemas = {
+  [FieldTypeEnum.TEXT]: (config: FieldSchemaInput) => {
+    const schema = v.pipe(
+      v.string(`${config.name} must be a valid string.`),
+      v.trim(),
+      v.nonEmpty(`${config.name} cannot be empty.`),
+    );
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.FORMATTED_TEXT]: (config: FieldSchemaInput) => {
+    const schema = v.pipe(v.any(), v.trim(), v.nonEmpty(`${config.name} cannot be empty.`));
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.EMAIL]: (config: FieldSchemaInput) => {
+    const schema = v.pipe(
+      v.string(`${config.name} must be a valid email address.`),
+      v.trim(),
+      v.email(`${config.name} must be a valid email address.`),
+    );
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.NUMBER]: (config: FieldSchemaInput) => {
+    const schema = v.number(`${config.name} must be a valid number.`);
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.DECIMAL_NUMBER]: (config: FieldSchemaInput) => {
+    const schema = v.number(`${config.name} must be a valid number.`);
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.DATE]: (config: FieldSchemaInput) => {
+    const schema = v.date(`${config.name} must be a valid date.`);
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.HIDDEN_TEXT]: (config: FieldSchemaInput) => {
+    const schema = v.pipe(
+      v.string(`${config.name} must be a valid string.`),
+      v.trim(),
+      v.nonEmpty(`${config.name} cannot be empty.`),
+    );
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.MEDIA]: (config: FieldSchemaInput) => {
+    let schema:
+      | v.ArraySchema<v.NumberSchema<string>, string>
+      | v.SchemaWithPipe<[v.ArraySchema<v.NumberSchema<string>, string>, v.MaxLengthAction<number[], 1, string>]>;
+
+    if (config.multipleValues) {
+      schema = v.array(
+        v.number(`${config.name} must be a valid numeric array.`),
+        `${config.name} must be a valid numeric array.`,
+      );
+    } else {
+      schema = v.pipe(
+        v.array(
+          v.number(`${config.name} must be a valid numeric array.`),
+          `${config.name} must be a valid numeric array.`,
+        ),
+        v.maxLength(1, `${config.name} must contain a single value.`),
+      );
+    }
+
+    if (!config.required) {
+      return v.optional(schema, []);
+    }
+
+    return v.pipe(schema, v.minLength(1, `${config.name} must contain at least one value.`));
+  },
+  [FieldTypeEnum.RELATION]: (config: FieldSchemaInput) => {
+    const schema = v.array(
+      v.number(`${config.name} must be a valid numeric array.`),
+      `${config.name} must be a valid numeric array.`,
+    );
+    if (!config.required) {
+      return v.optional(schema, []);
+    }
+
+    return schema;
+  },
+  [FieldTypeEnum.BOOLEAN]: (config: FieldSchemaInput) => {
+    const schema = v.boolean(`${config.name} must be a valid boolean value.`);
+    if (!config.required) {
+      return v.optional(schema, null);
+    }
+
+    return schema;
+  },
+};
+
+export const getContentValidator = (fields: Array<Field>) => {
+  console.log(fields);
+  let schema = v.object({});
+  fields?.forEach((field) => {
+    schema = v.object({
+      ...schema.entries,
+      [field.physicalName]: fieldSchemas[field.type]({
+        name: field.logicalName,
+        required: field.required,
+        multipleValues: field.multipleValues,
+      }),
+    });
+  });
+
+  return schema;
+};
+
+export const validateAndFormatContent = async (model: Model, content: Record<string, unknown>) => {
+  console.log(model);
+  const validator = getContentValidator(model.fields);
+  const parsed = v.safeParse(validator, content);
+
+  if (!parsed.success) {
+    throw new UnprocessableEntityException({
+      message: 'Content validation error',
+      response: v.flatten(parsed.issues).nested,
+    });
+  }
+
+  return { content };
 };
