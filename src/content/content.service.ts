@@ -276,7 +276,12 @@ export class ContentService {
   async create(project: Project, modelPhysicalName: string, createContentDto: Record<string, unknown>) {
     const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
 
-    const validatedData = validateAndFormatContent(ModelEntity.fromJson(model), createContentDto);
+    const validatedData = validateAndFormatContent(
+      project.physical_name,
+      ModelEntity.fromJson(model),
+      createContentDto,
+      this.databaseService.connection,
+    );
     return validatedData;
 
     // Validate and format data

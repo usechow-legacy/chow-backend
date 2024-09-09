@@ -1,7 +1,7 @@
 /* eslint-disable no-case-declarations */
 import { BadRequestException, InternalServerErrorException, UnprocessableEntityException } from '@nestjs/common';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import FieldEntity, { Field } from 'src/lib/entities/field.entity';
+import FieldEntity, { Field, Relation } from 'src/lib/entities/field.entity';
 import * as bcrypt from 'bcrypt';
 import * as EmailValidator from 'email-validator';
 import moment from 'moment';
@@ -9,6 +9,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Knex } from 'knex';
 import * as v from 'valibot';
 import { Model } from 'src/lib/entities/model.entity';
+import RelationEnum from 'src/lib/types/relation.enum';
 
 export const validateInput = async (
   fields: Array<FieldEntity>,
@@ -168,6 +169,7 @@ type FieldSchemaInput = {
   name: string;
   required: boolean;
   multipleValues?: boolean;
+  relation?: Relation;
 };
 
 export const fieldSchemas = {
@@ -265,7 +267,87 @@ export const fieldSchemas = {
 
     return v.pipe(schema, v.minLength(1, `${config.name} must contain at least one value.`));
   },
-  [FieldTypeEnum.RELATION]: (config: FieldSchemaInput) => {
+  [FieldTypeEnum.RELATION]: (config: FieldSchemaInput, project: string, connection: Knex) => {
+    if (config.relation.relationType === RelationEnum.ONE_TO_ONE) {
+      const schema = v.pipeAsync(
+        v.array(
+          v.number(`${config.name} must be a valid numeric array.`),
+          `${config.name} must be a valid numeric array.`,
+        ),
+        v.excludes(0, 'Selected ID cannot contain 0.'),
+        v.maxLength(1, `${config.name} must contain a single value.`),
+        v.checkAsync(async (value) => {
+          if (!value[0]) {
+            return true;
+          }
+          const found = await connection
+            .withSchema(project)
+            .from(`m_${config.relation.destinationModel}`)
+            .where({ id: value[0] })
+            .first();
+          return !!found;
+        }, `${config.name} selected ID not found in ${config.relation.destinationModel}.`),
+      );
+      if (!config.required) {
+        return v.optionalAsync(schema, []);
+      }
+
+      return v.pipeAsync(schema, v.minLength(1, `${config.name} must contain at least one value.`));
+    }
+
+    if (config.relation.relationType === RelationEnum.ONE_TO_MANY) {
+      const schema = v.pipeAsync(
+        v.array(
+          v.number(`${config.name} must be a valid numeric array.`),
+          `${config.name} must be a valid numeric array.`,
+        ),
+        v.excludes(0, 'Selected ID cannot contain 0.'),
+        v.maxLength(1, `${config.name} must contain a single value.`),
+        v.checkAsync(async (value) => {
+          if (!value[0]) {
+            return true;
+          }
+          const found = await connection
+            .withSchema(project)
+            .from(`m_${config.relation.destinationModel}`)
+            .where({ id: value[0] })
+            .first();
+          return !!found;
+        }, `${config.name} selected ID not found in ${config.relation.destinationModel}.`),
+      );
+      if (!config.required) {
+        return v.optionalAsync(schema, []);
+      }
+
+      return v.pipeAsync(schema, v.minLength(1, `${config.name} must contain at least one value.`));
+    }
+
+    if (config.relation.relationType === RelationEnum.MANY_TO_MANY) {
+      const schema = v.pipeAsync(
+        v.array(
+          v.number(`${config.name} must be a valid numeric array.`),
+          `${config.name} must be a valid numeric array.`,
+        ),
+        v.excludes(0, 'Selected ID cannot contain 0.'),
+        v.checkAsync(async (value) => {
+          if (!value || !Array.isArray(value) || value.length === 0) {
+            return true;
+          }
+          const found = await connection
+            .withSchema(project)
+            .from(`m_${config.relation.destinationModel}`)
+            .whereIn('id', value);
+
+          return found.length === value.length;
+        }, `${config.name} selected ID not found in ${config.relation.destinationModel}.`),
+      );
+      if (!config.required) {
+        return v.optionalAsync(schema, []);
+      }
+
+      return v.pipeAsync(schema, v.minLength(1, `${config.name} must contain at least one value.`));
+    }
+
     const schema = v.array(
       v.number(`${config.name} must be a valid numeric array.`),
       `${config.name} must be a valid numeric array.`,
@@ -286,25 +368,35 @@ export const fieldSchemas = {
   },
 };
 
-export const getContentValidator = (fields: Array<Field>) => {
-  let schema = v.object({});
+export const getContentValidator = (project: string, fields: Array<Field>, connection: Knex) => {
+  let schema = v.objectAsync({});
   fields?.forEach((field) => {
-    schema = v.object({
+    schema = v.objectAsync({
       ...schema.entries,
-      [field.physicalName]: fieldSchemas[field.type]({
-        name: field.logicalName,
-        required: field.required,
-        multipleValues: field.multipleValues,
-      }),
+      [field.physicalName]: fieldSchemas[field.type](
+        {
+          name: field.logicalName,
+          required: field.required,
+          multipleValues: field.multipleValues,
+          relation: field.relation,
+        },
+        project,
+        connection,
+      ),
     });
   });
 
   return schema;
 };
 
-export const validateAndFormatContent = async (model: Model, content: Record<string, unknown>) => {
-  const validator = getContentValidator(model.fields);
-  const parsed = v.safeParse(validator, content);
+export const validateAndFormatContent = async (
+  project: string,
+  model: Model,
+  content: Record<string, unknown>,
+  connection: Knex,
+) => {
+  const validator = getContentValidator(project, model.fields, connection);
+  const parsed = await v.safeParseAsync(validator, content);
 
   if (!parsed.success) {
     throw new UnprocessableEntityException({
