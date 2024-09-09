@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './lib/filters/http-exception.filter';
 
 async function bootstrap() {
   // const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -35,6 +36,8 @@ async function bootstrap() {
   });
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalFilters(new HttpExceptionFilter(app.get(Logger)));
+
   await app.listen(8080, '0.0.0.0', (err, address) => {
     if (err) {
       console.error({ err }, 'Error starting server');

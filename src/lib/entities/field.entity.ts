@@ -10,15 +10,17 @@ export type Field = {
   required: boolean;
   multipleValues: boolean;
   placeholder: string;
-  relation: {
-    id: number;
-    physicalName: string;
-    displayField: string;
-    relationType: string;
-    destinationModel: string;
-  };
+  relation?: Relation;
   createdAt: string;
   updatedAt: string;
+};
+
+export type Relation = {
+  id: number;
+  physicalName: string;
+  displayField: string;
+  relationType: string;
+  destinationModel: string;
 };
 
 export type FieldRaw = {
@@ -31,15 +33,17 @@ export type FieldRaw = {
   required: boolean;
   multiple_values: boolean;
   placeholder: string;
-  relation: {
-    id: number;
-    physical_name: string;
-    display_field: string;
-    relation_type: string;
-    destination_model: string;
-  };
+  relation?: RelationRaw;
   created_at: string;
   updated_at: string;
+};
+
+export type RelationRaw = {
+  id: number;
+  physical_name: string;
+  display_field: string;
+  relation_type: string;
+  destination_model: string;
 };
 
 export default class FieldEntity {
@@ -52,13 +56,7 @@ export default class FieldEntity {
   readonly required: boolean;
   readonly multipleValues: boolean;
   readonly placeholder: string;
-  readonly relation: {
-    id: number;
-    physicalName: string;
-    displayField: string;
-    relationType: string;
-    destinationModel: string;
-  };
+  readonly relation?: Relation;
   readonly createdAt: string;
   readonly updatedAt: string;
 

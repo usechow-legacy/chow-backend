@@ -1,8 +1,9 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Knex } from 'knex';
 import { difference } from 'lodash';
 import { ModelFieldJsonType } from 'src/models/entities';
 import { ContentQueryParams, FilterInput } from '../types/content.types';
+import RelationEnum from 'src/lib/types/relation.enum';
 
 export const filtersMapping = {
   eq: (input: FilterInput) => input.query.where(input.field, input.value),
@@ -79,4 +80,77 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, conten
     .where('relations.id_1', contentId);
 
   return query;
+};
+
+export const getRelationMetadata = async ({
+  connection,
+  schema,
+  transaction,
+  field,
+}: {
+  connection: Knex;
+  schema: string;
+  transaction: Knex.Transaction;
+  field: string;
+}): Promise<{
+  id: number;
+  source: string;
+  target: string;
+  type: RelationEnum;
+  field: string;
+  relationTable: string;
+  displayField: string;
+}> => {
+  const relation = await connection
+    .withSchema(schema)
+    .transacting(transaction)
+    .from('relations')
+    .where({ field })
+    .first();
+
+  if (!relation) {
+    throw new NotFoundException({ message: 'Relation metadata not found', field });
+  }
+
+  return {
+    id: relation.id,
+    source: relation.source_model,
+    target: relation.destination_model,
+    type: relation.type,
+    field: relation.field,
+    relationTable: relation.relation_table,
+    displayField: relation.display_field,
+  };
+};
+
+export const addRelationItems = async ({
+  connection,
+  project,
+  transaction,
+  item,
+  field,
+  data,
+}: {
+  connection: Knex;
+  project: string;
+  transaction: Knex.Transaction;
+  item: number;
+  field: string;
+  data: Array<number>;
+}) => {
+  const relation = await getRelationMetadata({ connection, schema: project, transaction, field });
+
+  const addedRelation = await connection
+    .withSchema(project)
+    .transacting(transaction)
+    .into(relation.relationTable)
+    .insert(
+      data.map((value: number) => ({
+        [relation.source]: item,
+        [relation.target]: value,
+      })),
+    )
+    .returning('*');
+
+  return addedRelation;
 };

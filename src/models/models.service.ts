@@ -44,7 +44,7 @@ export class ModelsService {
       .where({ physical_name: modelPhysicalName });
 
     if (!model) {
-      throw new NotFoundException(['Model Not Found']);
+      throw new NotFoundException({ message: 'Model not found', project, modelPhysicalName });
     }
 
     const fields = await this.databaseService.connection

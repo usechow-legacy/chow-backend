@@ -28,14 +28,17 @@ import { UsersModule } from './users/users.module';
       pinoHttp:
         process.env.NODE_ENV === 'development'
           ? {
-              level: 'error',
+              level: 'info',
               transport: {
                 target: 'pino-pretty',
               },
+              quietReqLogger: true,
+              autoLogging: false,
             }
           : {
               name: 'Chow Backend',
               level: process.env.NODE_ENV !== 'production' ? 'debug' : 'info',
+              quietReqLogger: true,
               stream: pino.destination({
                 minLength: 4096,
                 sync: false,
