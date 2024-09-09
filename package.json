@@ -13,7 +13,7 @@
     "build": "nest build",
     "start": "infisical run -- nest start",
     "start:dev": "infisical run -- nest start --watch",
-    "start:debug": "nest start --debug --watch",
+    "start:debug": "infisical run -- nest start --debug --watch",
     "start:prod": "node dist/main",
     "test": "jest --verbose --runInBand --detectOpenHandles",
     "test:watch": "infisical run --  jest --verbose --watch --runInBand --detectOpenHandles",
