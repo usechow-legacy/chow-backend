@@ -23,7 +23,7 @@ import { ModelsService } from 'src/models/models.service';
 import { Project } from 'src/projects/entities';
 import { validateContentDtoField, validateMediaFieldIds } from './content.utils';
 import { UpdateContentDto } from './dto/index';
-import { buildQuery } from './lib/utils';
+import { addRelationItems, buildQuery } from './lib/utils';
 
 type DataToAddType = {
   field?: ModelFieldType;
@@ -260,97 +260,56 @@ export class ContentService {
     return requestedContent;
   }
 
-  /**
-   * Creates a new piece of content for a given model.
-   *
-   * @param project - The project for which the content is being created.
-   * @param modelPhysicalName - The physical name of the model for which the content is being created.
-   * @param createContentDto - The data for the new content.
-   *
-   * @returns The newly created content, including any related content.
-   *
-   * @throws BadRequestException - If the model name is not provided or if the content data is invalid.
-   * @throws NotFoundException - If the model is not found.
-   * @throws InternalServerErrorException - If there is an error during the creation of the content.
-   */
   async create(project: Project, modelPhysicalName: string, createContentDto: Record<string, unknown>) {
     const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
 
-    const validatedData = validateAndFormatContent(
+    const { fields, relations } = await validateAndFormatContent(
       project.physical_name,
       ModelEntity.fromJson(model),
       createContentDto,
       this.databaseService.connection,
     );
-    return validatedData;
 
-    // Validate and format data
-    const { fields, relations } = await validateInput(
-      ModelEntity.fromJson(model).fields,
-      createContentDto as Record<string, unknown>,
-      this.databaseService.connection,
-      project.physical_name,
-      this.logger,
-    );
-    this.logger.info({
-      context: 'content.service, create',
-      message: 'Data validated and formatted',
-      data: { fields, relations },
-    });
-
-    // Add content row
-    const [addeditem] = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .into(`m_${model.physical_name}`)
-      .insert(fields)
-      .returning('*');
-    this.logger.info({
-      context: 'content.service, create',
-      message: 'Content added',
-      data: { addeditem },
-    });
-
-    // Add relations
-    const addedRelations: Record<string, { model: string; items: Array<number> }> = {};
-    for (const relation of relations) {
-      if (!Array.isArray(addedRelations[relation.field]?.items)) {
-        addedRelations[relation.field] = { model: relation.destination, items: [] };
-      }
-
-      const [currentAddedRelation] = await this.databaseService.connection
+    const transaction = await this.databaseService.connection.transaction();
+    try {
+      const [item] = await this.databaseService.connection
         .withSchema(project.physical_name)
-        .into(relation.table)
-        .insert({ [relation.source]: addeditem.id, [relation.destination]: relation.value })
-        .returning(relation.destination);
+        .transacting(transaction)
+        .into(`m_${model.physical_name}`)
+        .insert(fields)
+        .returning('*');
 
-      addedRelations[relation.field].items = [
-        ...addedRelations[relation.field].items,
-        currentAddedRelation[relation.destination],
-      ];
+      const promises = model.fields.map(async (field) => {
+        if (field.type !== FieldTypeEnum.RELATION) return;
+        const currentRelationToAdd = relations[field.physical_name];
+        if (currentRelationToAdd.length === 0) {
+          item[field.physical_name] = [];
+          return;
+        }
+
+        item[field.physical_name] = await addRelationItems({
+          connection: this.databaseService.connection,
+          transaction,
+          project: project.physical_name,
+          field: field.physical_name,
+          item: item.id,
+          data: currentRelationToAdd,
+        });
+      });
+
+      await Promise.all(promises);
+      await transaction.commit();
+
+      return item;
+    } catch (error) {
+      transaction.rollback();
+      throw new InternalServerErrorException({
+        message: 'Error creating content',
+        error: error.message,
+        stack: error.stack,
+        data: { project: project.physical_name, model: model.physical_name, input: createContentDto },
+      });
     }
-    this.logger.info({
-      context: 'content.service, create',
-      message: 'Relations added',
-      data: { addedRelations },
-    });
-
-    // Get related content
-    const relatedValues = {};
-    for (const [key, value] of Object.entries(addedRelations)) {
-      const records = await this.databaseService.connection
-        .withSchema(project.physical_name)
-        .from(`m_${value.model}`)
-        .whereIn('id', value.items);
-
-      relatedValues[key] = records;
-    }
-    this.logger.info({
-      context: 'content.service, create',
-      message: 'Related content fetched',
-      data: { relatedValues },
-    });
-
-    return { ...addeditem, ...relatedValues };
   }
 
   async update(

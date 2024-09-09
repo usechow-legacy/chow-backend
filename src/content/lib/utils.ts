@@ -80,3 +80,40 @@ export const getRelatedContentQuery = async (knex: Knex, project: string, conten
 
   return query;
 };
+
+export const addRelationItems = async ({
+  connection,
+  project,
+  transaction,
+  item,
+  field,
+  data,
+}: {
+  connection: Knex;
+  project: string;
+  transaction: Knex.Transaction;
+  item: number;
+  field: string;
+  data: Array<number>;
+}) => {
+  const relation: { relation_table: string; source_model: string; destination_model: string } = await connection
+    .withSchema(project)
+    .transacting(transaction)
+    .from('relations')
+    .where({ field })
+    .first();
+
+  const addedRelation = await connection
+    .withSchema(project)
+    .transacting(transaction)
+    .into(relation.relation_table)
+    .insert(
+      data.map((value: number) => ({
+        [relation.source_model]: item,
+        [relation.destination_model]: value,
+      })),
+    )
+    .returning('*');
+
+  return addedRelation;
+};

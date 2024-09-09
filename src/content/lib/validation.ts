@@ -425,5 +425,16 @@ export const validateAndFormatContent = async (
     });
   }
 
-  return { content };
+  const fields = {};
+  const relations = {};
+
+  model.fields.forEach((field) => {
+    if (field.type === FieldTypeEnum.RELATION) {
+      relations[field.physicalName] = parsed.output[field.physicalName];
+    } else {
+      fields[field.physicalName] = parsed.output[field.physicalName];
+    }
+  });
+
+  return { fields, relations };
 };
