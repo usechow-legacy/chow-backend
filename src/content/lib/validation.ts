@@ -1,15 +1,15 @@
 /* eslint-disable no-case-declarations */
 import { BadRequestException, InternalServerErrorException, UnprocessableEntityException } from '@nestjs/common';
-import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import FieldEntity, { Field, Relation } from 'src/lib/entities/field.entity';
 import * as bcrypt from 'bcrypt';
 import * as EmailValidator from 'email-validator';
+import { Knex } from 'knex';
 import moment from 'moment';
 import { PinoLogger } from 'nestjs-pino';
-import { Knex } from 'knex';
-import * as v from 'valibot';
+import { FieldTypeEnum } from 'src/constants/fieldTypes';
+import FieldEntity, { Field, Relation } from 'src/lib/entities/field.entity';
 import { Model } from 'src/lib/entities/model.entity';
 import RelationEnum from 'src/lib/types/relation.enum';
+import * as v from 'valibot';
 
 export const validateInput = async (
   fields: Array<FieldEntity>,
@@ -241,31 +241,51 @@ export const fieldSchemas = {
 
     return schema;
   },
-  [FieldTypeEnum.MEDIA]: (config: FieldSchemaInput) => {
-    let schema:
-      | v.ArraySchema<v.NumberSchema<string>, string>
-      | v.SchemaWithPipe<[v.ArraySchema<v.NumberSchema<string>, string>, v.MaxLengthAction<number[], 1, string>]>;
-
+  [FieldTypeEnum.MEDIA]: (config: FieldSchemaInput, project: string, connection: Knex) => {
     if (config.multipleValues) {
-      schema = v.array(
-        v.number(`${config.name} must be a valid numeric array.`),
-        `${config.name} must be a valid numeric array.`,
-      );
-    } else {
-      schema = v.pipe(
+      const schema = v.pipeAsync(
         v.array(
           v.number(`${config.name} must be a valid numeric array.`),
           `${config.name} must be a valid numeric array.`,
         ),
-        v.maxLength(1, `${config.name} must contain a single value.`),
+        v.excludes(0, 'Selected ID cannot contain 0.'),
+        v.checkAsync(async (value) => {
+          if (!value || !Array.isArray(value) || value.length === 0) {
+            return true;
+          }
+          const found = await connection.withSchema(project).from('media').whereIn('id', value);
+
+          return found.length === value.length;
+        }, 'Selected media IDs must exist.'),
       );
+      if (!config.required) {
+        return v.optionalAsync(schema, []);
+      }
+
+      return v.pipeAsync(schema, v.minLength(1, `${config.name} must contain at least one value.`));
     }
+
+    const schema = v.pipeAsync(
+      v.array(
+        v.number(`${config.name} must be a valid numeric array.`),
+        `${config.name} must be a valid numeric array.`,
+      ),
+      v.excludes(0, 'Selected ID cannot contain 0.'),
+      v.maxLength(1, `${config.name} must contain a single value.`),
+      v.checkAsync(async (value) => {
+        if (!value[0]) {
+          return true;
+        }
+        const found = await connection.withSchema(project).from('media').whereIn('id', value);
+        return found.length === value.length;
+      }, 'Selected media IDs must exist.'),
+    );
 
     if (!config.required) {
-      return v.optional(schema, []);
+      return v.optionalAsync(schema, []);
     }
 
-    return v.pipe(schema, v.minLength(1, `${config.name} must contain at least one value.`));
+    return v.pipeAsync(schema, v.minLength(1, `${config.name} must contain at least one value.`));
   },
   [FieldTypeEnum.RELATION]: (config: FieldSchemaInput, project: string, connection: Knex) => {
     if (config.relation.relationType === RelationEnum.ONE_TO_ONE) {
