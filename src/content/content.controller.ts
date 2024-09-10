@@ -25,14 +25,14 @@ import { GetAllContentResponse } from './lib/open-api';
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
-  @Get('relation/:fieldPhysicalName')
+  @Get('relation/:field')
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findAllByRelationId(
     @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('fieldPhysicalName') fieldPhysicalName: string,
+    @Param('field') field: string,
     @ContentQueryDecorator() { pagination, sorts, filters },
   ) {
-    return this.contentService.findAllByRelationId(project, fieldPhysicalName, pagination, sorts, filters);
+    return this.contentService.findAllByRelationId(project, field, pagination, sorts, filters);
   }
 
   @Get(':model')
