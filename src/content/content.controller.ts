@@ -1,5 +1,13 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { MetricsRequestGuard } from 'src/metrics/guards';
 import { ProjectGuard } from 'src/projects/guards/';
@@ -8,9 +16,11 @@ import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connecti
 import { ContentQueryDecorator } from 'src/utils/content-query.decorator';
 import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 import { ContentService } from './content.service';
+import { GetAllContentResponse } from './lib/open-api';
 
 @ApiTags('content')
-@ApiSecurity('x-api-key')
+@ApiHeader({ name: 'x-api-key', description: 'API Key for authentication' })
+@ApiForbiddenResponse({ description: 'Forbidden' })
 @Controller('content')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
@@ -26,6 +36,14 @@ export class ContentController {
   }
 
   @Get(':model')
+  @ApiParam({
+    name: 'model',
+    description: 'The name of the model',
+    required: true,
+    type: 'string',
+  })
+  @ApiOkResponse({ description: 'Content retrieved successfully', isArray: true, type: GetAllContentResponse })
+  @ApiNotFoundResponse({ description: 'Model not found' })
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findAll(
     @ProjectDecorator() { project }: ProjectDecoratorType,
@@ -35,17 +53,39 @@ export class ContentController {
     return this.contentService.findAll(project, model, pagination, sorts, filters);
   }
 
-  @Get(':model/:contentId')
+  @Get(':model/:id')
+  @ApiParam({
+    name: 'model',
+    description: 'Name of the model',
+    required: true,
+    type: 'string',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID of the item',
+    required: true,
+    type: 'number',
+  })
+  @ApiOkResponse({ description: 'Content retrieved successfully', isArray: false })
+  @ApiNotFoundResponse({ description: 'Model or content not found' })
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findOne(
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
-    @Param('contentId') contentId: number,
+    @Param('id') id: number,
   ) {
-    return this.contentService.findOne(project, model, contentId);
+    return this.contentService.findOne(project, model, id);
   }
 
   @Post(':model')
+  @ApiParam({
+    name: 'model',
+    description: 'Name of the model',
+    required: true,
+    type: 'string',
+  })
+  @ApiCreatedResponse({ description: 'Content created successfully', isArray: false })
+  @ApiNotFoundResponse({ description: 'Model not found' })
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   create(
     @ProjectDecorator() { project }: ProjectDecoratorType,
@@ -59,26 +99,54 @@ export class ContentController {
     return this.contentService.create(project, model, createContentDto);
   }
 
-  @Patch(':model/:contentId')
+  @Patch(':model/:id')
+  @ApiParam({
+    name: 'model',
+    description: 'Name of the model',
+    required: true,
+    type: 'string',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID of the item',
+    required: true,
+    type: 'number',
+  })
+  @ApiOkResponse({ description: 'Content updated successfully', isArray: false })
+  @ApiNotFoundResponse({ description: 'Model or content not found' })
   @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
   update(
     @ConnectionDecorator() { connection }: ConnectionDecoratorType,
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
-    @Param('contentId') contentId: number,
+    @Param('id') id: number,
     @Body() updateContentDto: Record<string, unknown>,
   ) {
-    return this.contentService.update(connection, project, model, contentId, updateContentDto);
+    return this.contentService.update(connection, project, model, id, updateContentDto);
   }
 
   @Delete(':model/:contentId')
+  @ApiParam({
+    name: 'model',
+    description: 'Name of the model',
+    required: true,
+    type: 'string',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID of the item',
+    required: true,
+    type: 'number',
+  })
+  @ApiOkResponse({ description: 'Content deleted successfully', isArray: false })
+  @ApiNotFoundResponse({ description: 'Model or content not found' })
   @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
   remove(
     @ConnectionDecorator() { connection }: ConnectionDecoratorType,
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
-    @Param('contentId') contentId: number,
+    @Param('id') id: number,
   ) {
-    return this.contentService.remove(connection, project, model, contentId);
+    return this.contentService.remove(connection, project, model, id);
   }
 }
