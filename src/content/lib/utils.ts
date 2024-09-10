@@ -8,7 +8,7 @@ import RelationEnum from 'src/lib/types/relation.enum';
 export const filtersMapping = {
   eq: (input: FilterInput) => input.query.where(input.field, input.value),
   neq: (input: FilterInput) => input.query.whereNot(input.field, input.value),
-  co: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}%`),
+  co: (input: FilterInput) => input.query.whereILike(input.field, `%${input.value}%`),
   nco: (input: FilterInput) => input.query.whereNot(input.field, 'like', `%${input.value}%`),
   sw: (input: FilterInput) => input.query.where(input.field, 'like', `${input.value}%`),
   ew: (input: FilterInput) => input.query.where(input.field, 'like', `%${input.value}`),
