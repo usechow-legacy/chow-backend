@@ -1,5 +1,5 @@
 import multipart from '@fastify/multipart';
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { UnprocessableEntityException, ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -35,7 +35,15 @@ async function bootstrap() {
     type: VersioningType.URI,
   });
   app.enableCors();
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(
+    new ValidationPipe({
+      exceptionFactory: (errors) =>
+        new UnprocessableEntityException({
+          message: 'Validation failed',
+          response: errors.reduce((acc, error) => ({ ...acc, [error.property]: Object(error.constraints) }), {}),
+        }),
+    }),
+  );
   app.useGlobalFilters(new HttpExceptionFilter(app.get(Logger)));
 
   await app.listen(8080, '0.0.0.0', (err, address) => {

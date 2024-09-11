@@ -1,24 +1,10 @@
-import {
-  Controller,
-  Post,
-  UseGuards,
-  Get,
-  Param,
-  Body,
-  Patch,
-  Delete,
-} from '@nestjs/common';
+import { Controller, Post, UseGuards, Get, Param, Body, Patch, Delete } from '@nestjs/common';
 import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
 import { Project } from 'src/projects/entities/project.entity';
 import { PagesService } from './pages.service';
-import {
-  CreateFieldDto,
-  CreatePageDto,
-  UpdateFieldDto,
-  UpdatePageDto,
-} from './dto';
+import { CreateFieldDto, CreatePageDto, UpdateFieldDto, UpdatePageDto } from './dto';
 import { Page } from './entities';
 import { ConnectionGuard } from 'src/database/connection.guard';
 import { Knex } from 'knex';
@@ -42,10 +28,7 @@ export class PagesController {
   @Get(':physicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-  ) {
+  findOne(@ConnectionDecorator() connection: Knex, @Param('physicalName') modelPhysicalName: string) {
     return this.pageService.findOne(connection, modelPhysicalName);
   }
 
@@ -53,9 +36,10 @@ export class PagesController {
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
   create(@ConnectionDecorator() connection: Knex, @Body() dto: CreatePageDto) {
-    const model = Page.fromJson(dto as any);
+    // const model = Page.fromJson(dto as any);
 
-    return this.pageService.create(connection, model);
+    // return this.pageService.create(connection, model);
+    return dto;
   }
 
   /*
@@ -85,10 +69,7 @@ export class PagesController {
   @Post('fields')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(
-    @ConnectionDecorator() connection: Knex,
-    @Body() dto: CreateFieldDto,
-  ) {
+  createField(@ConnectionDecorator() connection: Knex, @Body() dto: CreateFieldDto) {
     return this.pageService.createField(connection, dto);
   }
 
@@ -111,11 +92,7 @@ export class PagesController {
     @Param('physicalName') pagePhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
-    return this.pageService.getFieldContent(
-      connection,
-      pagePhysicalName,
-      fieldPhysicalName,
-    );
+    return this.pageService.getFieldContent(connection, pagePhysicalName, fieldPhysicalName);
   }
 
   @Patch(':physicalName/fields/:fieldPhysicalName')
@@ -127,21 +104,13 @@ export class PagesController {
     @Param('fieldPhysicalName') fieldPhysicalName: string,
     @Body() dto: UpdateFieldDto,
   ) {
-    return this.pageService.updateField(
-      connection,
-      modelPhysicalName,
-      fieldPhysicalName,
-      dto,
-    );
+    return this.pageService.updateField(connection, modelPhysicalName, fieldPhysicalName, dto);
   }
 
   @Delete(':physicalName')
   @UseGuards(AtGuard, ConnectionGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  remove(
-    @ConnectionDecorator() connection: Knex,
-    @Param('physicalName') modelPhysicalName: string,
-  ) {
+  remove(@ConnectionDecorator() connection: Knex, @Param('physicalName') modelPhysicalName: string) {
     return this.pageService.remove(connection, modelPhysicalName);
   }
 
@@ -153,10 +122,6 @@ export class PagesController {
     @Param('physicalName') modelPhysicalName: string,
     @Param('fieldPhysicalName') fieldPhysicalName: string,
   ) {
-    return this.pageService.removeField(
-      connection,
-      modelPhysicalName,
-      fieldPhysicalName,
-    );
+    return this.pageService.removeField(connection, modelPhysicalName, fieldPhysicalName);
   }
 }
