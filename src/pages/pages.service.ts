@@ -28,38 +28,43 @@ export class PagesService {
     }
   }
 
-  async findOne(connection: Knex, pagePhysicalName: string) {
-    const [page] = await connection(constants.database.tables.tenant.pages)
+  async findOne(project: string, pagePhysicalName: string) {
+    const page = await this.databaseService.connection
+      .withSchema(project)
+      .from('pages')
       .select('*')
-      .where({ physical_name: pagePhysicalName });
+      .where({ physical_name: pagePhysicalName })
+      .first();
 
     if (!page) {
-      throw new NotFoundException(['Page Not Found']);
+      throw new NotFoundException({ message: 'Page not found', project, page: pagePhysicalName });
     }
 
-    const fields = await connection(constants.database.tables.tenant.page_fields).where({ page_id: page.id });
+    // const fields = await connection(constants.database.tables.tenant.page_fields).where({ page_id: page.id });
 
-    for (let i = 0; i < fields.length; i++) {
-      const field = fields[i];
+    // for (let i = 0; i < fields.length; i++) {
+    //   const field = fields[i];
 
-      if (field.type === 7) {
-        const [relation_field] = await connection(constants.database.tables.tenant.relation_definitions)
-          .join(
-            constants.database.tables.tenant.page_fields,
-            'relation_definitions.relation_label_field_id',
-            'page_fields.id',
-          )
-          .select('model_fields.*')
-          .where({ field_id: field.id });
+    //   if (field.type === 7) {
+    //     const [relation_field] = await connection(constants.database.tables.tenant.relation_definitions)
+    //       .join(
+    //         constants.database.tables.tenant.page_fields,
+    //         'relation_definitions.relation_label_field_id',
+    //         'page_fields.id',
+    //       )
+    //       .select('model_fields.*')
+    //       .where({ field_id: field.id });
 
-        fields[i].relation = {
-          id: relation_field.id,
-          physical_name: relation_field.physical_name,
-        };
-      }
-    }
+    //     fields[i].relation = {
+    //       id: relation_field.id,
+    //       physical_name: relation_field.physical_name,
+    //     };
+    //   }
+    // }
 
-    return { ...page, fields };
+    // return { ...page, fields };
+
+    return page;
   }
 
   async create(input: CreatePageInput, project: string) {

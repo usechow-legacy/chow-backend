@@ -26,11 +26,11 @@ export class PagesController {
     return this.pageService.findAll(project.physical_name);
   }
 
-  @Get(':physicalName')
-  @UseGuards(AtGuard, ConnectionGuard)
+  @Get(':page')
+  @UseGuards(AtGuard, ProjectGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findOne(@ConnectionDecorator() connection: Knex, @Param('physicalName') modelPhysicalName: string) {
-    return this.pageService.findOne(connection, modelPhysicalName);
+  findOne(@ProjectDecorator() { project }: ProjectDecoratorType, @Param('page') page: string) {
+    return this.pageService.findOne(project.physical_name, page);
   }
 
   @Post()
