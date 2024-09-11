@@ -80,18 +80,27 @@ export class PagesService {
       }
     }
 
-    const [page] = await this.databaseService.connection
-      .withSchema(project)
-      .table('pages')
-      .insert({
-        logical_name: input.logicalName,
-        physical_name: input.physicalName,
-        description: input.description || null,
-        section_id: input.section || null,
-      })
-      .returning('*');
+    try {
+      const [page] = await this.databaseService.connection
+        .withSchema(project)
+        .table('pages')
+        .insert({
+          logical_name: input.logicalName,
+          physical_name: input.physicalName,
+          description: input.description || null,
+          section_id: input.section || null,
+        })
+        .returning('*');
 
-    return page;
+      return page;
+    } catch (error) {
+      throw new InternalServerErrorException({
+        message: 'Failed to create page',
+        error: { message: error.message, stack: error.stack },
+        input,
+        project,
+      });
+    }
   }
 
   async update(connection: Knex, pagePhysicalName: string, updatePageDto: UpdatePageDto) {
