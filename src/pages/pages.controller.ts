@@ -1,16 +1,17 @@
-import { Controller, Post, UseGuards, Get, Param, Body, Patch, Delete } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { Knex } from 'knex';
 import { CheckAbilities } from 'src/ability/abilities.decorator';
 import { Action } from 'src/ability/ability.factory';
 import { AtGuard } from 'src/auth/guards';
-import { Project } from 'src/projects/entities/project.entity';
-import { PagesService } from './pages.service';
-import { CreateFieldDto, CreatePageDto, UpdateFieldDto, UpdatePageDto } from './dto';
-import { Page } from './entities';
 import { ConnectionGuard } from 'src/database/connection.guard';
-import { Knex } from 'knex';
-import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { Project } from 'src/projects/entities/project.entity';
+import { ProjectGuard } from 'src/projects/guards';
 import { ApiKeyGuard } from 'src/settings/guards';
-import { ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ConnectionDecorator } from 'src/utils/connection.decorator';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
+import { CreateFieldDto, CreatePageDto, UpdateFieldDto, UpdatePageDto } from './dto';
+import { PagesService } from './pages.service';
 
 @ApiTags('pages')
 @ApiSecurity('bearer')
@@ -33,13 +34,10 @@ export class PagesController {
   }
 
   @Post()
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ProjectGuard)
   @CheckAbilities({ action: Action.Update, subject: Project })
-  create(@ConnectionDecorator() connection: Knex, @Body() dto: CreatePageDto) {
-    // const model = Page.fromJson(dto as any);
-
-    // return this.pageService.create(connection, model);
-    return dto;
+  create(@Body() dto: CreatePageDto, @ProjectDecorator() { project }: ProjectDecoratorType) {
+    return this.pageService.create(CreatePageDto.toJson(dto), project.physical_name);
   }
 
   /*

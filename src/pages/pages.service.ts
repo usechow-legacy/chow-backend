@@ -1,21 +1,20 @@
 import {
+  BadRequestException,
   ConflictException,
-  NotFoundException,
   Injectable,
   InternalServerErrorException,
-  BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
-import constants from 'src/constants';
-import { getFieldTypeById } from '../constants/fieldTypes';
-import { CreateFieldDto, UpdateFieldDto, UpdatePageDto } from './dto';
-import { Page, PageType } from './entities';
-import { checkIfPageExists, insertPage } from './pages.utils';
-import { validateMediaFieldIds } from 'src/content/content.utils';
 import { Knex } from 'knex';
+import constants from 'src/constants';
+import { validateMediaFieldIds } from 'src/content/content.utils';
+import { DatabaseService } from 'src/database/database.service';
+import { getFieldTypeById } from '../constants/fieldTypes';
+import { CreateFieldDto, CreatePageInput, UpdateFieldDto, UpdatePageDto } from './dto';
 
 @Injectable()
 export class PagesService {
-  constructor() {}
+  constructor(private readonly databaseService: DatabaseService) {}
 
   async findAll(connection: Knex) {
     const foundPages = await connection(constants.database.tables.tenant.pages);
@@ -32,17 +31,13 @@ export class PagesService {
       throw new NotFoundException(['Page Not Found']);
     }
 
-    const fields = await connection(
-      constants.database.tables.tenant.page_fields,
-    ).where({ page_id: page.id });
+    const fields = await connection(constants.database.tables.tenant.page_fields).where({ page_id: page.id });
 
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
 
       if (field.type === 7) {
-        const [relation_field] = await connection(
-          constants.database.tables.tenant.relation_definitions,
-        )
+        const [relation_field] = await connection(constants.database.tables.tenant.relation_definitions)
           .join(
             constants.database.tables.tenant.page_fields,
             'relation_definitions.relation_label_field_id',
@@ -61,40 +56,45 @@ export class PagesService {
     return { ...page, fields };
   }
 
-  async create(connection: Knex, page: PageType) {
-    const pageExists = await checkIfPageExists(connection, page.physicalName);
-    if (pageExists) throw new ConflictException(['Page already exists']);
-
-    const [sectionExists] = await connection(
-      constants.database.tables.tenant.sections,
-    )
+  async create(input: CreatePageInput, project: string) {
+    const alreadyExists = await this.databaseService.connection
+      .withSchema(project)
+      .from('pages')
       .select('*')
-      .where({ id: page.sectionId });
+      .where({ physical_name: input.physicalName })
+      .first();
 
-    if (!sectionExists)
-      throw new NotFoundException(['Section with provided id not found']);
-
-    if (sectionExists.section_for !== 'page')
-      throw new BadRequestException(['This section wasn\'t mean for page!']);
-
-    try {
-      let insertedPage;
-
-      await connection.transaction(async (trx) => {
-        insertedPage = await insertPage(trx, page);
-      });
-
-      return Page.toJson(insertedPage);
-    } catch (error) {
-      throw new InternalServerErrorException(error);
+    if (alreadyExists) {
+      throw new ConflictException({ message: 'Page already exists', input, project });
     }
+
+    if (input.section && !isNaN(input.section)) {
+      const sectionExists = await this.databaseService.connection
+        .withSchema(project)
+        .from('sections')
+        .where({ id: input.section, section_for: 'page' })
+        .first();
+
+      if (input.section && !sectionExists) {
+        throw new NotFoundException({ message: 'Section not found or not meant for page', input, project });
+      }
+    }
+
+    const [page] = await this.databaseService.connection
+      .withSchema(project)
+      .table('pages')
+      .insert({
+        logical_name: input.logicalName,
+        physical_name: input.physicalName,
+        description: input.description || null,
+        section_id: input.section || null,
+      })
+      .returning('*');
+
+    return page;
   }
 
-  async update(
-    connection: Knex,
-    pagePhysicalName: string,
-    updatePageDto: UpdatePageDto,
-  ) {
+  async update(connection: Knex, pagePhysicalName: string, updatePageDto: UpdatePageDto) {
     const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
@@ -104,41 +104,29 @@ export class PagesService {
     const pageChanges = {};
 
     if (updatePageDto.section_id || updatePageDto.section_id == 0) {
-      const [sectionExists] = await connection(
-        constants.database.tables.tenant.sections,
-      )
+      const [sectionExists] = await connection(constants.database.tables.tenant.sections)
         .select()
         .where({ id: updatePageDto.section_id });
 
-      if (!sectionExists)
-        throw new NotFoundException(['Section with provided id not found']);
+      if (!sectionExists) throw new NotFoundException(['Section with provided id not found']);
 
       pageChanges['section_id'] = updatePageDto.section_id;
     }
 
-    if (
-      updatePageDto.physical_name &&
-      updatePageDto.physical_name !== pagePhysicalName
-    ) {
-      const [physicalNameAlredyExists] = await connection(
-        constants.database.tables.tenant.pages,
-      )
+    if (updatePageDto.physical_name && updatePageDto.physical_name !== pagePhysicalName) {
+      const [physicalNameAlredyExists] = await connection(constants.database.tables.tenant.pages)
         .select('*')
         .where({ physical_name: updatePageDto.physical_name });
 
       if (physicalNameAlredyExists)
-        throw new ConflictException([
-          'Page with the physical name provided already exists',
-        ]);
+        throw new ConflictException(['Page with the physical name provided already exists']);
 
       pageChanges['physical_name'] = updatePageDto.physical_name;
     }
 
-    if (updatePageDto.description)
-      pageChanges['description'] = updatePageDto.description;
+    if (updatePageDto.description) pageChanges['description'] = updatePageDto.description;
 
-    if (updatePageDto.logical_name)
-      pageChanges['logical_name'] = updatePageDto.logical_name;
+    if (updatePageDto.logical_name) pageChanges['logical_name'] = updatePageDto.logical_name;
 
     try {
       let pageUpdated;
@@ -167,14 +155,9 @@ export class PagesService {
       let deletedPage;
 
       await connection.transaction(async (trx) => {
-        await trx(constants.database.tables.tenant.page_fields)
-          .del()
-          .where({ page_id: page.id });
+        await trx(constants.database.tables.tenant.page_fields).del().where({ page_id: page.id });
 
-        [deletedPage] = await trx(constants.database.tables.tenant.pages)
-          .del()
-          .where({ id: page.id })
-          .returning('*');
+        [deletedPage] = await trx(constants.database.tables.tenant.pages).del().where({ id: page.id }).returning('*');
       });
 
       return deletedPage;
@@ -186,9 +169,7 @@ export class PagesService {
   async createField(connection: Knex, createFieldDto: CreateFieldDto) {
     const fieldType = getFieldTypeById(+createFieldDto.type_id);
 
-    const [page] = await connection(
-      constants.database.tables.tenant.pages,
-    ).where({
+    const [page] = await connection(constants.database.tables.tenant.pages).where({
       id: createFieldDto.page_id,
     });
 
@@ -199,15 +180,11 @@ export class PagesService {
     // If fieldType id is 7 (relation), check if there is a valid target_model_id
     if (fieldType.id === 7) {
       if (createFieldDto.default_value !== undefined) {
-        throw new BadRequestException([
-          'default could not be set in relation type field',
-        ]);
+        throw new BadRequestException(['default could not be set in relation type field']);
       }
 
       if (!createFieldDto.relation_model_id) {
-        throw new BadRequestException([
-          'relation_model_id must be a number conforming to the specified constraints',
-        ]);
+        throw new BadRequestException(['relation_model_id must be a number conforming to the specified constraints']);
       }
 
       if (
@@ -216,23 +193,17 @@ export class PagesService {
           !createFieldDto.relation_type.toLowerCase().includes('1xn') &&
           !createFieldDto.relation_type.toLowerCase().includes('nxn'))
       ) {
-        throw new BadRequestException([
-          'relation_type must be \'1x1\', \'1xN\' or \'NxN\'',
-        ]);
+        throw new BadRequestException(["relation_type must be '1x1', '1xN' or 'NxN'"]);
       }
       createFieldDto.relation_type =
-        createFieldDto.relation_type[0].toUpperCase() +
-        'x' +
-        createFieldDto.relation_type[2].toUpperCase();
+        createFieldDto.relation_type[0].toUpperCase() + 'x' + createFieldDto.relation_type[2].toUpperCase();
 
       if (!createFieldDto.relation_label_field_id) {
         throw new BadRequestException([
           'relation_label_field_id must be a number conforming to the specified constraints',
         ]);
       }
-      const [target_model] = await connection(
-        constants.database.tables.tenant.models,
-      ).where({
+      const [target_model] = await connection(constants.database.tables.tenant.models).where({
         id: createFieldDto.relation_model_id,
       });
 
@@ -240,24 +211,17 @@ export class PagesService {
         throw new NotFoundException(['relation model not found']);
       }
 
-      const [labelMf] = await connection(
-        constants.database.tables.tenant.model_fields,
-      ).where({ id: +createFieldDto.relation_label_field_id });
+      const [labelMf] = await connection(constants.database.tables.tenant.model_fields).where({
+        id: +createFieldDto.relation_label_field_id,
+      });
 
-      if (!labelMf)
-        throw new NotFoundException([
-          'relation_label_field_id provided is invalid',
-        ]);
+      if (!labelMf) throw new NotFoundException(['relation_label_field_id provided is invalid']);
 
       if (labelMf.model_id != createFieldDto.relation_model_id)
-        throw new BadRequestException([
-          'relation_label_field_id must belong to the relation target model',
-        ]);
+        throw new BadRequestException(['relation_label_field_id must belong to the relation target model']);
 
       if (labelMf.type != 0 && labelMf.type != 2)
-        throw new BadRequestException([
-          'relation_label_field_id field-type can only be \'Testo\' or \'Email\'',
-        ]);
+        throw new BadRequestException(["relation_label_field_id field-type can only be 'Testo' or 'Email'"]);
     }
 
     const pageFieldRecord = {
@@ -273,37 +237,28 @@ export class PagesService {
 
     if (fieldType.id === 6) {
       if (createFieldDto.multiple_values === undefined)
-        throw new BadRequestException([
-          'field \'multiple_values\' must be provided in case of field type \'media\'',
-        ]);
+        throw new BadRequestException(["field 'multiple_values' must be provided in case of field type 'media'"]);
 
       pageFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await connection(
-      constants.database.tables.tenant.page_fields,
-    )
+    const [alreadyExistFieldPhysicalName] = await connection(constants.database.tables.tenant.page_fields)
       .select('*')
       .where({
         physical_name: createFieldDto.physical_name,
         page_id: createFieldDto.page_id,
       });
 
-    if (alreadyExistFieldPhysicalName)
-      throw new ConflictException(['Physical name provided already exists']);
+    if (alreadyExistFieldPhysicalName) throw new ConflictException(['Physical name provided already exists']);
 
     try {
       let createdField;
 
       await connection.transaction(async (trx) => {
-        [createdField] = await trx(constants.database.tables.tenant.page_fields)
-          .insert(pageFieldRecord)
-          .returning('*');
+        [createdField] = await trx(constants.database.tables.tenant.page_fields).insert(pageFieldRecord).returning('*');
 
         if (fieldType.id === 7) {
-          const [rel_def] = await trx(
-            constants.database.tables.tenant.relation_definitions,
-          )
+          const [rel_def] = await trx(constants.database.tables.tenant.relation_definitions)
             .insert({
               source: createFieldDto.page_id,
               model: createFieldDto.relation_model_id,
@@ -319,9 +274,7 @@ export class PagesService {
 
           const relation_definition_id = rel_def.id;
 
-          const [relation] = await trx(
-            constants.database.tables.tenant.relations,
-          )
+          const [relation] = await trx(constants.database.tables.tenant.relations)
             .insert({
               id_1,
               id_2,
@@ -353,20 +306,14 @@ export class PagesService {
     }
   }
 
-  async getFieldContent(
-    connection: Knex,
-    pagePhysicalName: string,
-    fieldPhysicalName: string,
-  ) {
+  async getFieldContent(connection: Knex, pagePhysicalName: string, fieldPhysicalName: string) {
     const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });
 
     if (!page) throw new NotFoundException(['Page not found']);
 
-    const [field] = await connection(
-      constants.database.tables.tenant.page_fields,
-    )
+    const [field] = await connection(constants.database.tables.tenant.page_fields)
       .select('*')
       .where({ physical_name: fieldPhysicalName });
 
@@ -377,13 +324,9 @@ export class PagesService {
     if (field.type === 6) {
       if (requestedContent === '') return { content: {} };
 
-      requestedContent = requestedContent
-        .split(',')
-        .map((item) => Number.parseInt(item));
+      requestedContent = requestedContent.split(',').map((item) => Number.parseInt(item));
 
-      const medias = await connection('media')
-        .select('*')
-        .whereIn('media.id', requestedContent);
+      const medias = await connection('media').select('*').whereIn('media.id', requestedContent);
 
       requestedContent = medias.map((media) => ({
         ...media,
@@ -394,25 +337,15 @@ export class PagesService {
     if (field.type === 7) {
       if (requestedContent === '') return { content: {} };
 
-      const [relation_info] = await connection(
-        constants.database.tables.tenant.relations,
-      )
+      const [relation_info] = await connection(constants.database.tables.tenant.relations)
         .where('relations.id', requestedContent)
         .join(
           constants.database.tables.tenant.relation_definitions,
           'relations.relation_definition_id',
           'relation_definitions.id',
         )
-        .join(
-          constants.database.tables.tenant.models,
-          'relation_definitions.model',
-          'models.id',
-        )
-        .select(
-          'relations.id_2',
-          'models.physical_name',
-          'relation_definitions.relation_label_field_id',
-        );
+        .join(constants.database.tables.tenant.models, 'relation_definitions.model', 'models.id')
+        .select('relations.id_2', 'models.physical_name', 'relation_definitions.relation_label_field_id');
 
       if (!relation_info || relation_info.id_2 === 0) {
         return { content: {} };
@@ -425,9 +358,9 @@ export class PagesService {
       });
 
       // Gets relation label corrisponding model_field record
-      const [label_mf] = await connection(
-        constants.database.tables.tenant.model_fields,
-      ).where({ id: relation_info.relation_label_field_id });
+      const [label_mf] = await connection(constants.database.tables.tenant.model_fields).where({
+        id: relation_info.relation_label_field_id,
+      });
 
       // Gets label value from target content based on label field physicalname
       const label = target_content[label_mf.physical_name];
@@ -450,9 +383,7 @@ export class PagesService {
 
     if (!page) throw new NotFoundException(['Page not found']);
 
-    const [field] = await connection(
-      constants.database.tables.tenant.page_fields,
-    )
+    const [field] = await connection(constants.database.tables.tenant.page_fields)
       .select('*')
       .where({ physical_name: fieldPhysicalName });
 
@@ -460,38 +391,26 @@ export class PagesService {
 
     const fieldChanges = {};
 
-    if (updateFieldDto.logical_name)
-      fieldChanges['logical_name'] = updateFieldDto.logical_name;
+    if (updateFieldDto.logical_name) fieldChanges['logical_name'] = updateFieldDto.logical_name;
 
-    if (updateFieldDto.description)
-      fieldChanges['description'] = updateFieldDto.description;
+    if (updateFieldDto.description) fieldChanges['description'] = updateFieldDto.description;
 
-    if (updateFieldDto.placeholder !== undefined)
-      fieldChanges['placeholder'] = updateFieldDto.placeholder;
+    if (updateFieldDto.placeholder !== undefined) fieldChanges['placeholder'] = updateFieldDto.placeholder;
 
-    if (updateFieldDto.content !== undefined)
-      fieldChanges['content'] = updateFieldDto.content;
+    if (updateFieldDto.content !== undefined) fieldChanges['content'] = updateFieldDto.content;
 
     if (!Object.keys(fieldChanges).length)
-      throw new BadRequestException([
-        'At least one valid property must be provided',
-      ]);
+      throw new BadRequestException(['At least one valid property must be provided']);
 
     if (fieldChanges['content']) {
       if (field.type === 6) {
-        await validateMediaFieldIds(
-          connection.withSchema(''),
-          field,
-          fieldChanges['content'],
-        );
+        await validateMediaFieldIds(connection.withSchema(''), field, fieldChanges['content']);
 
         fieldChanges['content'] = fieldChanges['content'].join(',');
       }
 
       if (field.type === 7) {
-        const [rel_def] = await connection(
-          constants.database.tables.tenant.relation_definitions,
-        )
+        const [rel_def] = await connection(constants.database.tables.tenant.relation_definitions)
           .select('id', 'model')
           .where({
             field_id: field.id,
@@ -501,19 +420,15 @@ export class PagesService {
         const model_target = rel_def.model;
 
         // Check if id_2 exists
-        const [target_model_name] = await connection(
-          constants.database.tables.tenant.models,
-        )
+        const [target_model_name] = await connection(constants.database.tables.tenant.models)
           .select('physical_name')
           .where({
             id: model_target,
           });
 
-        const [val] = await connection(`m_${target_model_name.physical_name}`)
-          .select('*')
-          .where({
-            id: fieldChanges['content'],
-          });
+        const [val] = await connection(`m_${target_model_name.physical_name}`).select('*').where({
+          id: fieldChanges['content'],
+        });
 
         if (!val) {
           throw new NotFoundException([
@@ -534,18 +449,14 @@ export class PagesService {
     }
 
     if (!Object.keys(fieldChanges).length) {
-      const [updatedField] = await connection(
-        constants.database.tables.tenant.page_fields,
-      )
+      const [updatedField] = await connection(constants.database.tables.tenant.page_fields)
         .select('*')
         .where({ physical_name: fieldPhysicalName });
       return updatedField;
     }
 
     try {
-      const [updatedField] = await connection(
-        constants.database.tables.tenant.page_fields,
-      )
+      const [updatedField] = await connection(constants.database.tables.tenant.page_fields)
         .where({ physical_name: fieldPhysicalName })
         .update(fieldChanges)
         .returning('*');
@@ -556,11 +467,7 @@ export class PagesService {
     }
   }
 
-  async removeField(
-    connection: Knex,
-    pagePhysicalName: string,
-    fieldPhysicalName: string,
-  ) {
+  async removeField(connection: Knex, pagePhysicalName: string, fieldPhysicalName: string) {
     const [page] = await connection(constants.database.tables.tenant.pages)
       .select('*')
       .where({ physical_name: pagePhysicalName });

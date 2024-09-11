@@ -1,5 +1,12 @@
 import { IsNotEmpty, IsNumber, Matches, IsString, MinLength, MaxLength, IsOptional, Min } from 'class-validator';
 
+export type CreatePageInput = {
+  logicalName: string;
+  physicalName: string;
+  description: string | null;
+  section: number | null;
+};
+
 export class CreatePageDto {
   @IsString({ message: 'Page name must be a string' })
   @IsNotEmpty({ message: 'Page name is required' })
@@ -27,4 +34,13 @@ export class CreatePageDto {
   @IsNumber({}, { message: 'Page section ID must be a number' })
   @Min(1, { message: 'Page section ID must be greater than or equal to 1' })
   section_id: number;
+
+  static toJson(input: CreatePageDto) {
+    return {
+      logicalName: input.logical_name,
+      physicalName: input.physical_name,
+      description: input.description,
+      section: input.section_id,
+    };
+  }
 }
