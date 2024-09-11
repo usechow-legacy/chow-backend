@@ -16,10 +16,16 @@ import { CreateFieldDto, CreatePageInput, UpdateFieldDto, UpdatePageDto } from '
 export class PagesService {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  async findAll(connection: Knex) {
-    const foundPages = await connection(constants.database.tables.tenant.pages);
-
-    return foundPages;
+  async findAll(project: string) {
+    try {
+      return this.databaseService.connection.withSchema(project).from('pages').select('*');
+    } catch (error) {
+      throw new InternalServerErrorException({
+        message: 'Error fetching pages',
+        project,
+        error: { message: error.message, stack: error.stack },
+      });
+    }
   }
 
   async findOne(connection: Knex, pagePhysicalName: string) {

@@ -20,10 +20,10 @@ export class PagesController {
   constructor(private readonly pageService: PagesService) {}
 
   @Get()
-  @UseGuards(AtGuard, ConnectionGuard)
+  @UseGuards(AtGuard, ProjectGuard)
   @CheckAbilities({ action: Action.ReadOne, subject: Project })
-  findAll(@ConnectionDecorator() connection: Knex) {
-    return this.pageService.findAll(connection);
+  findAll(@ProjectDecorator() { project }: ProjectDecoratorType) {
+    return this.pageService.findAll(project.physical_name);
   }
 
   @Get(':physicalName')
