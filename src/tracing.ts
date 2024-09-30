@@ -4,17 +4,25 @@ import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core'
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { Resource } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import { ConsoleSpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { BasicTracerProvider, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
 import * as process from 'process';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 
-const traceExporter = new ConsoleSpanExporter();
+const exporter = new OTLPTraceExporter({ url: 'http://localhost/v1/traces' });
+const provider = new BasicTracerProvider({
+  resource: new Resource({
+    [SemanticResourceAttributes.SERVICE_NAME]: 'CHOW',
+  }),
+});
+
+provider.register();
 
 export const otelSDK = new NodeSDK({
   resource: new Resource({
     [SemanticResourceAttributes.SERVICE_NAME]: 'chow-backend',
   }),
-  spanProcessor: new SimpleSpanProcessor(traceExporter),
+  spanProcessor: new SimpleSpanProcessor(exporter),
   instrumentations: [
     new HttpInstrumentation(),
     new PgInstrumentation(),

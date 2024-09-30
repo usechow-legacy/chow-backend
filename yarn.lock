@@ -2581,7 +2581,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/exporter-trace-otlp-http@npm:0.53.0":
+"@opentelemetry/exporter-trace-otlp-http@npm:0.53.0, @opentelemetry/exporter-trace-otlp-http@npm:^0.53.0":
   version: 0.53.0
   resolution: "@opentelemetry/exporter-trace-otlp-http@npm:0.53.0"
   dependencies:
@@ -2836,7 +2836,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-trace-node@npm:1.26.0":
+"@opentelemetry/sdk-trace-node@npm:1.26.0, @opentelemetry/sdk-trace-node@npm:^1.26.0":
   version: 1.26.0
   resolution: "@opentelemetry/sdk-trace-node@npm:1.26.0"
   dependencies:
@@ -5410,6 +5410,7 @@ __metadata:
     "@nestjs/schematics": "npm:^10.0.1"
     "@nestjs/swagger": "npm:^7.0.3"
     "@nestjs/testing": "npm:^10.0.3"
+    "@opentelemetry/exporter-trace-otlp-http": "npm:^0.53.0"
     "@opentelemetry/instrumentation-fastify": "npm:^0.39.0"
     "@opentelemetry/instrumentation-http": "npm:^0.53.0"
     "@opentelemetry/instrumentation-nestjs-core": "npm:^0.40.0"
@@ -5417,6 +5418,7 @@ __metadata:
     "@opentelemetry/resources": "npm:^1.26.0"
     "@opentelemetry/sdk-node": "npm:^0.53.0"
     "@opentelemetry/sdk-trace-base": "npm:^1.26.0"
+    "@opentelemetry/sdk-trace-node": "npm:^1.26.0"
     "@opentelemetry/semantic-conventions": "npm:^1.27.0"
     "@types/bcrypt": "npm:^5.0.0"
     "@types/jest": "npm:29.5.2"
