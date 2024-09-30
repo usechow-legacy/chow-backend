@@ -9,7 +9,7 @@ import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions'
 import * as process from 'process';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 
-const exporter = new OTLPTraceExporter({ url: 'http://localhost/v1/traces' });
+const exporter = new OTLPTraceExporter({ url: 'http://tempo.monitoring:3100' });
 const provider = new BasicTracerProvider({
   resource: new Resource({
     [SemanticResourceAttributes.SERVICE_NAME]: 'CHOW',
