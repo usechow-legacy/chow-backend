@@ -1,26 +1,25 @@
 import { FastifyInstrumentation } from '@opentelemetry/instrumentation-fastify';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
-import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { Resource } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
+import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import * as process from 'process';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
-
-const exporter = new OTLPTraceExporter({
-  url: 'http://tempo.monitoring:4317', // URL del servizio Tempo nel cluster Kubernetes
-});
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 
 export const otelSDK = new NodeSDK({
   resource: new Resource({
-    [SemanticResourceAttributes.SERVICE_NAME]: 'chow-backend',
+    [ATTR_SERVICE_NAME]: 'backend',
   }),
-  traceExporter: exporter,
+  spanProcessor: new BatchSpanProcessor(
+    new OTLPTraceExporter({
+      url: process.env.TEMPO_BACKEND_URL,
+    }),
+  ),
   instrumentations: [new HttpInstrumentation(), new FastifyInstrumentation(), new NestInstrumentation()],
 });
 
-// gracefully shut down the SDK on process exit
 process.on('SIGTERM', () => {
   otelSDK
     .shutdown()
