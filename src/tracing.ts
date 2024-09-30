@@ -9,7 +9,7 @@ import * as process from 'process';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
 
 const exporter = new OTLPTraceExporter({
-  url: 'http://tempo:4317', // URL del servizio Tempo nel cluster Kubernetes
+  url: 'http://tempo.monitoring:4317', // URL del servizio Tempo nel cluster Kubernetes
 });
 
 export const otelSDK = new NodeSDK({
