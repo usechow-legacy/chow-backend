@@ -17,12 +17,7 @@ export const otelSDK = new NodeSDK({
     [SemanticResourceAttributes.SERVICE_NAME]: 'chow-backend',
   }),
   traceExporter: exporter,
-  instrumentations: [
-    new HttpInstrumentation(),
-    new PgInstrumentation(),
-    new FastifyInstrumentation(),
-    new NestInstrumentation(),
-  ],
+  instrumentations: [new HttpInstrumentation(), new FastifyInstrumentation(), new NestInstrumentation()],
 });
 
 // gracefully shut down the SDK on process exit
