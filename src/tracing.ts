@@ -4,25 +4,19 @@ import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core'
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { Resource } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import { BasicTracerProvider, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
 import * as process from 'process';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
 
-const exporter = new OTLPTraceExporter({ url: 'http://tempo.monitoring:3100' });
-const provider = new BasicTracerProvider({
-  resource: new Resource({
-    [SemanticResourceAttributes.SERVICE_NAME]: 'CHOW',
-  }),
+const exporter = new OTLPTraceExporter({
+  url: 'http://tempo-service:4317', // URL del servizio Tempo nel cluster Kubernetes
 });
-
-provider.register();
 
 export const otelSDK = new NodeSDK({
   resource: new Resource({
     [SemanticResourceAttributes.SERVICE_NAME]: 'chow-backend',
   }),
-  spanProcessor: new SimpleSpanProcessor(exporter),
+  traceExporter: exporter,
   instrumentations: [
     new HttpInstrumentation(),
     new PgInstrumentation(),

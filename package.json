@@ -49,6 +49,7 @@
     "@nestjs/passport": "^10.0.0",
     "@nestjs/platform-fastify": "^10.3.3",
     "@nestjs/swagger": "^7.0.3",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.53.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.53.0",
     "@opentelemetry/instrumentation-fastify": "^0.39.0",
     "@opentelemetry/instrumentation-http": "^0.53.0",

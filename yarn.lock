@@ -2565,7 +2565,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/exporter-trace-otlp-grpc@npm:0.53.0":
+"@opentelemetry/exporter-trace-otlp-grpc@npm:0.53.0, @opentelemetry/exporter-trace-otlp-grpc@npm:^0.53.0":
   version: 0.53.0
   resolution: "@opentelemetry/exporter-trace-otlp-grpc@npm:0.53.0"
   dependencies:
@@ -5410,6 +5410,7 @@ __metadata:
     "@nestjs/schematics": "npm:^10.0.1"
     "@nestjs/swagger": "npm:^7.0.3"
     "@nestjs/testing": "npm:^10.0.3"
+    "@opentelemetry/exporter-trace-otlp-grpc": "npm:^0.53.0"
     "@opentelemetry/exporter-trace-otlp-http": "npm:^0.53.0"
     "@opentelemetry/instrumentation-fastify": "npm:^0.39.0"
     "@opentelemetry/instrumentation-http": "npm:^0.53.0"
