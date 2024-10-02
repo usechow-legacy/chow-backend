@@ -1,18 +1,4 @@
-import { File, FileInterceptor } from '@nest-lab/fastify-multer';
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  UploadedFile,
-  UseGuards,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { Admin } from 'src/admins/entities';
 import { AtGuard } from 'src/auth/guards';
 import { CheckAbilities } from '../ability/abilities.decorator';
@@ -20,9 +6,10 @@ import { Action } from '../ability/ability.factory';
 import { AdminDecorator } from '../utils/admin.decorator';
 import { AcceptInviteDto, CreateProjectDto, InviteDto, UpdateProjectDto } from './dto/index';
 import { Project } from './entities/project.entity';
-import { ProjectsAuthorizationGuard } from './guards';
+import { ProjectGuard, ProjectsAuthorizationGuard } from './guards';
 import { ProjectsService } from './projects.service';
 import { UpdateLogoDto } from './dto/update-logo.dto';
+import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 
 @Controller('projects')
 export class ProjectsController {
@@ -35,16 +22,15 @@ export class ProjectsController {
     return this.projectsService.acceptInvite(acceptInviteDto, admin);
   }
 
-  @Post(':projectPhysicalName/invite')
+  @Post(':project/invite')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(AtGuard, ProjectsAuthorizationGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
+  @UseGuards(AtGuard, ProjectGuard)
   invite(
-    @Param('projectPhysicalName') projectPhysicalName: string,
+    @ProjectDecorator() { project }: ProjectDecoratorType,
     @Body() inviteDto: InviteDto,
     @AdminDecorator() admin: Admin,
   ) {
-    return this.projectsService.invite(projectPhysicalName, inviteDto, admin);
+    return this.projectsService.invite(project, inviteDto, admin);
   }
 
   @Post()
