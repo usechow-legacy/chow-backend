@@ -1,5 +1,6 @@
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -410,27 +411,29 @@ export class ProjectsService {
     await this.mediaService.CDNremoveFile(logo.path);
   }
 
-  async invite(projectPhysicalName: string, inviteDto: InviteDto, admin: Admin) {
-    const [project] = await this.databaseService
-      .connection<Project>(constants.database.tables.main.projects)
-      .where({ physical_name: projectPhysicalName });
-
-    if (!project) throw new NotFoundException(['project not found']);
-
+  async invite(project: Project, inviteDto: InviteDto, admin: Admin) {
     const [isAlreadyInvited] = await this.databaseService.connection(constants.database.tables.main.invites).where({
       receiver_email: inviteDto.receiver_email,
-      project_id: +project.id,
+      project_id: project.id,
     });
 
-    if (isAlreadyInvited) throw new ConflictException('The user has already been invited');
+    if (isAlreadyInvited) {
+      throw new ConflictException({ message: 'User already invited', recipient: inviteDto.receiver_email, project });
+    }
 
     const [hasAlreadyJoined] = await this.databaseService
       .connection(constants.database.tables.main.project_admins)
       .join(constants.database.tables.main.admins, 'admins.id', 'project_admins.admin_id')
-      .where({ project_id: +project.id })
+      .where({ project_id: project.id })
       .where('admins.email', inviteDto.receiver_email);
 
-    if (hasAlreadyJoined) throw new ConflictException('The user to be invited is already part of the project');
+    if (hasAlreadyJoined) {
+      throw new BadRequestException({
+        message: 'User already admin of project',
+        recipient: inviteDto.receiver_email,
+        project,
+      });
+    }
 
     const token = v4();
 
@@ -438,61 +441,62 @@ export class ProjectsService {
       await this.databaseService.connection(constants.database.tables.main.invites).insert({
         token,
         receiver_email: inviteDto.receiver_email,
-        sender_id: +admin.id,
-        project_id: +project.id,
+        sender_id: admin.id,
+        project_id: project.id,
       });
     } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException();
+      throw new InternalServerErrorException({
+        message: 'Error saving invite',
+        error: error.message,
+        stack: error.stack,
+        data: { project: project, input: inviteDto },
+      });
     }
 
-    // formatta la stringa in minuscolo mettendo le maiuscole solo all'iniziale di ogni parola (es: "maRio roSsI" -> "Mario Rossi")
-    const senderFullName = `${admin.firstname} ${admin.lastname}`.replace(
-      /(^\w|\s\w)(\S*)/g,
-      (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
-    );
-
-    const message = `<h3> ${senderFullName} invited you to join a project.</h3> <br> Click <a href="https://www.${this.configService.get<string>(
-      'app_url',
-    )}/join?token=${token}" target="_blank" > here </a>
-      to accept the invitation or copy and paste the following link into your browser search bar:
-      https://www.${this.configService.get<string>('app_url')}/join?token=${token}`;
-
-    this.mailService.sendMail(inviteDto.receiver_email, 'ChowCMS - Join a project', message);
+    this.mailService.sendTransactional(inviteDto.receiver_email, constants.mail.transactional.invites.sendInvite, {
+      sender: `${admin.firstname} ${admin.lastname}`,
+      project: project.logical_name,
+      link: `${this.configService.get('app_url')}/join?token=${token}`,
+    });
   }
 
-  async acceptInvite(acceptInviteDto: AcceptInviteDto, admin: Admin) {
-    const { token } = acceptInviteDto;
+  async acceptInvite(input: AcceptInviteDto, admin: Admin) {
+    const { token } = input;
 
     const [invite] = await this.databaseService
       .connection(constants.database.tables.main.invites)
       .where({ token, receiver_email: admin.email });
 
-    if (!invite) throw new ForbiddenException('invalid token or account');
-
-    try {
-      await this.databaseService.connection.transaction(async (trx) => {
-        await trx(constants.database.tables.main.project_admins).insert({
-          admin_id: +admin.id,
-          project_id: +invite.project_id,
-        });
-
-        await trx(constants.database.tables.main.invites).del().where({ id: +invite.id });
-      });
-    } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException();
+    if (!invite) {
+      throw new NotFoundException({ message: 'Invite not found', input });
     }
 
-    // formatta la stringa in minuscolo mettendo le maiuscole solo all'iniziale di ogni parola (es: "maRio roSsI" -> "Mario Rossi")
-    const adminFullName = `${admin.firstname} ${admin.lastname}`.replace(
-      /(^\w|\s\w)(\S*)/g,
-      (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
-    );
+    try {
+      return await this.databaseService.connection.transaction(async (trx) => {
+        await trx(constants.database.tables.main.project_admins).insert({
+          admin_id: admin.id,
+          project_id: invite.project_id,
+        });
 
-    const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
+        await trx(constants.database.tables.main.invites).del().where({ id: invite.id });
 
-    this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
+        const project = await trx(constants.database.tables.main.projects)
+          .select('*')
+          .where({ id: invite.project_id })
+          .first();
+
+        return project;
+      });
+    } catch (error) {
+      throw new InternalServerErrorException({
+        message: 'Error accepting invite',
+        error: error.message,
+        stack: error.stack,
+        input,
+        admin,
+        invite,
+      });
+    }
   }
 
   async findAdmins(projectPhysicalName: string) {
