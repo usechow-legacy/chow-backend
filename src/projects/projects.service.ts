@@ -460,38 +460,36 @@ export class ProjectsService {
     });
   }
 
-  async acceptInvite(acceptInviteDto: AcceptInviteDto, admin: Admin) {
-    const { token } = acceptInviteDto;
+  async acceptInvite(input: AcceptInviteDto, admin: Admin) {
+    const { token } = input;
 
     const [invite] = await this.databaseService
       .connection(constants.database.tables.main.invites)
       .where({ token, receiver_email: admin.email });
 
-    if (!invite) throw new ForbiddenException('invalid token or account');
+    if (!invite) {
+      throw new NotFoundException({ message: 'Invite not found', input });
+    }
 
     try {
       await this.databaseService.connection.transaction(async (trx) => {
         await trx(constants.database.tables.main.project_admins).insert({
-          admin_id: +admin.id,
-          project_id: +invite.project_id,
+          admin_id: admin.id,
+          project_id: invite.project_id,
         });
 
-        await trx(constants.database.tables.main.invites).del().where({ id: +invite.id });
+        await trx(constants.database.tables.main.invites).del().where({ id: invite.id });
       });
     } catch (error) {
-      console.log(error);
-      throw new InternalServerErrorException();
+      throw new InternalServerErrorException({
+        message: 'Error accepting invite',
+        error: error.message,
+        stack: error.stack,
+        input,
+        admin,
+        invite,
+      });
     }
-
-    // formatta la stringa in minuscolo mettendo le maiuscole solo all'iniziale di ogni parola (es: "maRio roSsI" -> "Mario Rossi")
-    const adminFullName = `${admin.firstname} ${admin.lastname}`.replace(
-      /(^\w|\s\w)(\S*)/g,
-      (_, m1, m2) => m1.toUpperCase() + m2.toLowerCase(),
-    );
-
-    const message = `<h3>Accepted the invitation to join a project.</h3><br> Dear ${adminFullName}, you have just accepted the invitation to join a new project.`;
-
-    this.mailService.sendMail(admin.email, 'ChowCMS - Invitation accepted', message);
   }
 
   async findAdmins(projectPhysicalName: string) {

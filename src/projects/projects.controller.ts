@@ -18,8 +18,8 @@ export class ProjectsController {
   @Post('accept-invite')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AtGuard)
-  acceptInvite(@Body() acceptInviteDto: AcceptInviteDto, @AdminDecorator() admin: Admin) {
-    return this.projectsService.acceptInvite(acceptInviteDto, admin);
+  acceptInvite(@Body() input: AcceptInviteDto, @AdminDecorator() admin: Admin) {
+    return this.projectsService.acceptInvite(input, admin);
   }
 
   @Post(':project/invite')
