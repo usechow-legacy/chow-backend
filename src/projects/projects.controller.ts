@@ -16,7 +16,7 @@ export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Post('accept-invite')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @UseGuards(AtGuard)
   acceptInvite(@Body() input: AcceptInviteDto, @AdminDecorator() admin: Admin) {
     return this.projectsService.acceptInvite(input, admin);

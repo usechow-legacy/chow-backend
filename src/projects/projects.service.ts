@@ -472,13 +472,20 @@ export class ProjectsService {
     }
 
     try {
-      await this.databaseService.connection.transaction(async (trx) => {
+      return await this.databaseService.connection.transaction(async (trx) => {
         await trx(constants.database.tables.main.project_admins).insert({
           admin_id: admin.id,
           project_id: invite.project_id,
         });
 
         await trx(constants.database.tables.main.invites).del().where({ id: invite.id });
+
+        const project = await trx(constants.database.tables.main.projects)
+          .select('*')
+          .where({ id: invite.project_id })
+          .first();
+
+        return project;
       });
     } catch (error) {
       throw new InternalServerErrorException({
