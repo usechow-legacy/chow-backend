@@ -33,6 +33,9 @@ export default {
       accountVerified: 'cm0ccd47s00grw2szgvamh4nt',
       forgotPassword: 'cm0bicg4702en44c5yp4r5pru',
       passwordUpdated: 'cm0bj3kec00cmbgo5b4ho65cu',
+      invites: {
+        sendInvite: 'cm1sdfjj9010blgfokxa6uzyr',
+      },
     },
   },
 };
