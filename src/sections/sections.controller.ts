@@ -1,38 +1,28 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AtGuard } from 'src/auth/guards';
-import { ConnectionGuard } from 'src/database/connection.guard';
-import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connection.decorator';
 import { CreateSectionDto } from './dto/index';
 import { SectionsService } from './sections.service';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 import { ProjectGuard } from 'src/projects/guards';
 
-@Controller('sections')
+@Controller(':project/sections')
 export class SectionsController {
   constructor(private readonly sectionService: SectionsService) {}
 
-  @Get(':project')
-  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
-  findAll(
-    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Query() query: { type?: string },
-  ) {
-    return this.sectionService.findAll(connection, project, query.type);
+  @Get()
+  @UseGuards(AtGuard, ProjectGuard)
+  findAll(@ProjectDecorator() { project }: ProjectDecoratorType, @Query() query: { type?: string }) {
+    return this.sectionService.findAll(project, query.type);
   }
 
-  @Post(':project')
-  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
-  create(
-    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Body() createSectionDto: CreateSectionDto,
-  ) {
-    return this.sectionService.create(connection, project, createSectionDto);
+  @Post()
+  @UseGuards(AtGuard, ProjectGuard)
+  create(@ProjectDecorator() { project }: ProjectDecoratorType, @Body() createSectionDto: CreateSectionDto) {
+    return this.sectionService.create(project, createSectionDto);
   }
 
-  @Patch(':project/:id')
+  @Patch(':id')
   @UseGuards(AtGuard, ProjectGuard)
   update(
     @ProjectDecorator() { project }: ProjectDecoratorType,
@@ -42,13 +32,9 @@ export class SectionsController {
     return this.sectionService.update(project, id, updateSectionDto);
   }
 
-  @Delete(':project/:sectionId')
-  @UseGuards(AtGuard, ConnectionGuard, ProjectGuard)
-  remove(
-    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('sectionId') sectionId: number,
-  ) {
-    return this.sectionService.remove(connection, project, sectionId);
+  @Delete(':id')
+  @UseGuards(AtGuard, ProjectGuard)
+  remove(@ProjectDecorator() { project }: ProjectDecoratorType, @Param('id') sectionId: number) {
+    return this.sectionService.remove(project, sectionId);
   }
 }

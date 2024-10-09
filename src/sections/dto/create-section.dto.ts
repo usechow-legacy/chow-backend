@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, Length } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, Length } from 'class-validator';
 
 export class CreateSectionDto {
   @Length(3, 63)
@@ -9,5 +9,8 @@ export class CreateSectionDto {
 
   @IsNotEmpty()
   @IsString()
+  @IsIn(['model', 'page'], {
+    message: 'section_for must be "model" or "page"',
+  })
   section_for: string;
 }

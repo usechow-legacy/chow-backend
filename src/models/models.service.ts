@@ -5,7 +5,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { Knex } from 'knex';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import constants from 'src/constants';
 import { validateContentDtoField } from 'src/content/content.utils';
@@ -74,12 +73,15 @@ export class ModelsService {
     return { ...model, fields };
   }
 
-  async create(connection: Knex, project: Project, model: ModelType) {
-    const modelExists = await checkIfModelExists(connection.withSchema(project.physical_name), model.physicalName);
+  async create(project: Project, model: ModelType) {
+    const modelExists = await checkIfModelExists(
+      this.databaseService.connection.withSchema(project.physical_name),
+      model.physicalName,
+    );
     if (modelExists) throw new ConflictException(['Model already exists']);
 
     if (model.sectionId) {
-      const [sectionExists] = await connection
+      const [sectionExists] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.sections)
         .select('*')
@@ -98,7 +100,7 @@ export class ModelsService {
     try {
       let insertedModel;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         await createModelTable(trx, project.physical_name, model);
         insertedModel = await insertModel(this.logger, trx.withSchema(project.physical_name), model);
       });
@@ -110,8 +112,8 @@ export class ModelsService {
     }
   }
 
-  async update(connection: Knex, project: Project, modelPhysicalName: string, updateModelDto: UpdateModelDto) {
-    const [model] = await connection
+  async update(project: Project, modelPhysicalName: string, updateModelDto: UpdateModelDto) {
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('*')
@@ -122,7 +124,7 @@ export class ModelsService {
     const modelChanges = {};
 
     if (updateModelDto.section_id || updateModelDto.section_id == 0) {
-      const [sectionExists] = await connection
+      const [sectionExists] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.sections)
         .select()
@@ -136,7 +138,7 @@ export class ModelsService {
     }
 
     if (updateModelDto.physical_name && updateModelDto.physical_name !== modelPhysicalName) {
-      const [physicalNameAlredyExists] = await connection
+      const [physicalNameAlredyExists] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.models)
         .select('*')
@@ -155,7 +157,7 @@ export class ModelsService {
     try {
       let modelUpdated;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         if (modelChanges['physical_name']) {
           await trx.schema
             .withSchema(project.physical_name)
@@ -176,8 +178,8 @@ export class ModelsService {
     }
   }
 
-  async remove(connection: Knex, project: Project, modelPhysicalName: string) {
-    const [model] = await connection
+  async remove(project: Project, modelPhysicalName: string) {
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('models.*', 'relations.id AS has_rel')
@@ -193,7 +195,7 @@ export class ModelsService {
     try {
       let deletedModel;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         // Check if there's any relation fields inside this model
         let deletedRelations = await trx
           .withSchema(project.physical_name)
@@ -437,13 +439,12 @@ export class ModelsService {
   }
 
   async updateField(
-    connection: Knex,
     project: Project,
     modelPhysicalName: string,
     fieldPhysicalName: string,
     updateFieldDto: UpdateFieldDto,
   ) {
-    const [model] = await connection
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .select('*')
@@ -451,7 +452,7 @@ export class ModelsService {
 
     if (!model) throw new NotFoundException(['Model not found']);
 
-    const [field] = await connection
+    const [field] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.model_fields)
       .select('*')
@@ -471,7 +472,7 @@ export class ModelsService {
       throw new BadRequestException(['At least one valid property must be provided']);
 
     try {
-      const [updatedField] = await connection
+      const [updatedField] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.model_fields)
         .where({ physical_name: fieldPhysicalName })

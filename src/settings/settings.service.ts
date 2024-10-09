@@ -1,28 +1,15 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import constants from 'src/constants';
 import { DatabaseService } from 'src/database/database.service';
-import { APIKey, ApiKeyType } from './entities';
-import { CreateApiKeyDto } from './dto/create-api-key.dto';
 import { Project } from 'src/projects/entities';
+import { CreateApiKeyDto } from './dto/create-api-key.dto';
+import { APIKey, ApiKeyType } from './entities';
 
 @Injectable()
 export class SettingsService {
-  private readonly logger = new Logger(SettingsService.name);
-
   constructor(private readonly databaseService: DatabaseService) {}
 
-  async findAllApiKey(adminId: number, projectPhysicalName: string) {
-    const [project] = await this.databaseService
-      .connection(constants.database.tables.main.projects)
-      .select('*')
-      .join(constants.database.tables.main.project_admins, 'projects.id', 'project_admins.project_id')
-      .where({
-        physical_name: projectPhysicalName,
-        admin_id: adminId,
-      });
-
-    if (!project) throw new NotFoundException(['project not found']);
-
+  async findAllApiKey(project: Project) {
     const api_keys = await this.databaseService
       .connection(constants.database.tables.main.api_keys)
       .where({
@@ -34,7 +21,7 @@ export class SettingsService {
     return api_keys;
   }
 
-  async createApiKey(adminId: number, project: Project, createApiKeyDto: CreateApiKeyDto) {
+  async createApiKey(project: Project, createApiKeyDto: CreateApiKeyDto) {
     const payload: { project_id: number; project_name: string } = {
       project_id: project.id,
       project_name: project.physical_name,
@@ -54,9 +41,9 @@ export class SettingsService {
     return { api_key };
   }
 
-  async updateApiKey(apiKeyId: number, createApiKeyDto: CreateApiKeyDto) {
+  async updateApiKey(project: Project, apiKeyId: number, createApiKeyDto: CreateApiKeyDto) {
     try {
-      const updatedApiKey = await this.databaseService
+      const [updatedApiKey] = await this.databaseService
         .connection(constants.database.tables.main.api_keys)
         .update({
           name: createApiKeyDto.name,
@@ -64,30 +51,40 @@ export class SettingsService {
         })
         .where({
           id: apiKeyId,
+          project_id: project.id,
+          type: 'user',
         })
         .returning(['id', 'name', 'description', 'api_key', 'created_at', 'updated_at']);
 
       if (!updatedApiKey) {
-        this.logger.log({
-          message: 'Error during editApiKey',
-          error: 'api key not found',
-          data: { id: apiKeyId, dto: createApiKeyDto },
+        throw new NotFoundException({
+          message: 'api key not found',
+          data: { project, apiKeyId, dto: createApiKeyDto },
         });
-        throw new NotFoundException('api key not found');
       }
 
       return updatedApiKey;
     } catch (error) {
-      this.logger.error({ message: 'Error during editApiKey', error: error.message, stack: error.stack });
-      throw error;
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException({
+        input: { project, apiKeyId, dto: createApiKeyDto },
+        error: { message: error.message, stack: error.stack },
+      });
     }
   }
 
   async removeApiKey(project: Project, adminId: number, apiKeyId: number) {
-    const res = await this.databaseService.connection(constants.database.tables.main.api_keys).del().where({
+    const isRemoved = await this.databaseService.connection(constants.database.tables.main.api_keys).del().where({
       id: apiKeyId,
+      project_id: project.id,
+      type: 'user',
     });
 
-    if (!res) throw new NotFoundException('api key not found');
+    if (!isRemoved) {
+      throw new NotFoundException({ message: 'api key not found', data: { project, adminId, apiKeyId } });
+    }
   }
 }

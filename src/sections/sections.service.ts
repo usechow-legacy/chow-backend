@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DatabaseService } from 'src/database/database.service';
+import { Project } from 'src/projects/entities';
 import constants from '../constants';
 import { CreateSectionDto } from './dto';
-import { Knex } from 'knex';
-import { Project } from 'src/projects/entities';
 import { UpdateSectionDto } from './dto/update-section.dto';
-import { DatabaseService } from 'src/database/database.service';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 @Injectable()
 export class SectionsService {
@@ -21,9 +14,9 @@ export class SectionsService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async findAll(connection: Knex, project: Project, type?: string) {
+  async findAll(project: Project, type?: string) {
     try {
-      const sections = await connection
+      const sections = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from(constants.database.tables.tenant.sections)
         .modify((queryBuilder) => {
@@ -36,14 +29,18 @@ export class SectionsService {
       const map = new Map();
 
       if (!type || type === 'model') {
-        const models = await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.models);
+        const models = await this.databaseService.connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.models);
         models.forEach(
           (model) => (map[model.section_id] = map[model.section_id] ? [...map[model.section_id], model] : [model]),
         );
       }
 
       if (!type || type === 'page') {
-        const pages = await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.pages);
+        const pages = await this.databaseService.connection
+          .withSchema(project.physical_name)
+          .from(constants.database.tables.tenant.pages);
         pages.forEach(
           (page) => (map[page.section_id] = map[page.section_id] ? [...map[page.section_id], page] : [page]),
         );
@@ -56,16 +53,15 @@ export class SectionsService {
 
       return result;
     } catch (error) {
-      console.log({ error });
-      throw new InternalServerErrorException(error);
+      throw new InternalServerErrorException({
+        input: { project, type },
+        error: { message: error.message, stack: error.stack },
+      });
     }
   }
 
-  async create(connection: Knex, project: Project, createSectionDto: CreateSectionDto) {
-    if (createSectionDto.section_for !== 'model' && createSectionDto.section_for !== 'page')
-      throw new BadRequestException(["section_for must be 'model' or 'page'"]);
-
-    const [section] = await connection
+  async create(project: Project, createSectionDto: CreateSectionDto) {
+    const [section] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.sections)
       .select('*')
@@ -76,7 +72,7 @@ export class SectionsService {
     if (section) throw new ConflictException(['A section with the provided physical name already exists']);
 
     try {
-      const [insertedSection] = await connection
+      const [insertedSection] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .into(constants.database.tables.tenant.sections)
         .insert(createSectionDto)
@@ -90,63 +86,54 @@ export class SectionsService {
         data: { createSectionDto, error },
       });
 
-      throw new InternalServerErrorException(error);
+      throw new InternalServerErrorException({
+        input: { project, dto: createSectionDto },
+        error: { message: error.message, stack: error.stack },
+      });
     }
   }
 
   async update(project: Project, id: number, updateSectionDto: UpdateSectionDto) {
     try {
-      this.logger.info({
-        context: 'sections.service, update',
-        message: `Updating section with id: ${id}`,
-        data: { project, id, updateSectionDto },
-      });
-
       const [section] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .from('sections')
         .where({ id });
       if (!section) throw new NotFoundException(['Section Not Found']);
-      this.logger.info({
-        context: 'sections.service, update',
-        message: `Found section with id: ${id}`,
-        data: { id, section },
-      });
 
-      const updatedSection = await this.databaseService.connection
+      const [updatedSection] = await this.databaseService.connection
         .withSchema(project.physical_name)
         .into('sections')
         .update(updateSectionDto)
         .where({ id })
         .returning('*');
 
-      this.logger.info({
-        context: 'sections.service, update',
-        message: `Updated section with id: ${id}`,
-        data: { id, updatedSection },
-      });
-
       return updatedSection;
     } catch (error) {
-      return new InternalServerErrorException(error);
+      throw new InternalServerErrorException({
+        input: { project, id, dto: updateSectionDto },
+        error: { message: error.message, stack: error.stack },
+      });
     }
   }
 
-  async remove(connection: Knex, project: Project, sectionId: number) {
-    const [sectionExists] = await connection
+  async remove(project: Project, sectionId: number) {
+    const [sectionExists] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.sections)
       .select('*')
       .where({ id: sectionId });
 
-    if (!sectionExists) throw new NotFoundException(['Section Not Found']);
+    if (!sectionExists)
+      throw new NotFoundException({
+        message: 'Section not found',
+        input: { project, id: sectionId },
+      });
 
     try {
       let deletedSection;
 
-      console.log(connection.from);
-
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         const childModelsList = await trx
           .withSchema(project.physical_name)
           .from(constants.database.tables.tenant.models)
@@ -187,8 +174,10 @@ export class SectionsService {
 
       return deletedSection;
     } catch (error) {
-      console.log({ error });
-      throw new InternalServerErrorException(error);
+      throw new InternalServerErrorException({
+        message: 'Failed ro rmeove section',
+        data: { project, id: sectionId, error: { message: error.message, stack: error.stack } },
+      });
     }
   }
 }
