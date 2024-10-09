@@ -21,54 +21,26 @@ export class PagesController {
 
   @Get()
   @UseGuards(AtGuard, ProjectGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findAll(@ProjectDecorator() { project }: ProjectDecoratorType) {
     return this.pageService.findAll(project.physical_name);
   }
 
   @Get(':page')
   @UseGuards(AtGuard, ProjectGuard)
-  @CheckAbilities({ action: Action.ReadOne, subject: Project })
   findOne(@ProjectDecorator() { project }: ProjectDecoratorType, @Param('page') page: string) {
     return this.pageService.findOne(project.physical_name, page);
   }
 
   @Post()
   @UseGuards(AtGuard, ProjectGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
   create(@Body() dto: CreatePageDto, @ProjectDecorator() { project }: ProjectDecoratorType) {
     return this.pageService.create(CreatePageDto.toJson(dto), project.physical_name);
   }
 
-  /*
-    Default request body:
-    {
-      "logical_name": "Titolo",
-      "physical_name": "titolo",
-      "description": "Titolo dell'articolo",
-      "type_id": 1,
-      "required": true,
-      "model_id": 1
-    }
-
-    Relation (type 6) request body:
-    {
-      "logical_name": "Autore",
-      "physical_name": "autore",
-      "description": "Autore dell'articolo",
-      "type_id": 6,
-      "relation_model_id": 2,
-      "required": true,
-      "model_id": 1
-    }
-
-    'relation_model_id': reference of the target model
-  */
   @Post('fields')
-  @UseGuards(AtGuard, ConnectionGuard)
-  @CheckAbilities({ action: Action.Update, subject: Project })
-  createField(@ConnectionDecorator() connection: Knex, @Body() dto: CreateFieldDto) {
-    return this.pageService.createField(connection, dto);
+  @UseGuards(AtGuard, ProjectGuard)
+  createField(@ProjectDecorator() { project }: ProjectDecoratorType, @Body() input: CreateFieldDto) {
+    return this.pageService.createField(project, input);
   }
 
   @Patch(':physicalName')

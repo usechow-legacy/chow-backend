@@ -11,6 +11,7 @@ import { validateMediaFieldIds } from 'src/content/content.utils';
 import { DatabaseService } from 'src/database/database.service';
 import { getFieldTypeById } from '../constants/fieldTypes';
 import { CreateFieldDto, CreatePageInput, UpdateFieldDto, UpdatePageDto } from './dto';
+import { Project } from 'src/projects/entities';
 
 @Injectable()
 export class PagesService {
@@ -186,10 +187,10 @@ export class PagesService {
     }
   }
 
-  async createField(connection: Knex, createFieldDto: CreateFieldDto) {
+  async createField(project: Project, createFieldDto: CreateFieldDto) {
     const fieldType = getFieldTypeById(+createFieldDto.type_id);
 
-    const [page] = await connection(constants.database.tables.tenant.pages).where({
+    const [page] = await this.databaseService.connection(constants.database.tables.tenant.pages).where({
       id: createFieldDto.page_id,
     });
 
@@ -223,7 +224,7 @@ export class PagesService {
           'relation_label_field_id must be a number conforming to the specified constraints',
         ]);
       }
-      const [target_model] = await connection(constants.database.tables.tenant.models).where({
+      const [target_model] = await this.databaseService.connection(constants.database.tables.tenant.models).where({
         id: createFieldDto.relation_model_id,
       });
 
@@ -231,7 +232,7 @@ export class PagesService {
         throw new NotFoundException(['relation model not found']);
       }
 
-      const [labelMf] = await connection(constants.database.tables.tenant.model_fields).where({
+      const [labelMf] = await this.databaseService.connection(constants.database.tables.tenant.model_fields).where({
         id: +createFieldDto.relation_label_field_id,
       });
 
@@ -262,7 +263,8 @@ export class PagesService {
       pageFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
-    const [alreadyExistFieldPhysicalName] = await connection(constants.database.tables.tenant.page_fields)
+    const [alreadyExistFieldPhysicalName] = await this.databaseService
+      .connection(constants.database.tables.tenant.page_fields)
       .select('*')
       .where({
         physical_name: createFieldDto.physical_name,
@@ -274,7 +276,7 @@ export class PagesService {
     try {
       let createdField;
 
-      await connection.transaction(async (trx) => {
+      await this.databaseService.connection.transaction(async (trx) => {
         [createdField] = await trx(constants.database.tables.tenant.page_fields).insert(pageFieldRecord).returning('*');
 
         if (fieldType.id === 7) {
