@@ -15,7 +15,7 @@ import { PagesService } from './pages.service';
 
 @ApiTags('pages')
 @ApiSecurity('bearer')
-@Controller('pages')
+@Controller(':project/pages')
 export class PagesController {
   constructor(private readonly pageService: PagesService) {}
 
