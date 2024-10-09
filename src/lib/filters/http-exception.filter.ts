@@ -16,10 +16,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const data = exception.getResponse();
     const status = exception.getStatus();
 
-    if (typeof data === 'object' && data['message']) {
-      delete data['message'];
-    }
-
     this.logger.error(
       {
         timestamp: new Date().toISOString(),
