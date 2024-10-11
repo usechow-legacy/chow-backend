@@ -125,7 +125,7 @@ export class ContentController {
     return this.contentService.update(connection, project, model, id, updateContentDto);
   }
 
-  @Delete(':model/:contentId')
+  @Delete(':model/:id')
   @ApiParam({
     name: 'model',
     description: 'Name of the model',
@@ -142,11 +142,10 @@ export class ContentController {
   @ApiNotFoundResponse({ description: 'Model or content not found' })
   @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
   remove(
-    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
     @ProjectDecorator() { project }: ProjectDecoratorType,
     @Param('model') model: string,
     @Param('id') id: number,
   ) {
-    return this.contentService.remove(connection, project, model, id);
+    return this.contentService.remove(project, model, id);
   }
 }

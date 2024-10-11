@@ -6,7 +6,6 @@ import { MetricsStorageBaseGuard } from './metrics-storage-base.guard';
 export class MetricsStorageGuard extends MetricsStorageBaseGuard {
   async getFileLength(context: ExecutionContext): Promise<number> {
     const request: FastifyRequest & { user: APIKey } = context.switchToHttp().getRequest();
-    console.log(request);
     const isMultipart = request.isMultipart();
 
     if (!isMultipart) {

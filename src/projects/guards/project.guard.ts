@@ -3,6 +3,7 @@ import { DatabaseService } from 'src/database/database.service';
 import constants from 'src/constants';
 import { APIKey } from 'src/settings/entities';
 import { Admin } from 'src/admins/entities';
+import { Project } from '../entities';
 
 @Injectable()
 export class ProjectGuard implements CanActivate {
@@ -11,7 +12,7 @@ export class ProjectGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    let project;
+    let project: Project;
 
     if (request.user instanceof APIKey) {
       const { project_name } = request.user.payload;
