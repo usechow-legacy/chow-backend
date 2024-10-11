@@ -384,19 +384,24 @@ export class ContentService {
     }
   }
 
-  async remove(connection: Knex, project: Project, modelPhysicalName: string, contentId: number) {
+  async remove(project: Project, modelPhysicalName: string, contentId: number) {
     if (!modelPhysicalName) throw new BadRequestException(['model name must be present in the url']);
 
-    const [model] = await connection
+    const [model] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(constants.database.tables.tenant.models)
       .where({
         physical_name: modelPhysicalName,
       });
 
-    if (!model) throw new NotFoundException(['model not found']);
+    if (!model) {
+      throw new NotFoundException({
+        message: 'Model not found',
+        input: { project, model: modelPhysicalName, content: contentId },
+      });
+    }
 
-    const [deletedContent] = await connection
+    const [deletedContent] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from(`m_${model.physical_name}`)
       .del()
@@ -405,7 +410,12 @@ export class ContentService {
       })
       .returning('*');
 
-    if (!deletedContent) throw new NotFoundException(['content not found']);
+    if (!deletedContent) {
+      throw new NotFoundException({
+        message: 'Content not found',
+        input: { project, model: modelPhysicalName, content: contentId },
+      });
+    }
 
     // TODO: elimina righe di altre relazioni
     // await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
