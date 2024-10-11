@@ -6,6 +6,8 @@ import { Field, Relation } from 'src/lib/entities/field.entity';
 import { Model } from 'src/lib/entities/model.entity';
 import RelationEnum from 'src/lib/types/relation.enum';
 import * as v from 'valibot';
+import * as dayjs from 'dayjs';
+import { isNaN } from 'lodash';
 
 type FieldSchemaInput = {
   name: string;
@@ -64,7 +66,12 @@ export const fieldSchemas = {
     return schema;
   },
   [FieldTypeEnum.DATE]: (config: FieldSchemaInput) => {
-    const schema = v.date(`${config.name} must be a valid date.`);
+    const schema = v.pipe(
+      v.string(`${config.name} must be a valid date.`),
+      v.transform((input) => new Date(input)),
+      v.date(`${config.name} must be a valid date.`),
+    );
+
     if (!config.required) {
       return v.optional(schema, null);
     }
