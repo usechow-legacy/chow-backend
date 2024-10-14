@@ -327,13 +327,21 @@ export class ContentService {
 
     const transaction = await this.databaseService.connection.transaction();
     try {
-      const [item] = await this.databaseService.connection
-        .withSchema(project.physical_name)
-        .transacting(transaction)
-        .table(`m_${model.physicalName}`)
-        .update(fields)
-        .where({ id: contentId })
-        .returning('*');
+      const hasFields = !!Object.keys(fields).length;
+
+      const [item] = hasFields
+        ? await this.databaseService.connection
+            .withSchema(project.physical_name)
+            .transacting(transaction)
+            .table(`m_${model.physicalName}`)
+            .update(fields)
+            .where({ id: contentId })
+            .returning('*')
+        : await this.databaseService.connection
+            .withSchema(project.physical_name)
+            .transacting(transaction)
+            .table(`m_${model.physicalName}`)
+            .where({ id: contentId });
 
       const promises = model.fields.map(async (field) => {
         if (field.type !== FieldTypeEnum.RELATION) return;
