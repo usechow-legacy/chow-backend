@@ -13,6 +13,7 @@ export enum FieldTypeEnum {
   RELATION = 7,
   DECIMAL_NUMBER = 8,
   BOOLEAN = 9,
+  UUID = 10,
 }
 
 export const fieldTypes: FieldType[] = [
@@ -75,6 +76,12 @@ export const fieldTypes: FieldType[] = [
     physicalName: 'BOOLEAN',
     logicalName: 'Booleano',
     jsVarType: 'boolean',
+  },
+  {
+    id: FieldTypeEnum.UUID,
+    physicalName: 'TEXT',
+    logicalName: 'UUID',
+    jsVarType: 'string',
   },
 ];
 
