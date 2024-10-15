@@ -349,6 +349,23 @@ export class ModelsService {
       modelFieldRecord['multiple_values'] = createFieldDto.multiple_values;
     }
 
+    if (fieldType.id === FieldTypeEnum.UUID) {
+      const [sourceField] = await this.databaseService.connection
+        .withSchema(project.physical_name)
+        .from('model_fields')
+        .select('*')
+        .where({ physical_name: createFieldDto.source_field, model_id: model.id });
+
+      if (!sourceField) {
+        throw new BadRequestException({
+          message: 'Source field not found',
+          input: { project, model, dto: createFieldDto },
+        });
+      }
+
+      modelFieldRecord['source_field'] = sourceField.physical_name;
+    }
+
     const [alreadyExistFieldPhysicalName] = await this.databaseService.connection
       .withSchema(project.physical_name)
       .from('model_fields')

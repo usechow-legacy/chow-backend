@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNumber, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { FieldTypeEnum } from 'src/constants/fieldTypes';
 
 export class CreateFieldDto {
   @Length(3, 63)
@@ -44,6 +45,11 @@ export class CreateFieldDto {
   @IsOptional()
   @Length(3, 255, { message: 'Placeholder must be at lest 3 characters and max 255 characters.' })
   placeholder?: string;
+
+  @ApiProperty({ type: 'string', required: false })
+  @IsString({ message: 'Source field must be a valid field name.' })
+  @ValidateIf((data) => data.type_id === FieldTypeEnum.UUID)
+  source_field?: string;
 
   @IsOptional()
   default_value?: unknown;
