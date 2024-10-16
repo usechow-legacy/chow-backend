@@ -31,6 +31,13 @@ export class EntitiesRepository {
     return model;
   }
 
+  async readEntities() {
+    return await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from('entities')
+      .where({ entity_type: this.request.params.entity_type });
+  }
+
   async createTable(input: CreateEntityDto) {
     const transaction = await this.database.connection.transaction();
 
