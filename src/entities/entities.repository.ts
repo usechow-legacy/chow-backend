@@ -22,13 +22,24 @@ export class EntitiesRepository {
     return section;
   }
 
-  async readEntity(modelName: string) {
-    const [model] = await this.database.connection
+  async readEntityByPhysicalName(name: string) {
+    const [entity] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from('entities')
-      .where({ physical_name: modelName, entity_type: this.request.params.entity_type });
+      .where({ physical_name: name, entity_type: this.request.params.entity_type });
 
-    return model;
+    return entity;
+  }
+
+  async readEntityById(id: number) {
+    const [entity] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from('entities')
+      .where({
+        id,
+      });
+
+    return entity;
   }
 
   async readEntities() {
