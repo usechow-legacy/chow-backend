@@ -9,22 +9,23 @@ exports.default = (schemaName) => ({
       .createTable('entities', (table) => {
         table.increments('id').primary();
         table.string('logical_name', 255).notNullable();
-        table.string('physical_name', 255).unique().notNullable();
-        table.string('description', 255).notNullable();
+        table.string('physical_name', 255).notNullable();
+        table.string('description', 255);
         table.integer('section').unsigned().nullable();
         table.foreign('section').references('id').inTable(`${schemaName}.sections`).onDelete('CASCADE');
         table.string('entity_type').unsigned().nullable();
         table.foreign('entity_type').references('name').inTable('entity_types');
+        table.unique(['physical_name', 'entity_type']);
         table.timestamps(false, true);
       })
       .createTable('fields', (table) => {
         table.increments('id').primary();
         table.string('logical_name', 255).notNullable();
         table.string('physical_name', 255).notNullable();
-        table.string('description', 255).notNullable();
+        table.string('description', 255);
         table.integer('type').unsigned().notNullable();
-        table.string('entity').notNullable();
-        table.foreign('entity').references('physical_name').inTable(`${schemaName}.entities`).onDelete('CASCADE');
+        table.integer('entity').notNullable();
+        table.foreign('entity').references('id').inTable(`${schemaName}.entities`).onDelete('CASCADE');
         table.string('placeholder', 255);
         table.integer('source_field');
         table.foreign('source_field').references('id').inTable(`${schemaName}.fields`);
@@ -39,10 +40,10 @@ exports.default = (schemaName) => ({
         table.foreign('entity_type').references('name').inTable('entity_types');
       })
       .alterTable('relations', (table) => {
-        table.string('source').notNullable();
-        table.foreign('source').references('physical_name').inTable(`${schemaName}.entities`);
-        table.string('target').notNullable();
-        table.foreign('target').references('physical_name').inTable(`${schemaName}.entities`);
+        table.integer('source').notNullable();
+        table.foreign('source').references('id').inTable(`${schemaName}.entities`);
+        table.integer('target').notNullable();
+        table.foreign('target').references('id').inTable(`${schemaName}.entities`);
       });
   },
 
