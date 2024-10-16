@@ -16,7 +16,7 @@ export class EntitiesService {
       }
     }
 
-    const entity = await this.repository.readEntity(input.physical_name);
+    const entity = await this.repository.readEntityByPhysicalName(input.physical_name);
     if (entity) {
       throw new ConflictException({ message: 'Entity already exists', input });
     }
@@ -24,12 +24,17 @@ export class EntitiesService {
     return this.repository.createTable(input);
   }
 
-  findAll() {
+  async findAll() {
     return this.repository.readEntities();
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} entity`;
+  async findOne(id: number) {
+    const entity = await this.repository.readEntityById(id);
+    if (!entity) {
+      throw new NotFoundException({ message: 'Entity not found', id });
+    }
+
+    return entity;
   }
 
   update(id: number, updateEntityDto: UpdateEntityDto) {
