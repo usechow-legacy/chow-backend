@@ -25,7 +25,7 @@ export class EntitiesService {
   }
 
   findAll() {
-    return 'This action returns all entities';
+    return this.repository.readEntities();
   }
 
   findOne(id: number) {

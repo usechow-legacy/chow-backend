@@ -16,11 +16,13 @@ export class EntitiesController {
   }
 
   @Get()
+  @UseGuards(AtGuard, ProjectGuard)
   findAll() {
     return this.entitiesService.findAll();
   }
 
   @Get(':id')
+  @UseGuards(AtGuard, ProjectGuard)
   findOne(@Param('id') id: string) {
     return this.entitiesService.findOne(+id);
   }
