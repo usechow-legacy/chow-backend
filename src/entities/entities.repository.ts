@@ -4,6 +4,7 @@ import { EntityTypes } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
 import { Project } from 'src/projects/entities';
 import { CreateEntityDto } from './dto/create-entity.dto';
+import { UpdateEntityDto } from './dto/update-entity.dto';
 
 @Injectable({ scope: Scope.REQUEST })
 export class EntitiesRepository {
@@ -70,6 +71,17 @@ export class EntitiesRepository {
       })
       .returning('*');
     await transaction.commit();
+
+    return entity;
+  }
+
+  async updateEntity(name: string, input: UpdateEntityDto) {
+    const [entity] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .table('entities')
+      .update(input)
+      .where({ physical_name: name, entity_type: this.request.params.entity_type })
+      .returning('*');
 
     return entity;
   }

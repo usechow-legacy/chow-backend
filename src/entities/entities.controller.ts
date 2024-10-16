@@ -21,15 +21,16 @@ export class EntitiesController {
     return this.entitiesService.findAll();
   }
 
-  @Get(':id')
+  @Get(':name')
   @UseGuards(AtGuard, ProjectGuard)
-  findOne(@Param('id') id: string) {
-    return this.entitiesService.findOne(+id);
+  findOne(@Param('name') name: string) {
+    return this.entitiesService.findOne(name);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateEntityDto: UpdateEntityDto) {
-    return this.entitiesService.update(+id, updateEntityDto);
+  @Patch(':name')
+  @UseGuards(AtGuard, ProjectGuard)
+  update(@Param('name') name: string, @Body() updateEntityDto: UpdateEntityDto) {
+    return this.entitiesService.update(name, updateEntityDto);
   }
 
   @Delete(':id')

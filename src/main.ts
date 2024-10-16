@@ -36,7 +36,7 @@ async function bootstrap() {
     type: VersioningType.URI,
   });
   app.enableCors();
-  app.useGlobalPipes(new ValidationPipe());
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   app.useGlobalFilters(new HttpExceptionFilter(app.get(Logger)));
 
   await app.listen(8080, '0.0.0.0', (err, address) => {
