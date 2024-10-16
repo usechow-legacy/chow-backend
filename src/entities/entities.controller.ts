@@ -33,8 +33,9 @@ export class EntitiesController {
     return this.entitiesService.update(name, updateEntityDto);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.entitiesService.remove(+id);
+  @Delete(':name')
+  @UseGuards(AtGuard, ProjectGuard)
+  remove(@Param('name') name: string) {
+    return this.entitiesService.remove(name);
   }
 }
