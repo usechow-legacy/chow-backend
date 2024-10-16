@@ -13,8 +13,8 @@ exports.default = (schemaName) => ({
         table.string('description', 255).notNullable();
         table.integer('section').unsigned().nullable();
         table.foreign('section').references('id').inTable(`${schemaName}.sections`).onDelete('CASCADE');
-        table.integer('entity_type').unsigned().nullable();
-        table.foreign('entity_type').references('id').inTable('entity_types');
+        table.string('entity_type').unsigned().nullable();
+        table.foreign('entity_type').references('name').inTable('entity_types');
         table.timestamps(false, true);
       })
       .createTable('fields', (table) => {
@@ -23,8 +23,8 @@ exports.default = (schemaName) => ({
         table.string('physical_name', 255).notNullable();
         table.string('description', 255).notNullable();
         table.integer('type').unsigned().notNullable();
-        table.integer('entity').unsigned().notNullable();
-        table.foreign('entity').references('id').inTable(`${schemaName}.entities`).onDelete('CASCADE');
+        table.string('entity').notNullable();
+        table.foreign('entity').references('physical_name').inTable(`${schemaName}.entities`).onDelete('CASCADE');
         table.string('placeholder', 255);
         table.integer('source_field');
         table.foreign('source_field').references('id').inTable(`${schemaName}.fields`);
@@ -35,8 +35,8 @@ exports.default = (schemaName) => ({
       })
       .alterTable('sections', (table) => {
         table.dropColumn('section_for');
-        table.integer('entity_type').unsigned().nullable();
-        table.foreign('entity_type').references('id').inTable('entity_types');
+        table.string('entity_type').unsigned().nullable();
+        table.foreign('entity_type').references('name').inTable('entity_types');
       })
       .alterTable('relations', (table) => {
         table.string('source').notNullable();
