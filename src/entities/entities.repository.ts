@@ -86,6 +86,17 @@ export class EntitiesRepository {
     return entity;
   }
 
+  async removeEntityByName(name: string) {
+    const [entity] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .table('entities')
+      .del()
+      .where({ physical_name: name, entity_type: this.request.params.entity_type })
+      .returning('*');
+
+    return entity;
+  }
+
   getTableName(project: string, entityType: string) {
     if (entityType === 'models') {
       return `m_${project}`;
