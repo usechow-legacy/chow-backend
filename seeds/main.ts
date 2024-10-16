@@ -55,4 +55,11 @@ export async function seed(knex: Knex): Promise<void> {
       overages: true,
     },
   ]);
+
+  await knex('entity_types').del();
+
+  await knex('entity_types').insert([
+    { id: 1, name: 'models' },
+    { id: 2, name: 'pages' },
+  ]);
 }
