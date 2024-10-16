@@ -55,7 +55,9 @@ export class EntitiesService {
     return this.repository.updateEntity(name, data);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} entity`;
+  async remove(name: string) {
+    await this.findOne(name);
+
+    return this.repository.removeEntityByName(name);
   }
 }
