@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
 import { EntitiesRepository } from './entities.repository';
@@ -11,7 +11,7 @@ export class EntitiesService {
     if (input.section) {
       const section = await this.repository.getSection(input.section);
 
-      if (section) {
+      if (!section) {
         throw new NotFoundException({ message: 'Section not found', input });
       }
     }
@@ -28,17 +28,31 @@ export class EntitiesService {
     return this.repository.readEntities();
   }
 
-  async findOne(id: number) {
-    const entity = await this.repository.readEntityById(id);
+  async findOne(name: string) {
+    const entity = await this.repository.readEntityByPhysicalName(name);
     if (!entity) {
-      throw new NotFoundException({ message: 'Entity not found', id });
+      throw new NotFoundException({ message: 'Entity not found', physical_name: name });
     }
 
     return entity;
   }
 
-  update(id: number, updateEntityDto: UpdateEntityDto) {
-    return `This action updates a #${id} entity`;
+  async update(name: string, input: UpdateEntityDto) {
+    const data = Object.fromEntries(Object.entries(input).filter(([_, value]) => value !== null)); // eslint-disable-line @typescript-eslint/no-unused-vars
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException({ message: 'Empty update data', input });
+    }
+
+    if (input.section) {
+      const section = await this.repository.getSection(input.section);
+
+      if (!section) {
+        throw new NotFoundException({ message: 'Section not found', input });
+      }
+    }
+    await this.findOne(name);
+
+    return this.repository.updateEntity(name, data);
   }
 
   remove(id: number) {
