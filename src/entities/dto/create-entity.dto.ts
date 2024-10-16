@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
 
 export class CreateEntityDto {
   @IsString({ message: 'Logical name must be a valid string.' })
@@ -17,11 +17,7 @@ export class CreateEntityDto {
   @IsString({ message: 'Description must be a valid string.' })
   @Length(1, 255, { message: 'Description be at least 1 character and at most 255 characters.' })
   @IsOptional()
-  description: string;
-
-  @IsString({ message: 'Entity type must be a valid string.' })
-  @IsEnum(['models', 'pages'], { message: 'Entity type must be one of the following values: "models" or "pages"' })
-  entity_type: number;
+  description?: string | null;
 
   @IsInt({ message: 'Section must be a valid integer number.' })
   @Min(1, { message: 'Section must be greater or equal to zero.' })
