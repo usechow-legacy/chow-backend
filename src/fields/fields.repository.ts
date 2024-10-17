@@ -16,6 +16,15 @@ export class FieldsRepository {
     private readonly database: DatabaseService,
   ) {}
 
+  async readFields(entity: Entity): Promise<Array<Field>> {
+    const fields = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from('fields')
+      .where({ entity: entity.id });
+
+    return fields.map((field) => FieldEntity.fromRaw(field));
+  }
+
   async readFieldByName(entity: Entity, name: string): Promise<Field | null> {
     const [field] = await this.database.connection
       .withSchema(this.request.project.physical_name)

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
 import { FieldsRepository } from './fields.repository';
@@ -24,12 +24,20 @@ export class FieldsService {
     return this.repository.createField(entity, input);
   }
 
-  findAll() {
-    return 'This action returns all fields';
+  async findAll(entityName: string): Promise<Array<Field>> {
+    const entity = await this.entities.findOne(entityName);
+
+    return this.repository.readFields(entity);
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} field`;
+  async findOne(entityName: string, name: string): Promise<Field> {
+    const entity = await this.entities.findOne(entityName);
+    const field = await this.repository.readFieldByName(entity, name);
+    if (!field) {
+      throw new NotFoundException({ message: 'Field not found' });
+    }
+
+    return field;
   }
 
   update(id: number, updateFieldDto: UpdateFieldDto) {
