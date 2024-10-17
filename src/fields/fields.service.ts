@@ -3,6 +3,7 @@ import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
 import { FieldsRepository } from './fields.repository';
 import { EntitiesService } from 'src/entities/entities.service';
+import { Field } from './entities/field.entity';
 
 @Injectable()
 export class FieldsService {
@@ -11,12 +12,12 @@ export class FieldsService {
     private readonly entities: EntitiesService,
   ) {}
 
-  async create(entityName: string, input: CreateFieldDto) {
+  async create(entityName: string, input: CreateFieldDto): Promise<Field> {
     const entity = await this.entities.findOne(entityName);
     const field = await this.repository.readFieldByName(entity, input.physical_name);
     if (field) {
       throw new ConflictException({
-        message: `Field '${input.physical_name}' already exists in model '${entity.physicalName}'`,
+        message: `Field '${field.physicalName}' already exists in model '${entity.physicalName}'`,
       });
     }
 
