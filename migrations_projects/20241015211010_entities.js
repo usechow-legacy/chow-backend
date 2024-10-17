@@ -39,11 +39,27 @@ exports.default = (schemaName) => ({
         table.string('entity_type').unsigned().nullable();
         table.foreign('entity_type').references('name').inTable('entity_types');
       })
-      .alterTable('relations', (table) => {
+      .createTable('relations', (table) => {
+        table.increments('id').primary();
+        table.enu('type', ['1x1', '1xN', 'NxN'], {
+          useNative: true,
+          enumName: 'relation_type',
+        });
+        table.string('relation_table').notNullable();
+
+        table.integer('field').notNullable();
+        table.foreign('field').references('id').inTable(`${schemaName}.fields`);
+
+        table.integer('display_field').notNullable();
+        table.foreign('display_field').references('id').inTable(`${schemaName}.fields`);
+
         table.integer('source').notNullable();
         table.foreign('source').references('id').inTable(`${schemaName}.entities`);
+
         table.integer('target').notNullable();
         table.foreign('target').references('id').inTable(`${schemaName}.entities`);
+
+        table.timestamps(false, true);
       });
   },
 
