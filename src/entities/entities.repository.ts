@@ -1,16 +1,16 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
-import { EntityTypes } from 'src/common/types';
+import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
-import { Project } from 'src/projects/entities';
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
+import { Entity, EntityClass, getTableName } from './entities/entity.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class EntitiesRepository {
   constructor(
     @Inject(REQUEST)
-    private request: Request & { project: Project; params: { entity_type: EntityTypes } },
+    private request: RequestWithProjectAndEntityType,
     private readonly database: DatabaseService,
   ) {}
 
@@ -23,13 +23,13 @@ export class EntitiesRepository {
     return section;
   }
 
-  async readEntityByPhysicalName(name: string) {
+  async readEntityByPhysicalName(name: string): Promise<Entity> | null {
     const [entity] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from('entities')
       .where({ physical_name: name, entity_type: this.request.params.entity_type });
 
-    return entity;
+    return entity ? EntityClass.fromJson(entity) : null;
   }
 
   async readEntityById(id: number) {
@@ -55,7 +55,7 @@ export class EntitiesRepository {
 
     await transaction.schema
       .withSchema(this.request.project.physical_name)
-      .createTable(this.getTableName(input.physical_name, this.request.params.entity_type), (table) => {
+      .createTable(getTableName(input.physical_name, this.request.params.entity_type), (table) => {
         table.increments('id');
         table.timestamps(false, true);
       });
@@ -95,13 +95,5 @@ export class EntitiesRepository {
       .returning('*');
 
     return entity;
-  }
-
-  getTableName(project: string, entityType: string) {
-    if (entityType === 'models') {
-      return `m_${project}`;
-    }
-
-    return `p_${project}`;
   }
 }
