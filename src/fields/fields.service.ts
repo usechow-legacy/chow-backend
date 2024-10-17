@@ -55,7 +55,10 @@ export class FieldsService {
     return field;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} field`;
+  async remove(entityName: string, name: string): Promise<Field> {
+    const entity = await this.entities.findOne(entityName);
+    const field = await this.repository.removeField(entity, name);
+
+    return field;
   }
 }
