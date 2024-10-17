@@ -19,13 +19,19 @@ export class FieldsController {
   }
 
   @Get()
-  findAll(): Promise<Array<FieldRaw>> {
-    return this.fieldsService.findAll();
+  @UseGuards(AtGuard, ProjectGuard)
+  async findAll(@Param('entity') entity: string): Promise<Array<FieldRaw>> {
+    const fields = await this.fieldsService.findAll(entity);
+
+    return fields.map((field) => FieldEntity.toRaw(field));
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.fieldsService.findOne(+id);
+  @Get(':name')
+  @UseGuards(AtGuard, ProjectGuard)
+  async findOne(@Param('entity') entity: string, @Param('name') name: string): Promise<FieldRaw> {
+    const field = await this.fieldsService.findOne(entity, name);
+
+    return FieldEntity.toRaw(field);
   }
 
   @Patch(':id')
