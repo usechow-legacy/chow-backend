@@ -1,5 +1,112 @@
+import { BadRequestException, Inject, Injectable, InternalServerErrorException, Scope } from '@nestjs/common';
+import { REQUEST } from '@nestjs/core';
+import { RequestWithProjectAndEntityType } from 'src/common/types';
+import { DatabaseService } from 'src/database/database.service';
+import { Entity, getTableName } from 'src/entities/entities/entity.entity';
+import { CreateFieldDto } from './dto/create-field.dto';
+import { Knex } from 'knex';
+import { FieldTypeEnum } from 'src/constants/fieldTypes';
+
+@Injectable({ scope: Scope.REQUEST })
 export class FieldsRepository {
-  helloWorld() {
-    return 'Hello world!';
+  constructor(
+    @Inject(REQUEST)
+    private request: RequestWithProjectAndEntityType,
+    private readonly database: DatabaseService,
+  ) {}
+
+  async readFieldByName(entity: Entity, name: string) {
+    const [field] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from('fields')
+      .where({ physical_name: name, entity: entity.id });
+
+    return field;
+  }
+
+  async createField(entity: Entity, input: CreateFieldDto) {
+    const transaction = await this.database.connection.transaction();
+    const field = await this.saveColumnMetadata(transaction, entity, input);
+    await this.createColumn(transaction, entity, input);
+    await transaction.commit();
+
+    return field;
+  }
+
+  private async saveColumnMetadata(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto) {
+    const [field] = await transaction
+      .withSchema(this.request.project.physical_name)
+      .table('fields')
+      .insert({
+        logical_name: meta.logical_name,
+        physical_name: meta.physical_name,
+        description: meta.description,
+        type: meta.type,
+        entity: entity.id,
+        placeholder: meta.placeholder,
+        required: meta.required,
+        multiple_values: meta.multiple_values,
+        source_field: meta.source_field,
+      })
+      .returning('*');
+
+    return field;
+  }
+
+  private async createColumn(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto) {
+    await transaction.schema
+      .withSchema(this.request.project.physical_name)
+      .alterTable(getTableName(entity.physicalName, entity.entityType), (table) => {
+        this.getColumnBuilder(meta, table);
+      });
+  }
+
+  private getColumnBuilder(meta: CreateFieldDto, table: Knex.CreateTableBuilder) {
+    switch (meta.type) {
+      case FieldTypeEnum.TEXT:
+      case FieldTypeEnum.HIDDEN_TEXT: {
+        return table.text(meta.physical_name);
+      }
+
+      case FieldTypeEnum.FORMATTED_TEXT: {
+        return table.jsonb(meta.physical_name);
+      }
+
+      case FieldTypeEnum.EMAIL: {
+        return table.string(meta.physical_name, 255);
+      }
+
+      case FieldTypeEnum.NUMBER: {
+        return table.integer(meta.physical_name).defaultTo(0);
+      }
+
+      case FieldTypeEnum.DATE: {
+        return table.date(meta.physical_name);
+      }
+
+      case FieldTypeEnum.MEDIA: {
+        return table.specificType(meta.physical_name, 'INTEGER[]');
+      }
+
+      case FieldTypeEnum.RELATION: {
+        throw new InternalServerErrorException({ message: 'Relation not implemented' });
+      }
+
+      case FieldTypeEnum.DECIMAL_NUMBER: {
+        return table.decimal(meta.physical_name, 128, 64);
+      }
+
+      case FieldTypeEnum.BOOLEAN: {
+        return table.boolean(meta.physical_name);
+      }
+
+      case FieldTypeEnum.UUID: {
+        return table.text(meta.physical_name);
+      }
+
+      default: {
+        throw new BadRequestException({ message: `Field type not allowed: ${meta.type}`, input: meta });
+      }
+    }
   }
 }

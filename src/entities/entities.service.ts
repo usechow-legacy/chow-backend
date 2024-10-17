@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
 import { EntitiesRepository } from './entities.repository';
+import { Entity } from './entities/entity.entity';
 
 @Injectable()
 export class EntitiesService {
@@ -28,7 +29,7 @@ export class EntitiesService {
     return this.repository.readEntities();
   }
 
-  async findOne(name: string) {
+  async findOne(name: string): Promise<Entity> {
     const entity = await this.repository.readEntityByPhysicalName(name);
     if (!entity) {
       throw new NotFoundException({ message: 'Entity not found', physical_name: name });

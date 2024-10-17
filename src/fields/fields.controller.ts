@@ -1,20 +1,18 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
 import { FieldsService } from './fields.service';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
+import { AtGuard } from 'src/auth/guards';
+import { ProjectGuard } from 'src/projects/guards';
 
-@Controller('fields')
+@Controller(':project/:entity_type/:entity/fields')
 export class FieldsController {
   constructor(private readonly fieldsService: FieldsService) {}
 
-  @Get('hello-world')
-  helloWorld() {
-    return this.fieldsService.helloWorld();
-  }
-
   @Post()
-  create(@Body() createFieldDto: CreateFieldDto) {
-    return this.fieldsService.create(createFieldDto);
+  @UseGuards(AtGuard, ProjectGuard)
+  create(@Param('entity_type') entityType: string, @Param('entity') entity: string, @Body() input: CreateFieldDto) {
+    return this.fieldsService.create(entity, input);
   }
 
   @Get()

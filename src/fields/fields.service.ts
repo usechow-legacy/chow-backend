@@ -1,18 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
 import { FieldsRepository } from './fields.repository';
+import { EntitiesService } from 'src/entities/entities.service';
 
 @Injectable()
 export class FieldsService {
-  constructor(private readonly repository: FieldsRepository) {}
+  constructor(
+    private readonly repository: FieldsRepository,
+    private readonly entities: EntitiesService,
+  ) {}
 
-  helloWorld() {
-    return this.repository.helloWorld();
-  }
+  async create(entityName: string, input: CreateFieldDto) {
+    const entity = await this.entities.findOne(entityName);
+    const field = await this.repository.readFieldByName(entity, input.physical_name);
+    if (field) {
+      throw new ConflictException({
+        message: `Field '${input.physical_name}' already exists in model '${entity.physicalName}'`,
+      });
+    }
 
-  create(createFieldDto: CreateFieldDto) {
-    return 'This action adds a new field';
+    return this.repository.createField(entity, input);
   }
 
   findAll() {

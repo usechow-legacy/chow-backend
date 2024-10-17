@@ -4,6 +4,7 @@ import { ProjectGuard } from 'src/projects/guards';
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
 import { EntitiesService } from './entities.service';
+import { EntityClass } from './entities/entity.entity';
 
 @Controller(':project/entities/:entity_type')
 export class EntitiesController {
@@ -23,8 +24,9 @@ export class EntitiesController {
 
   @Get(':name')
   @UseGuards(AtGuard, ProjectGuard)
-  findOne(@Param('name') name: string) {
-    return this.entitiesService.findOne(name);
+  async findOne(@Param('name') name: string) {
+    const entity = await this.entitiesService.findOne(name);
+    return EntityClass.toJson(entity);
   }
 
   @Patch(':name')
