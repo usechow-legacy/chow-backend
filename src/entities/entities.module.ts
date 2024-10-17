@@ -6,5 +6,6 @@ import { EntitiesRepository } from './entities.repository';
 @Module({
   controllers: [EntitiesController],
   providers: [EntitiesService, EntitiesRepository],
+  exports: [EntitiesService],
 })
 export class EntitiesModule {}
