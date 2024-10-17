@@ -22,8 +22,8 @@ export type EntityRaw = {
   updated_at: string;
 };
 
-export class EntityClass {
-  static fromJson(entity: EntityRaw): Entity {
+export class EntityEntity {
+  static fromRaw(entity: EntityRaw): Entity {
     return {
       id: entity.id,
       logicalName: entity.logical_name,
@@ -36,7 +36,7 @@ export class EntityClass {
     };
   }
 
-  static toJson(entity: Entity): EntityRaw {
+  static toRaw(entity: Entity): EntityRaw {
     return {
       id: entity.id,
       logical_name: entity.logicalName,

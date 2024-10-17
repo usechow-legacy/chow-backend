@@ -4,7 +4,7 @@ import { ProjectGuard } from 'src/projects/guards';
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
 import { EntitiesService } from './entities.service';
-import { EntityClass } from './entities/entity.entity';
+import { EntityEntity, EntityRaw } from './entities/entity.entity';
 
 @Controller(':project/entities/:entity_type')
 export class EntitiesController {
@@ -12,32 +12,40 @@ export class EntitiesController {
 
   @Post()
   @UseGuards(AtGuard, ProjectGuard)
-  create(@Body() createEntityDto: CreateEntityDto) {
-    return this.entitiesService.create(createEntityDto);
+  async create(@Body() createEntityDto: CreateEntityDto): Promise<EntityRaw> {
+    const entity = await this.entitiesService.create(createEntityDto);
+
+    return EntityEntity.toRaw(entity);
   }
 
   @Get()
   @UseGuards(AtGuard, ProjectGuard)
-  findAll() {
-    return this.entitiesService.findAll();
+  async findAll(): Promise<Array<EntityRaw>> {
+    const entities = await this.entitiesService.findAll();
+
+    return entities.map((entity) => EntityEntity.toRaw(entity));
   }
 
   @Get(':name')
   @UseGuards(AtGuard, ProjectGuard)
   async findOne(@Param('name') name: string) {
     const entity = await this.entitiesService.findOne(name);
-    return EntityClass.toJson(entity);
+    return EntityEntity.toRaw(entity);
   }
 
   @Patch(':name')
   @UseGuards(AtGuard, ProjectGuard)
-  update(@Param('name') name: string, @Body() updateEntityDto: UpdateEntityDto) {
-    return this.entitiesService.update(name, updateEntityDto);
+  async update(@Param('name') name: string, @Body() updateEntityDto: UpdateEntityDto): Promise<EntityRaw> {
+    const entity = await this.entitiesService.update(name, updateEntityDto);
+
+    return EntityEntity.toRaw(entity);
   }
 
   @Delete(':name')
   @UseGuards(AtGuard, ProjectGuard)
-  remove(@Param('name') name: string) {
-    return this.entitiesService.remove(name);
+  async remove(@Param('name') name: string): Promise<EntityRaw> {
+    const entity = await this.entitiesService.remove(name);
+
+    return EntityEntity.toRaw(entity);
   }
 }
