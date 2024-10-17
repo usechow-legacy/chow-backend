@@ -8,7 +8,7 @@ import { Entity } from './entities/entity.entity';
 export class EntitiesService {
   constructor(private readonly repository: EntitiesRepository) {}
 
-  async create(input: CreateEntityDto) {
+  async create(input: CreateEntityDto): Promise<Entity> {
     if (input.section) {
       const section = await this.repository.getSection(input.section);
 
@@ -25,7 +25,7 @@ export class EntitiesService {
     return this.repository.createTable(input);
   }
 
-  async findAll() {
+  async findAll(): Promise<Array<Entity>> {
     return this.repository.readEntities();
   }
 
@@ -38,7 +38,7 @@ export class EntitiesService {
     return entity;
   }
 
-  async update(name: string, input: UpdateEntityDto) {
+  async update(name: string, input: UpdateEntityDto): Promise<Entity> {
     const data = Object.fromEntries(Object.entries(input).filter(([_, value]) => value !== null)); // eslint-disable-line @typescript-eslint/no-unused-vars
     if (Object.keys(data).length === 0) {
       throw new BadRequestException({ message: 'Empty update data', input });
@@ -56,7 +56,7 @@ export class EntitiesService {
     return this.repository.updateEntity(name, data);
   }
 
-  async remove(name: string) {
+  async remove(name: string): Promise<Entity> {
     await this.findOne(name);
 
     return this.repository.removeEntityByName(name);
