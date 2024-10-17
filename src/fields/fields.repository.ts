@@ -6,6 +6,7 @@ import { Entity, getTableName } from 'src/entities/entities/entity.entity';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { Knex } from 'knex';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
+import { Field, FieldEntity, FieldRaw } from './entities/field.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class FieldsRepository {
@@ -15,25 +16,29 @@ export class FieldsRepository {
     private readonly database: DatabaseService,
   ) {}
 
-  async readFieldByName(entity: Entity, name: string) {
+  async readFieldByName(entity: Entity, name: string): Promise<Field | null> {
     const [field] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from('fields')
       .where({ physical_name: name, entity: entity.id });
 
-    return field;
+    return field ? FieldEntity.fromRaw(field) : null;
   }
 
-  async createField(entity: Entity, input: CreateFieldDto) {
+  async createField(entity: Entity, input: CreateFieldDto): Promise<Field> {
     const transaction = await this.database.connection.transaction();
     const field = await this.saveColumnMetadata(transaction, entity, input);
     await this.createColumn(transaction, entity, input);
     await transaction.commit();
 
-    return field;
+    return FieldEntity.fromRaw(field);
   }
 
-  private async saveColumnMetadata(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto) {
+  private async saveColumnMetadata(
+    transaction: Knex.Transaction,
+    entity: Entity,
+    meta: CreateFieldDto,
+  ): Promise<FieldRaw> {
     const [field] = await transaction
       .withSchema(this.request.project.physical_name)
       .table('fields')
@@ -53,7 +58,7 @@ export class FieldsRepository {
     return field;
   }
 
-  private async createColumn(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto) {
+  private async createColumn(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto): Promise<void> {
     await transaction.schema
       .withSchema(this.request.project.physical_name)
       .alterTable(getTableName(entity.physicalName, entity.entityType), (table) => {
@@ -61,7 +66,7 @@ export class FieldsRepository {
       });
   }
 
-  private getColumnBuilder(meta: CreateFieldDto, table: Knex.CreateTableBuilder) {
+  private getColumnBuilder(meta: CreateFieldDto, table: Knex.CreateTableBuilder): Knex.ColumnBuilder {
     switch (meta.type) {
       case FieldTypeEnum.TEXT:
       case FieldTypeEnum.HIDDEN_TEXT: {

@@ -4,6 +4,7 @@ import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
 import { AtGuard } from 'src/auth/guards';
 import { ProjectGuard } from 'src/projects/guards';
+import { FieldEntity, FieldRaw } from './entities/field.entity';
 
 @Controller(':project/:entity_type/:entity/fields')
 export class FieldsController {
@@ -11,12 +12,14 @@ export class FieldsController {
 
   @Post()
   @UseGuards(AtGuard, ProjectGuard)
-  create(@Param('entity_type') entityType: string, @Param('entity') entity: string, @Body() input: CreateFieldDto) {
-    return this.fieldsService.create(entity, input);
+  async create(@Param('entity') entity: string, @Body() input: CreateFieldDto): Promise<FieldRaw> {
+    const field = await this.fieldsService.create(entity, input);
+
+    return FieldEntity.toRaw(field);
   }
 
   @Get()
-  findAll() {
+  findAll(): Promise<Array<FieldRaw>> {
     return this.fieldsService.findAll();
   }
 
