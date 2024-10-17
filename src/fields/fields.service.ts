@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { UpdateFieldDto } from './dto/update-field.dto';
 import { FieldsRepository } from './fields.repository';
@@ -40,8 +40,19 @@ export class FieldsService {
     return field;
   }
 
-  update(id: number, updateFieldDto: UpdateFieldDto) {
-    return `This action updates a #${id} field`;
+  async update(entityName: string, name: string, input: UpdateFieldDto): Promise<Field> {
+    const data = Object.fromEntries(Object.entries(input).filter(([_, value]) => value !== null)); // eslint-disable-line @typescript-eslint/no-unused-vars
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException({ message: 'Empty update data', input });
+    }
+
+    const entity = await this.entities.findOne(entityName);
+    const field = await this.repository.updateField(entity, name, input);
+    if (!field) {
+      throw new NotFoundException({ message: 'Field not found.', entity, input });
+    }
+
+    return field;
   }
 
   remove(id: number) {

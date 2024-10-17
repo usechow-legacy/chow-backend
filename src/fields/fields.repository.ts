@@ -7,6 +7,7 @@ import { CreateFieldDto } from './dto/create-field.dto';
 import { Knex } from 'knex';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { Field, FieldEntity, FieldRaw } from './entities/field.entity';
+import { UpdateFieldDto } from './dto/update-field.dto';
 
 @Injectable({ scope: Scope.REQUEST })
 export class FieldsRepository {
@@ -41,6 +42,17 @@ export class FieldsRepository {
     await transaction.commit();
 
     return FieldEntity.fromRaw(field);
+  }
+
+  async updateField(entity: Entity, name: string, input: UpdateFieldDto): Promise<Field | null> {
+    const [field] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .table('fields')
+      .update(input)
+      .where({ physical_name: name, entity: entity.id })
+      .returning('*');
+
+    return field ? FieldEntity.fromRaw(field) : null;
   }
 
   private async saveColumnMetadata(
