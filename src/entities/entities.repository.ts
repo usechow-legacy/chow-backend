@@ -4,7 +4,7 @@ import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateEntityDto } from './dto/create-entity.dto';
 import { UpdateEntityDto } from './dto/update-entity.dto';
-import { Entity, EntityClass, getTableName } from './entities/entity.entity';
+import { Entity, EntityEntity, getTableName } from './entities/entity.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class EntitiesRepository {
@@ -29,10 +29,10 @@ export class EntitiesRepository {
       .from('entities')
       .where({ physical_name: name, entity_type: this.request.params.entity_type });
 
-    return entity ? EntityClass.fromJson(entity) : null;
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 
-  async readEntityById(id: number) {
+  async readEntityById(id: number): Promise<Entity> {
     const [entity] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from('entities')
@@ -40,17 +40,19 @@ export class EntitiesRepository {
         id,
       });
 
-    return entity;
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 
-  async readEntities() {
-    return await this.database.connection
+  async readEntities(): Promise<Array<Entity>> {
+    const entities = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from('entities')
       .where({ entity_type: this.request.params.entity_type });
+
+    return entities.map((entity) => EntityEntity.fromRaw(entity));
   }
 
-  async createTable(input: CreateEntityDto) {
+  async createTable(input: CreateEntityDto): Promise<Entity> {
     const transaction = await this.database.connection.transaction();
 
     await transaction.schema
@@ -72,10 +74,10 @@ export class EntitiesRepository {
       .returning('*');
     await transaction.commit();
 
-    return entity;
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 
-  async updateEntity(name: string, input: UpdateEntityDto) {
+  async updateEntity(name: string, input: UpdateEntityDto): Promise<Entity> {
     const [entity] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .table('entities')
@@ -83,10 +85,10 @@ export class EntitiesRepository {
       .where({ physical_name: name, entity_type: this.request.params.entity_type })
       .returning('*');
 
-    return entity;
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 
-  async removeEntityByName(name: string) {
+  async removeEntityByName(name: string): Promise<Entity> {
     const [entity] = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .table('entities')
@@ -94,6 +96,6 @@ export class EntitiesRepository {
       .where({ physical_name: name, entity_type: this.request.params.entity_type })
       .returning('*');
 
-    return entity;
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 }
