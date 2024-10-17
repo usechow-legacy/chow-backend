@@ -1,4 +1,11 @@
-import { BadRequestException, Inject, Injectable, InternalServerErrorException, Scope } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+  Scope,
+} from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
@@ -53,6 +60,15 @@ export class FieldsRepository {
       .returning('*');
 
     return field ? FieldEntity.fromRaw(field) : null;
+  }
+
+  async removeField(entity: Entity, name: string): Promise<Field> {
+    const transaction = await this.database.connection.transaction();
+    const field = await this.removeFieldMetadata(transaction, entity.id, name);
+    await this.removeColumnFromTable(transaction, entity, name);
+    await transaction.commit();
+
+    return field;
   }
 
   private async saveColumnMetadata(
@@ -134,5 +150,27 @@ export class FieldsRepository {
         throw new BadRequestException({ message: `Field type not allowed: ${meta.type}`, input: meta });
       }
     }
+  }
+
+  private async removeFieldMetadata(transaction: Knex.Transaction, entity: number, name: string): Promise<Field> {
+    const [field] = await transaction
+      .withSchema(this.request.project.physical_name)
+      .from('fields')
+      .where({ physical_name: name, entity })
+      .del('*');
+
+    if (!field) {
+      throw new NotFoundException({ message: 'Field not found' });
+    }
+
+    return field;
+  }
+
+  private async removeColumnFromTable(transaction: Knex.Transaction, entity: Entity, name: string): Promise<void> {
+    await transaction.schema
+      .withSchema(this.request.project.physical_name)
+      .alterTable(getTableName(entity.physicalName, entity.entityType), (table) => {
+        table.dropColumn(name);
+      });
   }
 }

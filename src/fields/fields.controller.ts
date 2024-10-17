@@ -46,8 +46,11 @@ export class FieldsController {
     return FieldEntity.toRaw(field);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.fieldsService.remove(+id);
+  @Delete(':name')
+  @UseGuards(AtGuard, ProjectGuard)
+  async remove(@Param('entity') entity: string, @Param('name') name: string): Promise<FieldRaw> {
+    const field = await this.fieldsService.remove(entity, name);
+
+    return FieldEntity.toRaw(field);
   }
 }
