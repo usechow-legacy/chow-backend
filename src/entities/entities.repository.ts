@@ -1,4 +1,4 @@
-import { Inject, Injectable, Scope } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
@@ -29,7 +29,7 @@ export class EntitiesRepository {
       .from('entities')
       .where({ physical_name: name, entity_type: this.request.params.entity_type });
 
-    return entity ? EntityEntity.fromRaw(entity) : null;
+    return EntityEntity.fromRaw(entity);
   }
 
   async readEntityById(id: number): Promise<Entity> {
@@ -39,6 +39,9 @@ export class EntitiesRepository {
       .where({
         id,
       });
+    if (!entity) {
+      throw new NotFoundException({ message: 'Entity not found.' });
+    }
 
     return entity ? EntityEntity.fromRaw(entity) : null;
   }
