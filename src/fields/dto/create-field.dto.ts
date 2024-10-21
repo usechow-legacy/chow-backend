@@ -28,16 +28,16 @@ export class CreateFieldDto {
 
   @IsInt({ message: 'Target entity id must be a valid integer number.' })
   @Min(1, { message: 'Target entity id must greater or equal to 1.' })
-  @IsOptional()
+  @ValidateIf((data) => data.type === FieldTypeEnum.RELATION)
   target?: number;
 
   @IsEnum(RelationEnum, { message: 'Relation type must be a valid relation type.' })
-  @IsOptional()
+  @ValidateIf((data) => data.type === FieldTypeEnum.RELATION)
   relation_type?: string;
 
   @IsInt({ message: 'Display field id must be a valid integer number.' })
   @Min(1, { message: 'Display field id must greater or equal to 1.' })
-  @IsOptional()
+  @ValidateIf((data) => data.type === FieldTypeEnum.RELATION)
   display_field?: number;
 
   @IsBoolean({ message: 'Required must be a valid boolean value' })
@@ -56,7 +56,7 @@ export class CreateFieldDto {
 
   @ApiProperty({ type: 'string', required: false })
   @IsString({ message: 'Source field must be a valid field name.' })
-  @ValidateIf((data) => data.type_id === FieldTypeEnum.UUID)
+  @ValidateIf((data) => data.type === FieldTypeEnum.UUID)
   source_field?: string;
 
   @IsOptional()
