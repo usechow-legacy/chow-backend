@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-  Scope,
-} from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
@@ -13,8 +6,10 @@ import { Entity, getTableName } from 'src/entities/entities/entity.entity';
 import { CreateFieldDto } from './dto/create-field.dto';
 import { Knex } from 'knex';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import { Field, FieldEntity, FieldRaw } from './entities/field.entity';
+import { Field, FieldEntity } from './entities/field.entity';
 import { UpdateFieldDto } from './dto/update-field.dto';
+import RelationEnum from 'src/lib/types/relation.enum';
+import { EntitiesRepository } from 'src/entities/entities.repository';
 
 @Injectable({ scope: Scope.REQUEST })
 export class FieldsRepository {
@@ -22,6 +17,7 @@ export class FieldsRepository {
     @Inject(REQUEST)
     private request: RequestWithProjectAndEntityType,
     private readonly database: DatabaseService,
+    private readonly entities: EntitiesRepository,
   ) {}
 
   async readFields(entity: Entity): Promise<Array<Field>> {
@@ -42,13 +38,41 @@ export class FieldsRepository {
     return field ? FieldEntity.fromRaw(field) : null;
   }
 
+  async readFieldById(id: number): Promise<Field> {
+    const [field] = await this.database.connection.withSchema(this.request.project.physical_name).from('fields').where({
+      id,
+    });
+    if (!field) {
+      throw new NotFoundException({ message: 'Field not found.' });
+    }
+
+    return FieldEntity.fromRaw(field);
+  }
+
   async createField(entity: Entity, input: CreateFieldDto): Promise<Field> {
     const transaction = await this.database.connection.transaction();
     const field = await this.saveColumnMetadata(transaction, entity, input);
-    await this.createColumn(transaction, entity, input);
+
+    if (input.type === FieldTypeEnum.RELATION) {
+      const relationTableName = `r_${entity.physicalName}_${field.physicalName}`;
+      const targetEntity = await this.entities.readEntityById(input.target);
+      const displayField = await this.readFieldById(input.display_field);
+
+      await this.createRelationDefinition(transaction, {
+        type: input.relation_type as RelationEnum,
+        field: field.id,
+        relationTable: relationTableName,
+        displayField: displayField.id,
+        source: entity.id,
+        target: targetEntity.id,
+      });
+      await this.createRelationTable(transaction, relationTableName, entity, targetEntity);
+    } else {
+      await this.createColumn(transaction, entity, input);
+    }
     await transaction.commit();
 
-    return FieldEntity.fromRaw(field);
+    return field;
   }
 
   async updateField(entity: Entity, name: string, input: UpdateFieldDto): Promise<Field | null> {
@@ -75,7 +99,7 @@ export class FieldsRepository {
     transaction: Knex.Transaction,
     entity: Entity,
     meta: CreateFieldDto,
-  ): Promise<FieldRaw> {
+  ): Promise<Field> {
     const [field] = await transaction
       .withSchema(this.request.project.physical_name)
       .table('fields')
@@ -92,7 +116,7 @@ export class FieldsRepository {
       })
       .returning('*');
 
-    return field;
+    return FieldEntity.fromRaw(field);
   }
 
   private async createColumn(transaction: Knex.Transaction, entity: Entity, meta: CreateFieldDto): Promise<void> {
@@ -101,6 +125,49 @@ export class FieldsRepository {
       .alterTable(getTableName(entity.physicalName, entity.entityType), (table) => {
         this.getColumnBuilder(meta, table);
       });
+  }
+
+  private async createRelationDefinition(
+    transaction: Knex.Transaction,
+    input: {
+      type: RelationEnum;
+      field: number;
+      relationTable: string;
+      displayField: number;
+      source: number;
+      target: number;
+    },
+  ) {
+    await transaction.withSchema(this.request.project.physical_name).table('relations').insert(
+      {
+        type: input.type,
+        field: input.field,
+        relation_table: input.relationTable,
+        display_field: input.displayField,
+        source: input.source,
+        target: input.target,
+      },
+      '*',
+    );
+  }
+
+  private createRelationTable(transaction: Knex.Transaction, tableName: string, source: Entity, target: Entity) {
+    return transaction.schema.withSchema(this.request.project.physical_name).createTable(tableName, (table) => {
+      table.increments('id').primary();
+      table.integer(source.physicalName).unsigned().notNullable();
+      table
+        .foreign(source.physicalName)
+        .references('id')
+        .inTable(`${this.request.project.physical_name}.m_${source.physicalName}`)
+        .onDelete('CASCADE');
+      table.integer(target.physicalName).unsigned().notNullable();
+      table
+        .foreign(target.physicalName)
+        .references('id')
+        .inTable(`${this.request.project.physical_name}.m_${target.physicalName}`)
+        .onDelete('CASCADE');
+      table.timestamps(false, true);
+    });
   }
 
   private getColumnBuilder(meta: CreateFieldDto, table: Knex.CreateTableBuilder): Knex.ColumnBuilder {
@@ -131,7 +198,7 @@ export class FieldsRepository {
       }
 
       case FieldTypeEnum.RELATION: {
-        throw new InternalServerErrorException({ message: 'Relation not implemented' });
+        return;
       }
 
       case FieldTypeEnum.DECIMAL_NUMBER: {
