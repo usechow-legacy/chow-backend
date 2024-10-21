@@ -28,8 +28,9 @@ export class EntitiesRepository {
       .withSchema(this.request.project.physical_name)
       .from('entities')
       .where({ physical_name: name, entity_type: this.request.params.entity_type });
+    console.log(entity);
 
-    return EntityEntity.fromRaw(entity);
+    return entity ? EntityEntity.fromRaw(entity) : null;
   }
 
   async readEntityById(id: number): Promise<Entity> {
