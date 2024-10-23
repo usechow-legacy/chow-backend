@@ -23,7 +23,12 @@ export class EntitiesController {
   async findAll(): Promise<Array<EntityRaw>> {
     const entities = await this.entitiesService.findAll();
 
-    return entities.map((entity) => EntityEntity.toRaw(entity));
+    return entities.map((entity) => {
+      const raw = EntityEntity.toRaw(entity);
+      delete raw.fields;
+
+      return raw;
+    });
   }
 
   @Get(':name')
