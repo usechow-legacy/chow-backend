@@ -13,7 +13,7 @@ exports.default = (schemaName) => ({
         table.string('description', 255);
         table.integer('section').unsigned().nullable();
         table.foreign('section').references('id').inTable(`${schemaName}.sections`).onDelete('CASCADE');
-        table.string('entity_type').unsigned().nullable();
+        table.string('entity_type').unsigned().notNullable();
         table.foreign('entity_type').references('name').inTable('entity_types');
         table.unique(['physical_name', 'entity_type']);
         table.timestamps(false, true);
