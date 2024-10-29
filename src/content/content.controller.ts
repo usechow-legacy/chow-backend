@@ -18,10 +18,10 @@ import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decora
 import { ContentService } from './content.service';
 import { GetAllContentResponse } from './lib/open-api';
 
-@ApiTags('content')
+@ApiTags('content/:entity_type')
 @ApiHeader({ name: 'x-api-key', description: 'API Key for authentication' })
 @ApiForbiddenResponse({ description: 'Forbidden' })
-@Controller('content')
+@Controller('content/:entity_type')
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}
 
@@ -53,50 +53,28 @@ export class ContentController {
     return this.contentService.findAll(project, model, pagination, sorts, filters);
   }
 
-  @Get(':model/:id')
-  @ApiParam({
-    name: 'model',
-    description: 'Name of the model',
-    required: true,
-    type: 'string',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'ID of the item',
-    required: true,
-    type: 'number',
-  })
-  @ApiOkResponse({ description: 'Content retrieved successfully', isArray: false })
-  @ApiNotFoundResponse({ description: 'Model or content not found' })
+  @Get(':entity/:id')
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   findOne(
     @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('model') model: string,
+    @Param('entity') entity: string,
     @Param('id') id: number,
   ) {
-    return this.contentService.findOne(project, model, id);
+    return this.contentService.findOne(project, entity, id);
   }
 
-  @Post(':model')
-  @ApiParam({
-    name: 'model',
-    description: 'Name of the model',
-    required: true,
-    type: 'string',
-  })
-  @ApiCreatedResponse({ description: 'Content created successfully', isArray: false })
-  @ApiNotFoundResponse({ description: 'Model not found' })
+  @Post(':entity')
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   create(
     @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('model') model: string,
+    @Param('entity') entity: string,
     @Body() createContentDto: Record<string, unknown>,
   ) {
-    if (!model) {
-      throw new BadRequestException(['model id must be present in the header']);
+    if (!entity) {
+      throw new BadRequestException({ message: 'Entity name must me present in params.' });
     }
 
-    return this.contentService.create(project, model, createContentDto);
+    return this.contentService.create(project, entity, createContentDto);
   }
 
   @Patch(':model/:id')
