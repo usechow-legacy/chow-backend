@@ -13,11 +13,15 @@ import { MediaService } from 'src/media/media.service';
 import { ModelsService } from 'src/models/models.service';
 import { Project } from 'src/projects/entities';
 import { addRelationItems, buildQuery, getRelationMetadata } from './lib/utils';
+import { EntitiesService } from 'src/entities/entities.service';
+import { ContentRepository } from './content.repository';
 
 @Injectable()
 export class ContentService {
   constructor(
     private databaseService: DatabaseService,
+    private readonly repository: ContentRepository,
+    private readonly entities: EntitiesService,
     private modelsService: ModelsService,
     private mediaService: MediaService,
     private configService: ConfigService,
@@ -244,56 +248,17 @@ export class ContentService {
     return requestedContent;
   }
 
-  async create(project: Project, modelPhysicalName: string, createContentDto: Record<string, unknown>) {
-    const model = (await this.modelsService.findOne(project, modelPhysicalName)) as ModelRaw;
+  async create(project: Project, entityName: string, createContentDto: Record<string, unknown>) {
+    const entity = await this.entities.findOne(entityName);
 
-    const { fields, relations } = await validateAndFormatContent(
+    const { fields } = await validateAndFormatContent(
       project.physical_name,
-      ModelEntity.fromJson(model),
+      entity,
       createContentDto,
       this.databaseService.connection,
     );
 
-    const transaction = await this.databaseService.connection.transaction();
-    try {
-      const [item] = await this.databaseService.connection
-        .withSchema(project.physical_name)
-        .transacting(transaction)
-        .into(`m_${model.physical_name}`)
-        .insert(fields)
-        .returning('*');
-
-      const promises = model.fields.map(async (field) => {
-        if (field.type !== FieldTypeEnum.RELATION) return;
-        const currentRelationToAdd = relations[field.physical_name];
-        if (currentRelationToAdd.length === 0) {
-          item[field.physical_name] = [];
-          return;
-        }
-
-        item[field.physical_name] = await addRelationItems({
-          connection: this.databaseService.connection,
-          transaction,
-          project: project.physical_name,
-          field: field.physical_name,
-          item: item.id,
-          data: currentRelationToAdd,
-        });
-      });
-
-      await Promise.all(promises);
-      await transaction.commit();
-
-      return item;
-    } catch (error) {
-      transaction.rollback();
-      throw new InternalServerErrorException({
-        message: 'Error creating content',
-        error: error.message,
-        stack: error.stack,
-        data: { project: project.physical_name, model: model.physical_name, input: createContentDto },
-      });
-    }
+    return this.repository.createContent(entity.physicalName, fields);
   }
 
   async update(
@@ -316,10 +281,11 @@ export class ContentService {
     const model = ModelEntity.fromJson(await this.modelsService.findOne(project, modelPhysicalName));
 
     if (!model) throw new NotFoundException(['model not found']);
+    const entity = await this.entities.findOne('');
 
     const { fields, relations } = await validateAndFormatContent(
       project.physical_name,
-      model,
+      entity,
       content,
       connection,
       true,

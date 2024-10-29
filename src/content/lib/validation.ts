@@ -2,8 +2,9 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Knex } from 'knex';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
-import { Field, Relation } from 'src/lib/entities/field.entity';
-import { Model } from 'src/lib/entities/model.entity';
+import { Entity } from 'src/entities/entities/entity.entity';
+import { Field } from 'src/fields/entities/field.entity';
+import { Relation } from 'src/lib/entities/field.entity';
 import RelationEnum from 'src/lib/types/relation.enum';
 import * as v from 'valibot';
 
@@ -258,7 +259,7 @@ export const getContentValidator = (project: string, fields: Array<Field>, conne
           name: field.logicalName,
           required: field.required,
           multipleValues: field.multipleValues,
-          relation: field.relation,
+          // relation: field.relation,
         },
         project,
         connection,
@@ -291,7 +292,7 @@ export const getUpdateContentValidator = ({
             name: field.logicalName,
             required: field.required,
             multipleValues: field.multipleValues,
-            relation: field.relation,
+            // relation: field.relation,
           },
           project,
           connection,
@@ -304,14 +305,14 @@ export const getUpdateContentValidator = ({
 
 export const validateAndFormatContent = async (
   project: string,
-  model: Model,
+  entity: Entity,
   content: Record<string, unknown>,
   connection: Knex,
   isUpdate: boolean = false,
 ) => {
   const validator = isUpdate
-    ? getUpdateContentValidator({ connection, project, fields: model.fields || [], content })
-    : getContentValidator(project, model.fields, connection);
+    ? getUpdateContentValidator({ connection, project, fields: entity.fields || [], content })
+    : getContentValidator(project, entity.fields, connection);
   const parsed = await v.safeParseAsync(validator, content);
 
   if (!parsed.success) {
@@ -324,7 +325,7 @@ export const validateAndFormatContent = async (
   const fields = {};
   const relations = {};
 
-  model.fields.forEach((field) => {
+  entity.fields.forEach((field) => {
     if (field.type === FieldTypeEnum.RELATION) {
       relations[field.physicalName] = parsed.output[field.physicalName];
     } else {
