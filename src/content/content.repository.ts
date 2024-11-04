@@ -1,4 +1,4 @@
-import { Inject, Injectable, Scope } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
@@ -12,11 +12,29 @@ export class ContentRepository {
     private readonly database: DatabaseService,
   ) {}
 
+  async readOne(entity: Entity, id: number) {
+    const [item] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from(getTableName(entity.physicalName, this.request.params.entity_type))
+      .select('*')
+      .where({ id });
+
+    if (!item) {
+      throw new NotFoundException({
+        message: 'Item not found.',
+        input: { project: this.request.project, entityType: this.request.params.entity_type, entity, id },
+      });
+    }
+
+    return item;
+  }
+
   async readAll(entity: Entity) {
-    const items = this.database.connection
+    const items = await this.database.connection
       .withSchema(this.request.project.physical_name)
       .from(getTableName(entity.physicalName, this.request.params.entity_type))
       .select('*');
+    // TODO: pagination & sorting
     // TODO: Handle media & relations
 
     return items;

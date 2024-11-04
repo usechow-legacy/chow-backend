@@ -45,12 +45,12 @@ export class ContentController {
 
   @Get(':entity/:id')
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
-  findOne(
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('entity') entity: string,
-    @Param('id') id: number,
-  ) {
-    return this.contentService.findOne(project, entity, id);
+  findOne(@Param('entity') entity: string, @Param('id') id: number) {
+    if (!entity) {
+      throw new BadRequestException({ message: 'Entity name must me present in params.' });
+    }
+
+    return this.contentService.findOne(entity, id);
   }
 
   @Post(':entity')
