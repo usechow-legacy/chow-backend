@@ -2,7 +2,7 @@ import { Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { RequestWithProjectAndEntityType } from 'src/common/types';
 import { DatabaseService } from 'src/database/database.service';
-import { getTableName } from 'src/entities/entities/entity.entity';
+import { Entity, getTableName } from 'src/entities/entities/entity.entity';
 
 @Injectable({ scope: Scope.REQUEST })
 export class ContentRepository {
@@ -11,6 +11,16 @@ export class ContentRepository {
     private request: RequestWithProjectAndEntityType,
     private readonly database: DatabaseService,
   ) {}
+
+  async readAll(entity: Entity) {
+    const items = this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from(getTableName(entity.physicalName, this.request.params.entity_type))
+      .select('*');
+    // TODO: Handle media & relations
+
+    return items;
+  }
 
   async createContent(entity: string, input: Record<string, unknown>) {
     const transaction = await this.database.connection.transaction();
