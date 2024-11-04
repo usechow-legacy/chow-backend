@@ -234,35 +234,19 @@ export class ContentService {
     return this.repository.createContent(entity.physicalName, fields);
   }
 
-  async update(
-    connection: Knex,
-    project: Project,
-    modelPhysicalName: string,
-    contentId: number,
-    content: Record<string, unknown>,
-  ) {
-    if (!modelPhysicalName) {
-      throw new BadRequestException({ message: 'model name must be present in the url' });
-    }
+  async update(project: string, entityName: string, contentId: number, content: Record<string, unknown>) {
+    const entity = await this.entities.findOne(entityName);
 
-    if (!contentId) throw new BadRequestException({ message: 'content id must be present in url' });
-
-    if (isNaN(contentId)) {
-      throw new BadRequestException({ message: 'content id must be a number' });
-    }
-
-    const model = ModelEntity.fromJson(await this.modelsService.findOne(project, modelPhysicalName));
-
-    if (!model) throw new NotFoundException(['model not found']);
-    const entity = await this.entities.findOne('');
-
+    // TODO: Update validation
     const { fields, relations } = await validateAndFormatContent(
-      project.physical_name,
+      project,
       entity,
       content,
-      connection,
+      this.databaseService.connection,
       true,
     );
+
+    return this.repository.updateContent(entity, contentId, fields);
 
     const transaction = await this.databaseService.connection.transaction();
     try {

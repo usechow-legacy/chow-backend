@@ -54,4 +54,32 @@ export class ContentRepository {
     await transaction.commit();
     return item;
   }
+
+  async updateContent(entity: Entity, id: number, fields: Record<string, unknown>) {
+    const transaction = await this.database.connection.transaction();
+
+    const hasFields = Object.keys(fields).length > 0;
+
+    const [item] = hasFields
+      ? await transaction
+          .withSchema(this.request.project.physical_name)
+          .table(getTableName(entity.physicalName, this.request.params.entity_type))
+          .update(fields)
+          .where({ id })
+          .returning('*')
+      : await transaction
+          .withSchema(this.request.project.physical_name)
+          .table(getTableName(entity.physicalName, this.request.params.entity_type))
+          .where({ id });
+    if (!item) {
+      throw new NotFoundException({
+        message: 'Item not found.',
+        input: { project: this.request.project, entityType: this.request.params.entity_type, entity, id },
+      });
+    }
+    // TODO: Handle relations update
+
+    await transaction.commit();
+    return item;
+  }
 }

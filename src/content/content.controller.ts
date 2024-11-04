@@ -67,30 +67,19 @@ export class ContentController {
     return this.contentService.create(project, entity, createContentDto);
   }
 
-  @Patch(':model/:id')
-  @ApiParam({
-    name: 'model',
-    description: 'Name of the model',
-    required: true,
-    type: 'string',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'ID of the item',
-    required: true,
-    type: 'number',
-  })
-  @ApiOkResponse({ description: 'Content updated successfully', isArray: false })
-  @ApiNotFoundResponse({ description: 'Model or content not found' })
-  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
+  @Patch(':entity/:id')
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
   update(
-    @ConnectionDecorator() { connection }: ConnectionDecoratorType,
     @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('model') model: string,
+    @Param('entity') entity: string,
     @Param('id') id: number,
     @Body() updateContentDto: Record<string, unknown>,
   ) {
-    return this.contentService.update(connection, project, model, id, updateContentDto);
+    if (!entity) {
+      throw new BadRequestException({ message: 'Entity name must me present in params.' });
+    }
+
+    return this.contentService.update(project.physical_name, entity, id, updateContentDto);
   }
 
   @Delete(':model/:id')
