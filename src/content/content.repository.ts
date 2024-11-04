@@ -71,6 +71,7 @@ export class ContentRepository {
           .withSchema(this.request.project.physical_name)
           .table(getTableName(entity.physicalName, this.request.params.entity_type))
           .where({ id });
+
     if (!item) {
       throw new NotFoundException({
         message: 'Item not found.',
@@ -80,6 +81,24 @@ export class ContentRepository {
     // TODO: Handle relations update
 
     await transaction.commit();
+    return item;
+  }
+
+  async remove(entity: Entity, id: number) {
+    const [item] = await this.database.connection
+      .withSchema(this.request.project.physical_name)
+      .from(getTableName(entity.physicalName, this.request.params.entity_type))
+      .del()
+      .where({ id })
+      .returning('*');
+
+    if (!item) {
+      throw new NotFoundException({
+        message: 'Item not found.',
+        input: { project: this.request.project, entityType: this.request.params.entity_type, entity, id },
+      });
+    }
+
     return item;
   }
 }

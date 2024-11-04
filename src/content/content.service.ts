@@ -1,12 +1,9 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { Knex } from 'knex';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import constants from 'src/constants';
 import { FieldTypeEnum } from 'src/constants/fieldTypes';
 import { validateAndFormatContent } from 'src/content/lib/validation';
 import { Filters, Pagination, Sorts } from 'src/content/types/content.types';
 import { DatabaseService } from 'src/database/database.service';
-import ModelEntity from 'src/lib/entities/model.entity';
 import { MediaService } from 'src/media/media.service';
 import { ModelsService } from 'src/models/models.service';
 import { Project } from 'src/projects/entities';
@@ -315,44 +312,47 @@ export class ContentService {
     }
   }
 
-  async remove(project: Project, modelPhysicalName: string, contentId: number) {
-    if (!modelPhysicalName) throw new BadRequestException(['model name must be present in the url']);
+  async remove(entityName: string, id: number) {
+    const entity = await this.entities.findOne(entityName);
+    return this.repository.remove(entity, id);
 
-    const [model] = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(constants.database.tables.tenant.models)
-      .where({
-        physical_name: modelPhysicalName,
-      });
-
-    if (!model) {
-      throw new NotFoundException({
-        message: 'Model not found',
-        input: { project, model: modelPhysicalName, content: contentId },
-      });
-    }
-
-    const [deletedContent] = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(`m_${model.physical_name}`)
-      .del()
-      .where({
-        id: contentId,
-      })
-      .returning('*');
-
-    if (!deletedContent) {
-      throw new NotFoundException({
-        message: 'Content not found',
-        input: { project, model: modelPhysicalName, content: contentId },
-      });
-    }
-
-    // TODO: elimina righe di altre relazioni
-    // await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
-    //   id_1: deletedContent.id,
-    // });
-
-    return deletedContent;
+    // if (!modelPhysicalName) throw new BadRequestException(['model name must be present in the url']);
+    //
+    // const [model] = await this.databaseService.connection
+    //   .withSchema(project.physical_name)
+    //   .from(constants.database.tables.tenant.models)
+    //   .where({
+    //     physical_name: modelPhysicalName,
+    //   });
+    //
+    // if (!model) {
+    //   throw new NotFoundException({
+    //     message: 'Model not found',
+    //     input: { project, model: modelPhysicalName, content: contentId },
+    //   });
+    // }
+    //
+    // const [deletedContent] = await this.databaseService.connection
+    //   .withSchema(project.physical_name)
+    //   .from(`m_${model.physical_name}`)
+    //   .del()
+    //   .where({
+    //     id: contentId,
+    //   })
+    //   .returning('*');
+    //
+    // if (!deletedContent) {
+    //   throw new NotFoundException({
+    //     message: 'Content not found',
+    //     input: { project, model: modelPhysicalName, content: contentId },
+    //   });
+    // }
+    //
+    // // TODO: elimina righe di altre relazioni
+    // // await connection.withSchema(project.physical_name).from(constants.database.tables.tenant.relations).del().where({
+    // //   id_1: deletedContent.id,
+    // // });
+    //
+    // return deletedContent;
   }
 }
