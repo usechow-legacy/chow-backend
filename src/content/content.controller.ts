@@ -82,27 +82,9 @@ export class ContentController {
     return this.contentService.update(project.physical_name, entity, id, updateContentDto);
   }
 
-  @Delete(':model/:id')
-  @ApiParam({
-    name: 'model',
-    description: 'Name of the model',
-    required: true,
-    type: 'string',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'ID of the item',
-    required: true,
-    type: 'number',
-  })
-  @ApiOkResponse({ description: 'Content deleted successfully', isArray: false })
-  @ApiNotFoundResponse({ description: 'Model or content not found' })
-  @UseGuards(ApiKeyGuard, ConnectionGuard, ProjectGuard, MetricsRequestGuard)
-  remove(
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('model') model: string,
-    @Param('id') id: number,
-  ) {
-    return this.contentService.remove(project, model, id);
+  @Delete(':entity/:id')
+  @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
+  remove(@Param('entity') entity: string, @Param('id') id: number) {
+    return this.contentService.remove(entity, id);
   }
 }
