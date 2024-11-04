@@ -1,6 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import {
-  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
   ApiNotFoundResponse,
@@ -16,7 +15,6 @@ import { ConnectionDecorator, ConnectionDecoratorType } from 'src/utils/connecti
 import { ContentQueryDecorator } from 'src/utils/content-query.decorator';
 import { ProjectDecorator, ProjectDecoratorType } from 'src/utils/project.decorator';
 import { ContentService } from './content.service';
-import { GetAllContentResponse } from './lib/open-api';
 
 @ApiTags('content/:entity_type')
 @ApiHeader({ name: 'x-api-key', description: 'API Key for authentication' })
@@ -35,22 +33,14 @@ export class ContentController {
     return this.contentService.findAllByRelationId(project, field, pagination, sorts, filters);
   }
 
-  @Get(':model')
-  @ApiParam({
-    name: 'model',
-    description: 'The name of the model',
-    required: true,
-    type: 'string',
-  })
-  @ApiOkResponse({ description: 'Content retrieved successfully', isArray: true, type: GetAllContentResponse })
-  @ApiNotFoundResponse({ description: 'Model not found' })
+  @Get(':entity')
   @UseGuards(ApiKeyGuard, ProjectGuard, MetricsRequestGuard)
-  findAll(
-    @ProjectDecorator() { project }: ProjectDecoratorType,
-    @Param('model') model: string,
-    @ContentQueryDecorator() { pagination, sorts, filters },
-  ) {
-    return this.contentService.findAll(project, model, pagination, sorts, filters);
+  findAll(@Param('entity') entity: string, @ContentQueryDecorator() { pagination, sorts, filters }) {
+    if (!entity) {
+      throw new BadRequestException({ message: 'Entity name must me present in params.' });
+    }
+
+    return this.contentService.findAll(entity, pagination, sorts, filters);
   }
 
   @Get(':entity/:id')
