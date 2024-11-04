@@ -44,7 +44,7 @@ export class ContentService {
 
     if (!model) throw new NotFoundException(['fieldPhysicalName provided not found in relations']);
 
-    return this.findAll(project, model.physical_name, pagination, sorts, filters);
+    return this.findAll(model.physical_name, pagination, sorts, filters);
   }
 
   async findAll(entityName: string, pagination: Pagination, sorts: Sorts, filters: Filters) {
@@ -164,85 +164,61 @@ export class ContentService {
    * @throws BadRequestException - If the model name is not provided or if the content id is not provided.
    * @throws NotFoundException - If the model is not found or if the content is not found.
    */
-  async findOne(project: Project, modelPhysicalName: string, contentId: number) {
-    this.logger.info({
-      context: 'content.service, findOne',
-      message: `Fetching a single item from: ${modelPhysicalName}`,
-      data: { project, modelPhysicalName, contentId },
-    });
+  async findOne(entityName: string, id: number) {
+    const entity = await this.entities.findOne(entityName);
 
-    // Get the model and throw an error if it's not found
-    if (!modelPhysicalName) throw new BadRequestException(['model id must be present in the header']);
-    const model = await this.modelsService.findOne(project, modelPhysicalName);
+    return this.repository.readOne(entity, id);
 
-    this.logger.info({
-      context: 'content.service, findOne',
-      message: `Found a single item: ${modelPhysicalName}`,
-      data: { model },
-    });
-
-    // Get the content and throw an error if it's not found
-    const [requestedContent] = await this.databaseService.connection
-      .withSchema(project.physical_name)
-      .from(`m_${model.physical_name}`)
-      .where({
-        id: contentId,
-      });
-    if (!requestedContent) {
-      this.logger.info({
-        context: 'content.service, findOne',
-        message: `Content not found for: ${modelPhysicalName}`,
-        data: { contentId },
-      });
-      throw new NotFoundException(['content not found']);
-    }
-
-    this.logger.info({
-      context: 'content.service, findOne',
-      message: `Retrieved a single item: ${modelPhysicalName}`,
-      data: { requestedContent },
-    });
-
-    for (const field of model.fields) {
-      if (field.type === FieldTypeEnum.MEDIA) {
-        // If field is null, skip
-        if (requestedContent[field.physical_name] === null) {
-          requestedContent[field.physical_name] = [];
-          continue;
-        }
-
-        // Loop through the array of media ids and get the media
-        requestedContent[field.physical_name] = await Promise.all(
-          requestedContent[field.physical_name].map(async (id: number) => {
-            return this.mediaService.findOne(this.databaseService.connection, project, id);
-          }),
-        );
-      }
-
-      if (field.type === FieldTypeEnum.RELATION) {
-        // Get the related content
-        const relatedContent = await this.databaseService.connection
-          .withSchema(project.physical_name)
-          .from(field.relation.relation_table)
-          .select(`m_${field.relation.destination_model}.*`)
-          .join(
-            `m_${field.relation.destination_model}`,
-            `m_${field.relation.destination_model}.id`,
-            `${field.relation.relation_table}.${field.relation.destination_model}`,
-          )
-          .where({ [model.physical_name]: requestedContent.id });
-
-        requestedContent[field.physical_name] = relatedContent;
-      }
-    }
-
-    this.logger.info({
-      context: 'content.service, findOne',
-      message: 'Finished fetching related content',
-      data: { requestedContent },
-    });
-
-    return requestedContent;
+    //     // Get the model and throw an error if it's not found
+    // if (!modelPhysicalName) throw new BadRequestException(['model id must be present in the header']);
+    // const model = await this.modelsService.findOne(project, modelPhysicalName);
+    //
+    //     // Get the content and throw an error if it's not found
+    // const [requestedContent] = await this.databaseService.connection
+    //   .withSchema(project.physical_name)
+    //   .from(`m_${model.physical_name}`)
+    //   .where({
+    //     id: contentId,
+    //   });
+    // if (!requestedContent) {
+    //       throw new NotFoundException(['content not found']);
+    // }
+    //
+    //
+    // for (const field of model.fields) {
+    //   if (field.type === FieldTypeEnum.MEDIA) {
+    //     // If field is null, skip
+    //     if (requestedContent[field.physical_name] === null) {
+    //       requestedContent[field.physical_name] = [];
+    //       continue;
+    //     }
+    //
+    //     // Loop through the array of media ids and get the media
+    //     requestedContent[field.physical_name] = await Promise.all(
+    //       requestedContent[field.physical_name].map(async (id: number) => {
+    //         return this.mediaService.findOne(this.databaseService.connection, project, id);
+    //       }),
+    //     );
+    //   }
+    //
+    //   if (field.type === FieldTypeEnum.RELATION) {
+    //     // Get the related content
+    //     const relatedContent = await this.databaseService.connection
+    //       .withSchema(project.physical_name)
+    //       .from(field.relation.relation_table)
+    //       .select(`m_${field.relation.destination_model}.*`)
+    //       .join(
+    //         `m_${field.relation.destination_model}`,
+    //         `m_${field.relation.destination_model}.id`,
+    //         `${field.relation.relation_table}.${field.relation.destination_model}`,
+    //       )
+    //       .where({ [model.physical_name]: requestedContent.id });
+    //
+    //     requestedContent[field.physical_name] = relatedContent;
+    //   }
+    // }
+    //
+    //    return requestedContent;
   }
 
   async create(project: Project, entityName: string, createContentDto: Record<string, unknown>) {
